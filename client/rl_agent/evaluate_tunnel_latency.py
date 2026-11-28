@@ -134,8 +134,13 @@ def cmd_report(_args) -> int:
     for (network, path), samples in sorted(groups.items()):
         s = summarize(samples)
         mean_loss = sum(losses[(network, path)]) / len(losses[(network, path)])
-        print(f"{network:<20} {path:<8} {s['n']:>5} {s['mean_ms']:>8} "
-              f"{s['median_ms']:>8} {s['p95_ms']:>8} {s['p99_ms']:>8} "
+        # 100% loss (every ping on this path/network was lost, e.g. a
+        # network that blocks raw WireGuard UDP) leaves no samples to
+        # summarize -- that is itself the finding, not a formatting error,
+        # so print "n/a" rather than crash on None.
+        fmt = lambda v: f"{v:>8.2f}" if v is not None else f"{'n/a':>8}"
+        print(f"{network:<20} {path:<8} {s['n']:>5} {fmt(s['mean_ms'])} "
+              f"{fmt(s['median_ms'])} {fmt(s['p95_ms'])} {fmt(s['p99_ms'])} "
               f"{mean_loss:>7.1f}")
     return 0
 

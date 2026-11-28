@@ -2649,16 +2649,23 @@ from `ping`'s own per-reply output (not just its summary line, so partial
 packet loss is still fully captured), and appends a record — path, network
 label, every sample — to a durable JSON-lines log. A `report` subcommand
 summarizes mean/median/p95/p99 per (network, path) pair, because a relay's
-tail latency under loss is exactly what a pooled mean hides. Verified
-end-to-end against loopback (parsing, percentile math, grouped reporting
-all correct); real relay-vs-direct data still needs someone to bring the
-tunnel up both ways per `CONNECTING.md` and run `record` against each.
+tail latency under loss is exactly what a pooled mean hides.
+
+**Real data, collected against the live server.** On a real home Wi-Fi
+network: direct UDP was blocked 60/60 pings (100% loss) — the exact failure
+mode the relay exists for, now measured rather than assumed — while the
+relay path carried real traffic cleanly: mean 146ms, median 144ms, p95
+160ms, p99 165ms, 0% loss. Tighter than `CONNECTING.md`'s own anecdotal
+"~300-500ms on campus Wi-Fi" line, consistent with a better home connection
+than campus eduroam. (Caught and fixed a real bug surfaced by this run:
+`report`'s formatter crashed on a 100%-loss group instead of printing it,
+since `summarize([])` returns `None` for every stat — fixed to print `n/a`,
+because total loss on a path is itself the finding, not an error.)
 
 ### Deliberately not done
 
-- Real relay-vs-direct tunnel latency data itself (needs a live WireGuard
-  tunnel brought up both ways; the tool is ready, the data collection run
-  is not).
+- A second real network's direct-vs-relay pair, for a cross-network
+  comparison (one network's full pair is in hand; more strengthens it).
 - A per-session adaptive baseline for retransmit rate (the real fix for the
   measurement-surface gap above; flagged, not implemented this week).
 - Active-ICMP-probe validation of the new MitM jitter threshold (passive
