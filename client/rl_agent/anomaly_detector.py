@@ -134,11 +134,27 @@ class PortScanSignature:
         }
 
 
-RETRANS_RATE_THRESHOLD = 0.10
-# Network-monitoring convention treats a few percent retransmission/loss as
-# ordinary congestion noise; >5-10% is "degraded". 10% flags disruption
-# severe enough to be attack-consistent (on-path interference forcing
-# retransmits) rather than routine wifi jitter.
+# Week 9 (Member 3 track): raised from 0.10 after real-world grounding
+# surfaced a genuine measurement-surface gap, not just a bad number. The
+# live reading is a SYSTEM-WIDE OS TCP-retransmit counter (traffic.rs:
+# GetTcpStatisticsEx / /proc/net/snmp -- every process, not this session),
+# and Member 1's real Windows laptop on real Wi-Fi measured 3-39% on that
+# counter during ordinary (non-attack) use. `calibrate_layer2.py` replayed
+# the SAME real Wi-Fi captures Layer 3 uses (idle/browsing/beaconing on
+# en0) through this signature, but passively, from one machine's own
+# packet-level retransmitted-data-segment rate -- a *different* population
+# than a whole-machine OS counter -- and measured only 0.1-5.3% there.
+# Neither number alone is a reliable calibration target: one may undercount
+# (a single clean session's own flows vs. everything the OS saw) and the
+# other is a single real sample, not a distribution. 0.25 is an interim,
+# documented compromise -- comfortably above both measured "ordinary
+# degraded Wi-Fi" ranges so routine congestion stops false-firing, while
+# still catching disruption toward the severe end of what was actually
+# observed. The real fix is a per-session adaptive baseline (Layer 1's own
+# approach, applied to this metric) rather than one fixed global number
+# across every real network's own ordinary induction into this problem;
+# flagged here as follow-up, not done this week.
+RETRANS_RATE_THRESHOLD = 0.25
 RETRANS_CONSECUTIVE_TICKS = 2
 # One elevated tick is a plausible one-off blip. Requiring two ticks in a
 # row is what makes this a *sustained-disruption* signature rather than a
@@ -168,12 +184,21 @@ class RetransmissionSpikeSignature:
         }
 
 
-MITM_JITTER_MS_THRESHOLD = 80.0
-# Healthy consumer wifi/broadband/cellular commonly shows tick-to-tick ICMP
-# jitter within a few tens of ms; a relay/interception hop adds tens-to-
-# hundreds of ms of *variable* overhead. 80ms sits above ordinary noise and
-# below where it would be indistinguishable from a badly congested but
-# benign link.
+# Week 9 (Member 3 track): raised from 80.0, which turned out to be far
+# below real noise. `calibrate_layer2.py` measured passive jitter (max-min
+# RTT over a 3-tick window, from real TCP SYN -> SYN/ACK round trips on the
+# SAME real-Wi-Fi captures idle/browsing/beaconing already used for Layer
+# 3) directly on real idle/browsing/beaconing sessions: median jitter on
+# real browsing alone was already 90.6ms, with a measured 165-259ms band
+# at the 99th percentile across all three. 80ms false-fired on a measured
+# 11.7-48.4% of real benign ticks -- not a corner case, routine. 280.0 sits
+# just above the real measured ceiling (259.5ms). Likely still somewhat
+# conservative: passive SYN/ACK RTT bakes in server-side processing time
+# that an active ICMP probe (what live latency_ms actually is,
+# state_observer.py's `_latency()`) would not, so this is a reasonable
+# upper bound, not a precise one -- validating against real active-ping
+# jitter is flagged as follow-up, not done this week.
+MITM_JITTER_MS_THRESHOLD = 280.0
 MITM_WINDOW_TICKS = 3
 MITM_CONSECUTIVE_TICKS = 2
 # One jittery window could be a transient hiccup; two consecutive elevated

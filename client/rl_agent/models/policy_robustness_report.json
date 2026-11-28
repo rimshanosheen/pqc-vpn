@@ -1,0 +1,202 @@
+{
+  "tick_seconds": 5.0,
+  "max_ticks": 1500,
+  "rekey_interval_cap_sec": 3600.0,
+  "fixed_state": {
+    "cpu": 0.3,
+    "ram_avail": 0.7,
+    "latency": 0.2,
+    "upload": 0.2
+  },
+  "results": [
+    {
+      "threat": 0.5,
+      "conn_type": 0.0,
+      "first_escalation_tick": null,
+      "first_escalation_to": null,
+      "first_escalation_minutes": null,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": true,
+      "final_in_force_after_budget": "ML-KEM-512",
+      "conn_type_name": "wired",
+      "analytic": {
+        "security_need_ceiling": 0.5,
+        "oracle_best_action_at_ceiling": "ML-KEM-512",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.95,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.325
+        }
+      }
+    },
+    {
+      "threat": 0.9,
+      "conn_type": 0.0,
+      "first_escalation_tick": null,
+      "first_escalation_to": null,
+      "first_escalation_minutes": null,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": true,
+      "final_in_force_after_budget": "ML-KEM-512",
+      "conn_type_name": "wired",
+      "analytic": {
+        "security_need_ceiling": 0.66,
+        "oracle_best_action_at_ceiling": "ML-KEM-512",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.95,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.625
+        }
+      }
+    },
+    {
+      "threat": 1.0,
+      "conn_type": 0.0,
+      "first_escalation_tick": null,
+      "first_escalation_to": null,
+      "first_escalation_minutes": null,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": true,
+      "final_in_force_after_budget": "ML-KEM-512",
+      "conn_type_name": "wired",
+      "analytic": {
+        "security_need_ceiling": 0.7,
+        "oracle_best_action_at_ceiling": "ML-KEM-512",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.95,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.7
+        }
+      }
+    },
+    {
+      "threat": 0.5,
+      "conn_type": 0.5,
+      "first_escalation_tick": null,
+      "first_escalation_to": null,
+      "first_escalation_minutes": null,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": true,
+      "final_in_force_after_budget": "ML-KEM-512",
+      "conn_type_name": "wifi",
+      "analytic": {
+        "security_need_ceiling": 0.65,
+        "oracle_best_action_at_ceiling": "ML-KEM-512",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.95,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.325
+        }
+      }
+    },
+    {
+      "threat": 0.9,
+      "conn_type": 0.5,
+      "first_escalation_tick": 497,
+      "first_escalation_to": "ML-KEM-768",
+      "first_escalation_minutes": 41.4,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": false,
+      "final_in_force_after_budget": "ML-KEM-768",
+      "conn_type_name": "wifi",
+      "analytic": {
+        "security_need_ceiling": 0.81,
+        "oracle_best_action_at_ceiling": "ML-KEM-768",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.62,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.625
+        }
+      }
+    },
+    {
+      "threat": 1.0,
+      "conn_type": 0.5,
+      "first_escalation_tick": 402,
+      "first_escalation_to": "ML-KEM-768",
+      "first_escalation_minutes": 33.5,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": false,
+      "final_in_force_after_budget": "ML-KEM-768",
+      "conn_type_name": "wifi",
+      "analytic": {
+        "security_need_ceiling": 0.85,
+        "oracle_best_action_at_ceiling": "ML-KEM-768",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.5,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.7
+        }
+      }
+    },
+    {
+      "threat": 0.5,
+      "conn_type": 1.0,
+      "first_escalation_tick": 519,
+      "first_escalation_to": "ML-KEM-768",
+      "first_escalation_minutes": 43.2,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": false,
+      "final_in_force_after_budget": "ML-KEM-768",
+      "conn_type_name": "cellular",
+      "analytic": {
+        "security_need_ceiling": 0.8,
+        "oracle_best_action_at_ceiling": "ML-KEM-768",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.65,
+          "ML-KEM-768": 0.9,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.325
+        }
+      }
+    },
+    {
+      "threat": 0.9,
+      "conn_type": 1.0,
+      "first_escalation_tick": 140,
+      "first_escalation_to": "ML-KEM-768",
+      "first_escalation_minutes": 11.7,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": false,
+      "final_in_force_after_budget": "ML-KEM-1024",
+      "conn_type_name": "cellular",
+      "analytic": {
+        "security_need_ceiling": 0.96,
+        "oracle_best_action_at_ceiling": "ML-KEM-1024",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.17,
+          "ML-KEM-768": 0.57,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.625
+        }
+      }
+    },
+    {
+      "threat": 1.0,
+      "conn_type": 1.0,
+      "first_escalation_tick": 48,
+      "first_escalation_to": "ML-KEM-768",
+      "first_escalation_minutes": 4.0,
+      "first_rekey_tick": null,
+      "stuck_at_512_for_full_budget": false,
+      "final_in_force_after_budget": "ML-KEM-1024",
+      "conn_type_name": "cellular",
+      "analytic": {
+        "security_need_ceiling": 1.0,
+        "oracle_best_action_at_ceiling": "ML-KEM-1024",
+        "rewards_at_ceiling": {
+          "ML-KEM-512": 0.05,
+          "ML-KEM-768": 0.45,
+          "ML-KEM-1024": 0.8,
+          "rekey-now": 0.7
+        }
+      }
+    }
+  ]
+}

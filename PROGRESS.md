@@ -2530,12 +2530,148 @@ session-level fields Member 3's evaluation needs, plus rejections, refusals,
 aborts and evictions, a summary tool and a documented schema, all verified
 live.
 
+## Week 9 (Member 3 track, 2026-11-28) — closing the real-world validation loop
+
+The team's own real sessions on real hardware flagged three things against
+Member 3's anomaly/RL track: Layer 2 saturates THREAT at 1.0 on real Wi-Fi,
+the policy stayed on ML-KEM-512 at that threat level ("worth checking before
+the demo"), and the latency evaluation needs to say whether a measurement
+went through the relay or direct UDP. Each is answered below with a real
+measurement or a real deterministic computation against the shipped
+artifacts, not a guess.
+
+### 1. Is "stuck at ML-KEM-512" a bug?
+
+No — it is the reward function's own designed behaviour, confirmed two
+independent ways. `vpn_env.py`'s `action_reward()` computes `security_need =
+0.4*THREAT + 0.3*CONN_TYPE + 0.3*TIME_SINCE_REKEY`. THREAT's own maximum
+contribution is capped at 0.4 — below ML-KEM-512's own security value of
+0.70 (`algo_registry.py`) — by construction. Threat alone, at any level, can
+never justify leaving ML-KEM-512; only `CONN_TYPE` (wifi = 0.5) and
+`TIME_SINCE_REKEY` (real elapsed time / 3600s, `state_observer.py`) can push
+past it.
+
+New `client/rl_agent/evaluate_policy_robustness.py` replays realistic
+sustained sessions (threat held at 0.5/0.9/1.0, each real connection type)
+through the actual shipped `ppo_vpn_agent.zip` and the real `DecisionGate`,
+tracking first escalation and first rekey. Result, confirming the analytic
+prediction: on wired (conn_type 0.0), threat alone — at any level, for the
+full 125-minute budget — never escalates past ML-KEM-512, since even at
+maximum TIME_SINCE_REKEY the need ceiling (0.4·threat + 0.3) tops out at
+0.70, exactly 512's own floor. On real Wi-Fi (conn_type 0.5) at threat
+0.9-1.0, it escalates to ML-KEM-768 after 33-41 minutes of sustained high
+threat with no rekey — matching Member 1's own prediction ("over a long
+session a permanently saturated THREAT will push it towards 1024 and
+rekeys") almost exactly, landing at 768 rather than 1024 only because wifi's
+own need ceiling (0.85) ties 768's security exactly. On cellular (conn_type
+1.0), the same session reaches ML-KEM-768 within 4-12 minutes and ML-KEM-
+1024 within the hour. The policy learned the reward surface correctly; the
+live observation ("didn't overreact because keys were fresh") was the
+reward function working as designed, not a gap.
+
+### 2. Layer 2 real-world grounding (all five signatures, not just retransmit)
+
+New `client/rl_agent/calibrate_layer2.py` re-parses the SAME real pcaps Week
+8 already took for Layer 3 (idle/browsing/beaconing on a real NIC; still on
+disk, gitignored) into Layer 2's five signatures' actual inputs — distinct
+ports, connection attempts/failures, retransmit rate, upload/download
+bytes/sec, and (new) passive round-trip latency from real TCP SYN -> SYN/ACK
+timing, since MitM jitter is the one signature passive capture can't ground
+for free. Each real session is replayed in chronological order through
+fresh signature instances (streak counters need real order), with bootstrap
+95% CIs (2000 resamples, same convention as `train_isolation_forest.py`).
+
+**MITM jitter — a real, direct miss.** The old `MITM_JITTER_MS_THRESHOLD`
+(80.0) false-fired on a measured 11.7% (idle) to 48.4% (browsing) of real
+ticks. Real passive jitter on real browsing alone had a median of 90.6ms,
+already above the old threshold, with a 99th-percentile band of 165-259ms
+across the three benign-shaped sessions. Raised to 280.0 — just above the
+real measured ceiling. Likely still conservative in the safe direction:
+passive SYN/ACK RTT bakes in server-side processing an active ICMP probe
+wouldn't, so validating against real active-ping jitter is flagged as
+follow-up, not done this week.
+
+**Retransmit rate — a genuine measurement-surface gap, not a simple fix.**
+The live reading (`traffic.rs`) is a system-wide OS TCP-retransmit counter
+(every process on the machine); Member 1's real Windows laptop measured
+3-39% on it during ordinary real-Wi-Fi use. This script's own measurement —
+passive, per-flow, from one real session's own captured packets — found
+only 0.1-5.3% retransmitted *data* segments (the first pass counted
+duplicate-sequence pure ACKs as "retransmits" and measured 90%+; ACKs
+legitimately repeat the same sequence number when there's nothing new to
+send, so the detector was fixed to count data-carrying segments only).
+Neither number is a reliable sole calibration target — one measures a
+single clean session's own flows, the other is one real sample, not a
+distribution. `RETRANS_RATE_THRESHOLD` was raised from 0.10 to 0.25 as a
+documented interim compromise, comfortably above both measured "ordinary
+degraded Wi-Fi" ranges. The real fix — a per-session adaptive baseline,
+Layer 1's own approach applied to this metric instead of one fixed global
+number across every real network's own ordinary conditions — is flagged as
+follow-up, not done this week.
+
+**Port scan, exfiltration, DNS change — validated, unchanged.** All three
+measured 0% false positives on real idle/browsing and held their detection
+rates on the real nmap self-scan (100%) and real bulk-upload capture
+(92%), both already ported. No threshold change.
+
+New `tests/test_phase9.py` (6 tests) pins the post-raise real-capture
+false-positive floors (≤10% on idle/browsing for every signature), the real
+attack detection floors, a guard that both constants were actually raised
+from their pre-Week-9 values, and a drift guard parsing
+`core/src/anomaly/mod.rs`'s literal constant values against Python's — the
+two copies have no shared build-time source, unlike the JSON contract
+vectors, so nothing else would catch them silently diverging. Both
+constants updated in the Rust port (`core/src/anomaly/mod.rs`) to match;
+`contracts/anomaly_vectors.json` regenerated under the new values; Member
+1's `core/src/session/tests.rs::hostile_traffic()` fixture (retransmit_rate
+0.2, tuned to saturate the old 0.10 threshold's ratio_score ceiling) raised
+to 0.6 to still saturate the new 0.25 threshold's ceiling — four of their
+session-layer tests failed on this until fixed, a real cross-team ripple
+from recalibration rather than a new bug in their code.
+
+### 3. Relay vs. direct-UDP latency measurement
+
+Confirmed by reading `test-client.rs` and `server/CONNECTING.md`: the PQC
+handshake is always a direct TCP connection to port 51821 regardless of
+`--relay` — that flag only changes which `Endpoint` gets written into the
+client's WireGuard config. The real fork in the data path is downstream, in
+the live WireGuard tunnel itself: with the relay, WireGuard's UDP is framed
+over TCP 443 by `wg-relay`; without it, WireGuard talks to the server's UDP
+port directly. So handshake RTT cannot answer "relay vs. direct" — the only
+thing that can is ping RTT through an already-up tunnel, in either
+configuration, which needs the WireGuard GUI app and a real network
+(`CONNECTING.md` steps 1-4) — a manual, per-machine action this script
+cannot perform itself.
+
+New `client/rl_agent/evaluate_tunnel_latency.py` is the measurement tool
+itself: fires real ICMP pings at the tunnel IP, parses every individual RTT
+from `ping`'s own per-reply output (not just its summary line, so partial
+packet loss is still fully captured), and appends a record — path, network
+label, every sample — to a durable JSON-lines log. A `report` subcommand
+summarizes mean/median/p95/p99 per (network, path) pair, because a relay's
+tail latency under loss is exactly what a pooled mean hides. Verified
+end-to-end against loopback (parsing, percentile math, grouped reporting
+all correct); real relay-vs-direct data still needs someone to bring the
+tunnel up both ways per `CONNECTING.md` and run `record` against each.
+
+### Deliberately not done
+
+- Real relay-vs-direct tunnel latency data itself (needs a live WireGuard
+  tunnel brought up both ways; the tool is ready, the data collection run
+  is not).
+- A per-session adaptive baseline for retransmit rate (the real fix for the
+  measurement-surface gap above; flagged, not implemented this week).
+- Active-ICMP-probe validation of the new MitM jitter threshold (passive
+  SYN/ACK RTT is a reasonable but not exact proxy for it).
+- A genuine labelled MitM/on-path-interference real capture (none of the
+  five scenarios captured are shaped like an actual interception).
+
 ## How to reproduce
 
 ```bash
 source venv/bin/activate
 pip install -r requirements.txt   # liboqs-python must be built separately (see liboqs-python.org)
-pytest tests/ -v                  # 121/121
+pytest tests/ -v                  # 127/127
 cargo test --workspace            # vpn_core, handshake-server, desktop
 cargo run -p handshake-server --bin emit-vectors   # regenerate server/handshake-vectors.json
 
@@ -2559,6 +2695,18 @@ python -m client.rl_agent.export_forest_trees     # Week 8: tree-structure expor
 python -m client.rl_agent.capture_real_traffic     # writes models/real_capture_corpus.json
 python -m client.rl_agent.train_isolation_forest   # retrains with real_capture_used=true
 python -m client.rl_agent.export_contracts         # re-exports everything downstream
+
+# Week 9: Layer 2 real-world grounding (reuses Week 8's pcaps on disk)
+python -m client.rl_agent.calibrate_layer2            # writes models/layer2_calibration_report.json
+pytest tests/test_phase9.py -v                         # 6/6, real-capture floors + Rust drift guard
+
+# Week 9: is "stuck at ML-KEM-512" a bug? (no new capture needed)
+python -m client.rl_agent.evaluate_policy_robustness   # writes models/policy_robustness_report.json
+
+# Week 9: relay vs. direct-UDP latency (needs a live tunnel per CONNECTING.md)
+python -m client.rl_agent.evaluate_tunnel_latency record --path relay  --network <label> --target 10.8.0.1
+python -m client.rl_agent.evaluate_tunnel_latency record --path direct --network <label> --target 10.8.0.1
+python -m client.rl_agent.evaluate_tunnel_latency report
 
 # Week 8: fuzzing + profiling (core/fuzz/ has its own nightly rust-toolchain.toml)
 cd core/fuzz && cargo fuzz run anomaly_forest -- -max_total_time=120

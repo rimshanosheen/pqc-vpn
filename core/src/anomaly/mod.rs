@@ -149,7 +149,10 @@ impl PortScanSignature {
     }
 }
 
-pub const RETRANS_RATE_THRESHOLD: f64 = 0.10;
+// Week 9 (Member 3 track): raised from 0.10 -- see the matching constant's
+// comment in client/rl_agent/anomaly_detector.py for the real-capture
+// measurement behind this number.
+pub const RETRANS_RATE_THRESHOLD: f64 = 0.25;
 pub const RETRANS_CONSECUTIVE_TICKS: u32 = 2;
 
 /// Sustained elevated TCP retransmission rate: a streak counter, not a
@@ -175,7 +178,10 @@ impl RetransmissionSpikeSignature {
     }
 }
 
-pub const MITM_JITTER_MS_THRESHOLD: f64 = 80.0;
+// Week 9 (Member 3 track): raised from 80.0 -- see the matching constant's
+// comment in client/rl_agent/anomaly_detector.py for the real-capture
+// measurement behind this number.
+pub const MITM_JITTER_MS_THRESHOLD: f64 = 280.0;
 pub const MITM_WINDOW_TICKS: usize = 3;
 pub const MITM_CONSECUTIVE_TICKS: u32 = 2;
 
