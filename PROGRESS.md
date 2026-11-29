@@ -2856,6 +2856,129 @@ because total loss on a path is itself the finding, not an error.)
 - A genuine labelled MitM/on-path-interference real capture (none of the
   five scenarios captured are shaped like an actual interception).
 
+## Week 10 (Member 2 track, 2026-11-30) — load and soak testing
+
+Assigned task (`TEAM_TIMELINE_PROPOSAL.md`): load/soak testing. That means
+repeated connect/disconnect/rekey cycles, confirming that no state leaks and
+no sessions crash. Member 1's Week 9 (the app's own tunnel) isn't needed for
+this. It is server-side, driven by the server crate's own client code, with
+real WireGuard tunnels in network namespaces on the droplet.
+
+**Result in one line:** the protocol logic held perfectly under load. That
+means 0 unexpected outcomes in ~178,000 operations including ~11,000 abusive
+ones, 0 ping loss through 171 live PSK changes, and no leaked threads, file
+descriptors, connections or peers. But the testing found **four real bugs**,
+all now fixed and covered by regression tests. Two of them affected the
+production server.
+
+### Tooling (new)
+
+- **`load-test`** (`src/loadgen.rs` + binary, shipped in the server image).
+  It runs N concurrent PQC clients doing full handshakes, live rekeys
+  (equal-or-stronger), and reconnects of known WireGuard keys, each worker
+  over a small key pool so the peer table stays bounded. With `--chaos P` it
+  adds the abuse a public server sees:
+  - downgrade attempts;
+  - rekeys for the wrong session;
+  - byte-for-byte replayed hellos;
+  - clients that hang up after `ServerHello`;
+  - garbage bytes.
+
+  **Every operation has an expected outcome** (success, or the specific
+  `PROTOCOL.md` §4.7 code). Anything else counts as *unexpected*, and the run
+  fails unless that count is 0. `0x07` is tallied separately. A dropped
+  connection is a failure after a 10 s connect timeout, not a minute of
+  hidden latency.
+- **An isolated test instance** (`server/loadtest/instance.sh`): the same
+  image with its own `wgtest` interface (`10.9.0.0/24`), a handshake port on
+  `127.0.0.1:51831` only, and its own identity, registry and session log.
+  The production server and users were never loaded.
+- **`monitor.sh`** samples the server process every 10 s: threads, RSS,
+  file descriptors, TCP connections, `wgtest` and registry peers, memory and
+  load.
+- **`netns-soak.sh`** runs **real WireGuard tunnels**, one per network
+  namespace. Each does a real PQC handshake, then pings through its tunnel
+  5×/s while being rekeyed every 30 s (512 → 768 → 1024 → reconnect), with
+  every new PSK hot-swapped into the running interface (`wg set …
+  preshared-key`, never `wg-quick down`).
+- **`soak.sh`** runs all of the above together, followed by a drain.
+- `test-client` gained `--psk-out` / `--session-out` for scripting, and
+  `tests/loadgen.rs` runs a short chaos load in the normal test suite.
+
+### Results (droplet: 1 vCPU / 1 GB, load generator on the same box)
+
+| phase | result |
+|---|---|
+| A1: 1 worker, 30 s | **201 PQC handshakes+rekeys/s; full handshake p50 4.7 ms, p95 7.4 ms** (both sides' crypto + framing, loopback). ML-KEM-512 / 768 / 1024: 4.4 / 4.7 / 4.9 ms p50, so the level costs <0.5 ms |
+| A2: 4 workers, 60 s (after fix 2) | 190 /s, p50 19.8 ms (4 clients sharing one core), max 86 ms, 0 unexpected, **0 SYN retransmits, 0 conntrack drops** |
+| **B: 30-min soak** (4 workers, 20% chaos, 100 ms think, + 3 real tunnels) | **177,572 ops, 0 unexpected**. That's 55,498 handshakes, 110,996 rekeys, and 2,096–2,287 of each abuse type, each answered with exactly the right code. Handshake p50 7.4 ms, p95 21.7 ms, max 150 ms |
+| B: real tunnels | **26,276 pings through 3 tunnels, 0 lost**, across **171 live key changes** (114 rekeys + 57 reconnects, PSK hot-swapped), 0 failed |
+| B: resources | idle 5 threads / 5 fds / 0 TCP. Under load 5–9 threads, 5–15 fds, RSS 6.1 → 7.8 MB in the first 6 min, then **flat** (7.6–8.0 MB) for the last 6. **After the drain: 5 threads, 5 fds, 0 connections, 0 peers** (all evicted), RSS steady. No leak |
+| **C: production guard limits** (20 burst + 30/min, 64 conns; 4 workers, 20% chaos, 60 s) | **119,209 attempts at ~2,000/s: 119,160 refused with a clean `0x07`, 0 unexpected**. Exactly the configured budget got through: 49 PQC operations ≈ 20 + 30, each answered correctly. The server did <1 PQC handshake/s, so the flood never reached the crypto. No conntrack drops at 28× the old breaking rate (table peak ~14k / 131k) |
+| confirmation soak (fixed build, 10 min + 6 min drain) | 59,246 ops, 0 unexpected; **8,731 pings, 0 lost, through 57 live key changes**. The log now has `server_start`, 3 × `tunnel_up` and 3 × `tunnel_down` (`reason: peer_removed`, `up_s` 601). After the drain: 5 threads, 5 fds, 0 connections, 0 peers |
+
+### Bugs found and fixed
+
+1. **A refused client got "connection reset" instead of `Error 0x07`.** This
+   was in Week 7 code. A client sends its `ClientHello` right after
+   connecting, so when the accept loop refused it the hello was still unread.
+   Closing a socket with unread data sends a TCP RST, which can destroy the
+   error frame. The fix is a single background `Lingerer`: the refused socket
+   is half-closed (FIN) and drained for up to 500 ms, at most 1024 at once,
+   without ever blocking `accept`. Found by `tests/loadgen.rs`'s tight-guard
+   case, which failed deterministically on Windows. A mutation test (reverting
+   to an immediate close) brings the failure back. `PROTOCOL.md` §7's client
+   note is updated.
+2. **The droplet dropped all new connections above ~70/s.** This is a host
+   setting that affects production too. ufw's netfilter conntrack table holds
+   8192 entries on a 1 GB droplet and keeps closed TCP connections for 120 s.
+   At ~200 connections/s it filled ("`nf_conntrack: table full, dropping
+   packet`", logged 52 times). The kernel then silently dropped new packets
+   machine-wide, before any application rate limit, and one rekey stalled
+   **68 s** (six SYN retries). The new **`server/deploy/host-tuning.sh`**,
+   run by `provision.sh` and persisted across reboots, sets the table to
+   131,072 entries (~40 MB), the conntrack TIME_WAIT to 30 s, and the
+   TIME_WAIT buckets to 65,536. A retest gave 0 drops and 0 SYN
+   retransmits. Normal use is far below 70 new connections/s, but a public
+   server must survive a modest flood.
+3. **Session-log rotation lost data.** With a single backup, the soak's
+   ~50 MB of events rotated twice and the second rotation discarded the first
+   20 MB, including `server_start` and every early `tunnel_up`. Rotation now
+   keeps **5** files (`.1` … `.5`, `--session-log-keep N`). There is a unit
+   test for shift order and for dropping only the oldest.
+4. **A tunnel evicted while up never got `tunnel_down`.** With an idle
+   timeout shorter than the 180 s rule (120 s on the test instance), eviction
+   removed the peer first and the liveness monitor silently forgot it. It now
+   remembers each live tunnel's session and address and logs `tunnel_down`
+   with **`reason: "peer_removed"`** when the peer disappears. This is a
+   regression test, mutation-checked. Production (3600 s idle) wasn't
+   exposed, but the rule no longer depends on that ordering.
+
+### Tests
+
+`cargo test -p handshake-server`:
+
+| suite | tests |
+|---|---|
+| unit | 47 (+1 rotation) |
+| handshake | 14 |
+| relay | 4 |
+| session-log | 7 (+1 `peer_removed`) |
+| loadgen (new) | 2: a chaos run with 0 unexpected, bounded peers and every connection slot released; a tight guard refusing cleanly with `0x07` only |
+
+All pass twice in a row. `vpn_core` 96/96 after pulling Member 3's Week 9.
+
+### Not done / limits
+
+- Load and server share one vCPU, so the throughput figures are a floor for
+  this droplet, not the server's capacity. A separate load box would show
+  more.
+- The namespace tunnels are on the same host, so they exercise WireGuard,
+  rekey and PSK hot-swap, but not internet paths. The eduroam relay soak in
+  Week 8 covers that side.
+- An end-to-end soak of the real app (Member 1's tunnel, persistent key,
+  automatic re-handshake) waits for her Week 9.
+
 ## How to reproduce
 
 ```bash

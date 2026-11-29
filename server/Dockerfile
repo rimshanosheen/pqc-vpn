@@ -28,9 +28,12 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build/target \
     cargo build --release -p handshake-server \
         --bin handshake-server --bin wg-relay --bin session-report \
+        --bin test-client --bin load-test \
     && cp target/release/handshake-server /handshake-server \
     && cp target/release/wg-relay /wg-relay \
-    && cp target/release/session-report /session-report
+    && cp target/release/session-report /session-report \
+    && cp target/release/test-client /test-client \
+    && cp target/release/load-test /load-test
 
 # ---- runtime --------------------------------------------------------------
 FROM debian:trixie-slim
@@ -44,6 +47,10 @@ COPY --from=builder /wg-relay /usr/local/bin/wg-relay
 # Session-log summary (Week 9):
 #   docker exec pqc-handshake-server session-report /var/lib/pqc-vpn/sessions.jsonl
 COPY --from=builder /session-report /usr/local/bin/session-report
+# Week 10 soak tooling, used only by server/loadtest/*.sh against an isolated
+# test instance — never run against the production server.
+COPY --from=builder /test-client /usr/local/bin/test-client
+COPY --from=builder /load-test /usr/local/bin/load-test
 
 # Identity seed + derived .pub live here; mount a volume so they survive
 # container recreation (the .pub is pinned in every client). Also peers.json

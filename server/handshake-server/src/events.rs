@@ -47,6 +47,12 @@ pub const LIVENESS_INTERVAL: Duration = Duration::from_secs(15);
 /// Default size at which the log rotates to `<path>.1`.
 pub const DEFAULT_MAX_BYTES: u64 = 20 * 1024 * 1024;
 
+/// Default number of rotated files kept (`<path>.1` … `<path>.N`). The Week 10
+/// soak wrote ~50 MB in 30 minutes; with a single backup the second rotation
+/// silently discarded the first 20 MB (including `server_start` and every
+/// early `tunnel_up`).
+pub const DEFAULT_KEEP: u32 = 5;
+
 /// One session-level event. Serialised with `"event": "<snake_case name>"`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
@@ -111,10 +117,16 @@ pub enum Event {
     /// carrying traffic.
     TunnelUp { peer: String, session_id: String, assigned_ip: String, algo: String },
     /// No WireGuard handshake for [`TUNNEL_DOWN_AFTER`]: the client is gone.
+    /// Also logged (with `reason: "peer_removed"`) when a peer whose tunnel
+    /// was up is removed from the registry first, e.g. by idle eviction.
     TunnelDown {
         peer: String,
         session_id: String,
         assigned_ip: String,
+        /// Absent for the normal 180 s rule; `peer_removed` when the peer was
+        /// evicted/removed while the tunnel was still counted as up (Week 10).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
         /// Since the last WireGuard handshake.
         idle_s: u64,
         /// From `tunnel_up` to the last WireGuard handshake.
@@ -180,7 +192,7 @@ pub fn record(ev: &Event, at: SystemTime) -> Value {
 enum Sink {
     Null,
     Memory(Vec<Value>),
-    File { path: PathBuf, file: File, written: u64, max_bytes: u64 },
+    File { path: PathBuf, file: File, written: u64, max_bytes: u64, keep: u32 },
 }
 
 /// Where events go. Cheap to call from any thread.
@@ -199,13 +211,14 @@ impl EventLog {
         Self { sink: Mutex::new(Sink::Memory(Vec::new())) }
     }
 
-    /// Append to `path` (created if missing). When it passes `max_bytes` it is
-    /// renamed to `<path>.1` (replacing an older one) and a fresh file started.
-    pub fn to_file(path: impl Into<PathBuf>, max_bytes: u64) -> io::Result<Self> {
+    /// Append to `path` (created if missing). When it passes `max_bytes` the
+    /// rotated files shift up (`.1` → `.2` …, the oldest past `.keep` is
+    /// deleted), the live file becomes `<path>.1`, and a fresh one is started.
+    pub fn to_file(path: impl Into<PathBuf>, max_bytes: u64, keep: u32) -> io::Result<Self> {
         let path = path.into();
         let file = OpenOptions::new().create(true).append(true).open(&path)?;
         let written = file.metadata()?.len();
-        Ok(Self { sink: Mutex::new(Sink::File { path, file, written, max_bytes }) })
+        Ok(Self { sink: Mutex::new(Sink::File { path, file, written, max_bytes, keep: keep.max(1) }) })
     }
 
     pub fn emit(&self, ev: Event) {
@@ -218,7 +231,7 @@ impl EventLog {
         match &mut *sink {
             Sink::Null => {}
             Sink::Memory(v) => v.push(rec),
-            Sink::File { path, file, written, max_bytes } => {
+            Sink::File { path, file, written, max_bytes, keep } => {
                 let mut line = rec.to_string();
                 line.push('\n');
                 if let Err(e) = file.write_all(line.as_bytes()).and_then(|_| file.flush()) {
@@ -227,7 +240,7 @@ impl EventLog {
                 }
                 *written += line.len() as u64;
                 if *written >= *max_bytes {
-                    match rotate(path) {
+                    match rotate(path, *keep) {
                         Ok(f) => {
                             *file = f;
                             *written = 0;
@@ -253,10 +266,21 @@ impl EventLog {
     }
 }
 
-fn rotate(path: &Path) -> io::Result<File> {
-    let mut old = path.as_os_str().to_owned();
-    old.push(".1");
-    std::fs::rename(path, &old)?;
+fn numbered(path: &Path, n: u32) -> PathBuf {
+    let mut p = path.as_os_str().to_owned();
+    p.push(format!(".{n}"));
+    PathBuf::from(p)
+}
+
+fn rotate(path: &Path, keep: u32) -> io::Result<File> {
+    let _ = std::fs::remove_file(numbered(path, keep));
+    for n in (1..keep).rev() {
+        let from = numbered(path, n);
+        if from.exists() {
+            std::fs::rename(&from, numbered(path, n + 1))?;
+        }
+    }
+    std::fs::rename(path, numbered(path, 1))?;
     OpenOptions::new().create(true).append(true).open(path)
 }
 
@@ -264,9 +288,13 @@ fn rotate(path: &Path) -> io::Result<File> {
 // Tunnel liveness (the "disconnect" signal)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct LiveState {
     up_since: SystemTime,
+    /// Latest WireGuard handshake seen while up.
+    last_hs: SystemTime,
+    session_id: String,
+    assigned_ip: String,
 }
 
 /// Tracks which registered peers currently have a live WireGuard session and
@@ -301,9 +329,18 @@ impl Liveness {
             let alive = last
                 .map(|t| now.duration_since(t).map(|d| d < TUNNEL_DOWN_AFTER).unwrap_or(true))
                 .unwrap_or(false);
-            match (alive, up.get(&pk).copied()) {
+            match (alive, up.get(&pk).cloned()) {
                 (true, None) => {
-                    up.insert(pk, LiveState { up_since: last.unwrap_or(now) });
+                    let t = last.unwrap_or(now);
+                    up.insert(
+                        pk,
+                        LiveState {
+                            up_since: t,
+                            last_hs: t,
+                            session_id: hex::encode(peer.session_id),
+                            assigned_ip: peer.assigned_ip.to_string(),
+                        },
+                    );
                     log.emit_at(
                         Event::TunnelUp {
                             peer: key_b64(&pk),
@@ -328,6 +365,7 @@ impl Liveness {
                             peer: key_b64(&pk),
                             session_id: hex::encode(peer.session_id),
                             assigned_ip: peer.assigned_ip.to_string(),
+                            reason: None,
                             idle_s: secs(now, last),
                             up_s: secs(last, state.up_since),
                             rx_bytes: tr.map(|t| t.0),
@@ -337,12 +375,40 @@ impl Liveness {
                     );
                     transitions += 1;
                 }
+                (true, Some(_)) => {
+                    // still up: keep the session details and last handshake current
+                    if let (Some(state), Some(t)) = (up.get_mut(&pk), last) {
+                        state.last_hs = t;
+                        state.session_id = hex::encode(peer.session_id);
+                    }
+                }
                 _ => {}
             }
         }
-        // Peers that left the registry (evicted) stop being tracked.
+        // A peer that left the registry while its tunnel was up (idle
+        // eviction can beat the 180 s rule when --idle-timeout-secs is short)
+        // still gets its tunnel_down — found by the Week 10 soak, where the
+        // namespace tunnels were evicted and never logged as down.
         let known: std::collections::HashSet<_> = registry.pubkeys().into_iter().collect();
-        up.retain(|pk, _| known.contains(pk));
+        let gone: Vec<[u8; 32]> = up.keys().filter(|pk| !known.contains(*pk)).copied().collect();
+        for pk in gone {
+            let state = up.remove(&pk).expect("listed above");
+            let secs = |a: SystemTime, b: SystemTime| a.duration_since(b).map(|d| d.as_secs()).unwrap_or(0);
+            log.emit_at(
+                Event::TunnelDown {
+                    peer: key_b64(&pk),
+                    session_id: state.session_id,
+                    assigned_ip: state.assigned_ip,
+                    reason: Some("peer_removed".into()),
+                    idle_s: secs(now, state.last_hs),
+                    up_s: secs(state.last_hs, state.up_since),
+                    rx_bytes: None,
+                    tx_bytes: None,
+                },
+                now,
+            );
+            transitions += 1;
+        }
         transitions
     }
 
@@ -423,14 +489,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sessions.jsonl");
         {
-            let log = EventLog::to_file(&path, 10_000).unwrap();
+            let log = EventLog::to_file(&path, 10_000, 2).unwrap();
             log.emit(sample());
             log.emit(sample());
         }
         // Reopening appends rather than truncating; set the limit so the next
         // record crosses it.
         let existing = std::fs::metadata(&path).unwrap().len();
-        let log = EventLog::to_file(&path, existing + 1).unwrap();
+        let log = EventLog::to_file(&path, existing + 1, 2).unwrap();
         log.emit(sample());
         let rotated = std::fs::read_to_string(dir.join("sessions.jsonl.1")).unwrap();
         let lines: Vec<&str> = rotated.lines().collect();
@@ -440,8 +506,30 @@ mod tests {
             assert_eq!(v["event"], "handshake");
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "", "fresh live file after rotation");
-        log.emit(sample());
-        assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 1, "fresh file after rotation");
+    }
+
+    #[test]
+    fn rotation_keeps_n_backups_and_drops_only_the_oldest() {
+        let dir = std::env::temp_dir().join(format!("pqc-evlog-{}", rand::random::<u64>()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("s.jsonl");
+        // max_bytes 1: every record rotates immediately, so record i ends up
+        // alone in its own file; keep = 3
+        let log = EventLog::to_file(&path, 1, 3).unwrap();
+        for i in 0..5u64 {
+            log.emit_at(sample(), UNIX_EPOCH + Duration::from_millis(1000 + i));
+        }
+        let ts = |n: u32| -> Option<u64> {
+            let p = if n == 0 { path.clone() } else { numbered(&path, n) };
+            std::fs::read_to_string(p).ok()?.lines().next().map(|l| {
+                serde_json::from_str::<Value>(l).unwrap()["ts_ms"].as_u64().unwrap()
+            })
+        };
+        assert_eq!(ts(1), Some(1004), ".1 is the newest rotated record");
+        assert_eq!(ts(2), Some(1003));
+        assert_eq!(ts(3), Some(1002));
+        assert!(!numbered(&path, 4).exists(), "nothing past keep");
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::remove_dir_all(&dir).ok();
     }
 }

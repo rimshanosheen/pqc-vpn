@@ -24,6 +24,7 @@ persistence, peer/tunnel management, and a blocking TCP server.
 | `guard` | Week 7: `client_nonce` replay cache, per-IP token-bucket rate limit, concurrent-connection cap (`PROTOCOL.md` §7) |
 | `server` | TCP accept loop (admission via `guard`) + per-connection handler; updates the registry and installs the PSK; optional idle sweep |
 | `events` | Week 9: session event log (JSON Lines, schema in `../SESSION_LOG.md`) and the WireGuard-liveness monitor behind `tunnel_up` / `tunnel_down` |
+| `loadgen` | Week 10: load / soak generator with an expected outcome per operation (`load-test` binary; see `../loadtest/README.md`) |
 | `report` | Week 9: summaries of the session log (`session-report` binary) |
 | `relay` | Week 8: obfuscated UDP-over-TCP transport for WireGuard's data plane, for networks that block WireGuard (`wg-relay` binary) |
 
@@ -114,6 +115,12 @@ up), and the idle sweep's `evicted` event while a live peer is kept. Unit
 tests pin the record shape, omitted-not-null optionals, file append and
 rotation, and the `session-report` summary.
 
+Since Week 10, `tests/loadgen.rs` runs `load-test`'s engine in-process. One
+case is a chaos run that must end with zero unexpected outcomes, bounded peers
+and every connection slot released. The other is a tight guard that must
+refuse cleanly with `0x07` only; it caught the RST-on-refusal bug fixed in
+`server.rs`'s `Lingerer`. The full droplet soak tooling is in `../loadtest/`.
+
 ## Not yet done (later weeks)
 
 - **Peers live in `wg0` + `peers.json`, not written into `wg0.conf`.** After a
@@ -126,8 +133,10 @@ rotation, and the `session-report` summary.
   TLS. It beats the WireGuard-signature blocking seen so far; a stronger
   disguise (real TLS) is possible later if networks start flagging random
   streams.
-- Blocking thread-per-connection is fine at this stage; revisit for the Week 10
-  soak test.
+- Blocking thread-per-connection held up in the Week 10 soak: 30 min at ~100
+  ops/s with 20% abuse, threads 5–9 and back to 5 after the drain, and ~2,000
+  refused connections/s under production limits. Revisit only for much higher
+  load than a 1-vCPU droplet takes anyway.
 
 ## Deploy
 

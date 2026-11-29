@@ -26,6 +26,10 @@ name = "session-report"
 path = "src/bin/session-report.rs"
 
 [[bin]]
+name = "load-test"
+path = "src/bin/load-test.rs"
+
+[[bin]]
 name = "emit-vectors"
 path = "src/bin/emit-vectors.rs"
 

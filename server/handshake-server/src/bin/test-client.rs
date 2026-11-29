@@ -14,6 +14,10 @@
 //! with a local `wg-relay client` on networks that block WireGuard's UDP.
 //! `--out FILE` also writes the config to FILE, ready to import.
 //!
+//! For scripts (Week 10 soak): `--psk-out FILE` writes the derived PSK
+//! (base64, as `wg set … preshared-key FILE` reads it) and `--session-out FILE`
+//! the session id (hex), in both handshake and `--rekey` mode.
+//!
 //! Rekey (Week 6) — reuse the session id and wg keypair a first run printed to
 //! exercise `RekeyRequest` against an *existing* peer, live:
 //!   test-client <host:port> <vk-hex|@path> --rekey --session <hex>
@@ -52,6 +56,8 @@ fn main() -> Result<()> {
     let mut wg_key_arg: Option<String> = None;
     let mut via_relay = false;
     let mut out_path: Option<String> = None;
+    let mut psk_out: Option<String> = None;
+    let mut session_out: Option<String> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--algo" => {
@@ -68,6 +74,8 @@ fn main() -> Result<()> {
             "--wg-key" => wg_key_arg = args.next(),
             "--relay" => via_relay = true,
             "--out" => out_path = Some(args.next().context("--out needs a file path")?),
+            "--psk-out" => psk_out = Some(args.next().context("--psk-out needs a file path")?),
+            "--session-out" => session_out = Some(args.next().context("--session-out needs a file path")?),
             other => bail!("unknown argument {other}"),
         }
     }
@@ -154,6 +162,13 @@ fn main() -> Result<()> {
         bail!("ServerFinish tag did not verify — server derived a different secret");
     }
     println!("<- ServerFinish verified\n");
+
+    if let Some(path) = &psk_out {
+        std::fs::write(path, B64.encode(keys.psk) + "\n").with_context(|| format!("writing {path}"))?;
+    }
+    if let Some(path) = &session_out {
+        std::fs::write(path, hex::encode(finish.session_id) + "\n").with_context(|| format!("writing {path}"))?;
+    }
 
     let assigned_ip = std::net::Ipv4Addr::from(sf.assigned_ip);
     let endpoint_host = wg_endpoint_host.unwrap_or_else(|| {

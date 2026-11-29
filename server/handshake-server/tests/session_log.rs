@@ -250,6 +250,40 @@ fn tunnel_up_and_down_follow_wireguard_handshakes() {
 }
 
 #[test]
+fn a_tunnel_evicted_while_up_still_gets_tunnel_down() {
+    // Week 10 soak finding: with --idle-timeout-secs shorter than the 180 s
+    // rule, eviction removed peers whose tunnels were counted as up, and the
+    // liveness monitor silently forgot them — no tunnel_down at all.
+    let wg = FakeWg::default();
+    let ctx = ctx_with(wg.clone());
+    let log = EventLog::in_memory();
+    let live = Liveness::new();
+    let pk = [0x58; 32];
+    ctx.registry.upsert_handshake(pk, AlgoCode::MlKem1024, [3; 16]).unwrap();
+    let t0 = SystemTime::now();
+    wg.handshakes.lock().unwrap().insert(pk, t0);
+    live.tick(&ctx.registry, ctx.installer.as_ref(), &log, t0);
+    wg.handshakes.lock().unwrap().insert(pk, t0 + Duration::from_secs(240));
+    live.tick(&ctx.registry, ctx.installer.as_ref(), &log, t0 + Duration::from_secs(241));
+    assert!(live.is_up(&pk));
+    assert!(log.records_of("tunnel_down").is_empty());
+
+    // evicted (registry + wg) 130 s after its last handshake — before 180 s
+    ctx.registry.remove(&pk);
+    wg.handshakes.lock().unwrap().remove(&pk);
+    assert_eq!(live.tick(&ctx.registry, ctx.installer.as_ref(), &log, t0 + Duration::from_secs(370)), 1);
+    let down = &log.records_of("tunnel_down")[0];
+    assert_eq!(down["reason"], "peer_removed");
+    assert_eq!(down["session_id"], hex::encode([3u8; 16]));
+    assert_eq!(down["assigned_ip"], "10.8.0.2");
+    assert_eq!(down["up_s"], 240);
+    assert_eq!(down["idle_s"], 130);
+    assert!(!live.is_up(&pk));
+    // and it isn't reported twice
+    assert_eq!(live.tick(&ctx.registry, ctx.installer.as_ref(), &log, t0 + Duration::from_secs(400)), 0);
+}
+
+#[test]
 fn idle_eviction_is_logged_and_live_tunnels_are_kept() {
     let wg = FakeWg::default();
     let ctx = ctx_with(wg.clone());

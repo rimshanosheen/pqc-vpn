@@ -335,7 +335,10 @@ the client points its WireGuard at the new PSK.
 - **Client note:** a refused-on-accept connection receives the `Error` frame
   *before* sending anything. A client should read whatever the server sends
   rather than assume its own `ClientHello` write succeeds first. `0x07` is
-  transient — retry with backoff.
+  transient — retry with backoff. Since Week 10 the server half-closes and
+  drains a refused connection instead of closing it outright. A client that
+  has already sent its hello used to get a TCP reset that could destroy the
+  `Error` frame; now it reliably reads `0x07`. The load test found this.
 - Both tracking tables are size-bounded; when full of unexpired entries the
   server refuses new handshakes (`0x07`) rather than grow without limit.
 
