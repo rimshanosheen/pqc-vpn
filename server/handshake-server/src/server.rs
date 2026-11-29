@@ -168,12 +168,76 @@ pub fn serve(listener: TcpListener, ctx: Arc<ServerContext>, guard: Arc<Guard>) 
     serve_logged(listener, ctx, guard, Arc::new(EventLog::null()))
 }
 
+/// Refused sockets waiting to be closed gracefully, at most this many at once.
+const LINGER_MAX: usize = 1024;
+/// How long a refused socket is drained before it is closed regardless.
+const LINGER_FOR: Duration = Duration::from_millis(500);
+
+/// Closes refused connections *gracefully* on one background thread.
+///
+/// Found by the Week 10 load test: a client sends its `ClientHello` straight
+/// after connecting, so when the accept loop refuses it the hello is still
+/// unread in the socket. Closing a socket with unread data makes TCP send an
+/// RST, which can destroy the `Error(0x07)` frame before the client reads it:
+/// the client saw "connection reset" instead of "rate limited". So after the
+/// error is written the socket is half-closed (FIN) and drained until the
+/// client closes or [`LINGER_FOR`] passes — without ever blocking `accept`.
+/// Past [`LINGER_MAX`] queued sockets (a flood) they are dropped immediately.
+struct Lingerer {
+    tx: std::sync::mpsc::SyncSender<TcpStream>,
+}
+
+impl Lingerer {
+    fn spawn() -> Self {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<TcpStream>(LINGER_MAX);
+        std::thread::spawn(move || {
+            let mut held: Vec<(TcpStream, Instant)> = Vec::new();
+            let mut buf = [0u8; 4096];
+            loop {
+                let wait = if held.is_empty() { Duration::from_secs(3600) } else { Duration::from_millis(20) };
+                match rx.recv_timeout(wait) {
+                    Ok(s) => held.push((s, Instant::now())),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                while let Ok(s) = rx.try_recv() {
+                    held.push((s, Instant::now()));
+                }
+                held.retain_mut(|(s, since)| {
+                    if since.elapsed() > LINGER_FOR {
+                        return false;
+                    }
+                    loop {
+                        match std::io::Read::read(s, &mut buf) {
+                            Ok(0) => return false, // client closed: done
+                            Ok(_) => continue,     // discard
+                            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return true,
+                            Err(_) => return false,
+                        }
+                    }
+                });
+            }
+        });
+        Lingerer { tx }
+    }
+
+    /// Half-close `s` and hand it over; drop it at once if the queue is full.
+    fn close(&self, s: TcpStream) {
+        let _ = s.shutdown(std::net::Shutdown::Write);
+        if s.set_nonblocking(true).is_ok() {
+            let _ = self.tx.try_send(s);
+        }
+    }
+}
+
 /// Accept loop. Returns only if the listener errors fatally.
 ///
 /// Each connection must pass [`Guard::admit`] (concurrency cap, then the
 /// per-IP rate limit) before a handler thread is spawned for it. A refused
-/// connection gets `Error(RATE_LIMITED)` and is closed from the accept thread.
+/// connection gets `Error(RATE_LIMITED)` from the accept thread and is then
+/// closed gracefully in the background (see `Lingerer`).
 pub fn serve_logged(listener: TcpListener, ctx: Arc<ServerContext>, guard: Arc<Guard>, log: Arc<EventLog>) {
+    let lingerer = Lingerer::spawn();
     for stream in listener.incoming() {
         let s = match stream {
             Ok(s) => s,
@@ -192,7 +256,7 @@ pub fn serve_logged(listener: TcpListener, ctx: Arc<ServerContext>, guard: Arc<G
         let permit = match guard.admit(ip, Instant::now()) {
             Ok(p) => p,
             Err(r) => {
-                refuse(s, ip, r, &log);
+                refuse(s, ip, r, &log, &lingerer);
                 continue;
             }
         };
@@ -208,11 +272,12 @@ pub fn serve_logged(listener: TcpListener, ctx: Arc<ServerContext>, guard: Arc<G
     }
 }
 
-fn refuse(mut s: TcpStream, ip: IpAddr, r: Rejection, log: &EventLog) {
+fn refuse(mut s: TcpStream, ip: IpAddr, r: Rejection, log: &EventLog, lingerer: &Lingerer) {
     eprintln!("REFUSED    {ip}: {r}");
     log.emit(Event::Refused { src: ip.to_string(), code: r.protocol_code(), reason: r.message().into() });
     let _ = s.set_write_timeout(Some(REFUSAL_WRITE_TIMEOUT));
     let _ = reject(&mut s, r.protocol_code(), r.message());
+    lingerer.close(s);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
