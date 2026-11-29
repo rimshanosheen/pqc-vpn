@@ -1,0 +1,602 @@
+//! A real WireGuard tunnel behind `core::state::TunnelHandle` (Week 9,
+//! Member 1): the PSK from the PQC handshake is now installed on a local
+//! WireGuard interface, so the tunnel actually comes up end to end.
+//!
+//! The official WireGuard tools do the work; this module drives them:
+//!
+//! | | Windows (WireGuard for Windows) | Linux (`wireguard-tools`) |
+//! |---|---|---|
+//! | up | `wireguard.exe /installtunnelservice <dir>\qrypt0.conf` | `wg-quick up <dir>/qrypt0.conf` |
+//! | rekey | `wg.exe set qrypt0 peer <server> preshared-key <file>` | same, `wg` |
+//! | status | `wg.exe show qrypt0 latest-handshakes` | same, `wg` |
+//! | down | `wireguard.exe /uninstalltunnelservice qrypt0` | `wg-quick down <dir>/qrypt0.conf` |
+//!
+//! All of these need administrator rights (root / `CAP_NET_ADMIN` on
+//! Linux). Without them every call fails with [`TunnelError::NotPermitted`],
+//! and the app says so rather than pretending the tunnel is up.
+//!
+//! **What touches disk.** `wg` only takes a pre-shared key from a file, and
+//! the Windows tunnel service reads its config from one. So:
+//! - `qrypt0.conf` (private key + current PSK) exists while the tunnel is
+//!   up, in the user's app-data directory, and is overwritten with zeros
+//!   and deleted on tear-down;
+//! - on a rekey the new PSK is written to `qrypt0.psk` for the one `wg set`
+//!   call, then shredded the same way.
+//!
+//! The config routes only the tunnel subnet (`AllowedIPs = 10.8.0.0/24`),
+//! the same split tunnel as `server/CONNECTING.md`. That is also what keeps
+//! the PQC handshake (TCP 51821) and the relay's own TCP 443 connection
+//! outside the tunnel, so a dead tunnel can always be re-keyed.
+//!
+//! The command runner is a trait so the tests can check the exact commands
+//! and config without WireGuard installed.
+
+use std::io;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
+use vpn_core::state::{SessionPsk, TunnelConfig, TunnelError, TunnelHandle, TunnelStatus};
+use zeroize::Zeroizing;
+
+use crate::wg_identity::{shred, write_private};
+
+/// Interface (and Windows tunnel-service) name.
+pub const TUNNEL_NAME: &str = "qrypt0";
+
+/// What a command printed and whether it succeeded.
+#[derive(Debug, Clone, Default)]
+pub struct CmdOutput {
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Runs an external program. [`SystemRunner`] in the app, a fake in tests.
+pub trait Runner: Send + Sync {
+    fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput>;
+}
+
+/// Runs the real program, without flashing a console window on Windows.
+pub struct SystemRunner;
+
+impl Runner for SystemRunner {
+    fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput> {
+        let mut cmd = std::process::Command::new(program);
+        cmd.args(args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let out = cmd.output()?;
+        Ok(CmdOutput {
+            success: out.status.success(),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        })
+    }
+}
+
+/// Which WireGuard tools to drive, and where they are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tools {
+    /// WireGuard for Windows: the GUI/service binary and `wg.exe`.
+    Windows { wireguard: PathBuf, wg: PathBuf },
+    /// `wireguard-tools`: `wg-quick` and `wg`.
+    Unix { wg_quick: PathBuf, wg: PathBuf },
+}
+
+impl Tools {
+    /// The tools for this OS at their standard install locations.
+    pub fn detect() -> Self {
+        if cfg!(windows) {
+            let base = std::env::var_os("ProgramFiles")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(r"C:\Program Files"))
+                .join("WireGuard");
+            Tools::Windows { wireguard: base.join("wireguard.exe"), wg: base.join("wg.exe") }
+        } else {
+            Tools::Unix { wg_quick: PathBuf::from("wg-quick"), wg: PathBuf::from("wg") }
+        }
+    }
+
+    fn wg(&self) -> &Path {
+        match self {
+            Tools::Windows { wg, .. } | Tools::Unix { wg, .. } => wg,
+        }
+    }
+}
+
+/// What the tunnel is currently configured with.
+struct UpState {
+    server_pub_b64: String,
+    assigned_ip: Ipv4Addr,
+    endpoint: SocketAddr,
+    since: Instant,
+}
+
+/// A WireGuard interface configured from the PQC handshake's output.
+pub struct WgTunnel {
+    name: String,
+    dir: PathBuf,
+    private_key_b64: Zeroizing<String>,
+    /// Replaces the server's UDP endpoint, e.g. the local relay client
+    /// when WireGuard's UDP is blocked (`server/CONNECTING.md`).
+    endpoint_override: Option<SocketAddr>,
+    tools: Tools,
+    runner: Box<dyn Runner>,
+    state: Mutex<Option<UpState>>,
+    rotations: AtomicU32,
+}
+
+impl WgTunnel {
+    /// `dir` holds the config while the tunnel is up; `private_key_b64` is
+    /// the client's persistent WireGuard key (`wg_identity`).
+    pub fn new(
+        dir: PathBuf,
+        private_key_b64: Zeroizing<String>,
+        endpoint_override: Option<SocketAddr>,
+        tools: Tools,
+        runner: Box<dyn Runner>,
+    ) -> Self {
+        Self {
+            name: TUNNEL_NAME.into(),
+            dir,
+            private_key_b64,
+            endpoint_override,
+            tools,
+            runner,
+            state: Mutex::new(None),
+            rotations: AtomicU32::new(0),
+        }
+    }
+
+    /// PSK hot-swaps so far.
+    pub fn rotations(&self) -> u32 {
+        self.rotations.load(Ordering::Relaxed)
+    }
+
+    fn conf_path(&self) -> PathBuf {
+        self.dir.join(format!("{}.conf", self.name))
+    }
+
+    fn psk_path(&self) -> PathBuf {
+        self.dir.join(format!("{}.psk", self.name))
+    }
+
+    fn run(&self, program: &Path, args: &[String]) -> Result<CmdOutput, TunnelError> {
+        let out = self.runner.run(program, args).map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                TunnelError::InterfaceUnavailable(format!(
+                    "{} not found; install WireGuard from https://www.wireguard.com/install/",
+                    program.display()
+                ))
+            } else {
+                TunnelError::Backend(format!("could not run {}: {e}", program.display()))
+            }
+        })?;
+        if out.success { Ok(out) } else { Err(classify(program, &out)) }
+    }
+
+    fn write_conf(&self, s: &UpState, psk: &SessionPsk) -> Result<(), TunnelError> {
+        std::fs::create_dir_all(&self.dir).map_err(|e| TunnelError::Backend(format!("config dir: {e}")))?;
+        let text = render_config(&self.private_key_b64, s.assigned_ip, &s.server_pub_b64, psk, s.endpoint);
+        write_private(&self.conf_path(), text.as_bytes())
+            .map_err(|e| TunnelError::Backend(format!("writing {}: {e}", self.conf_path().display())))
+    }
+
+    fn arg(p: &Path) -> String {
+        p.to_string_lossy().into_owned()
+    }
+
+    fn interface_up(&self) -> Result<(), TunnelError> {
+        let conf = Self::arg(&self.conf_path());
+        match &self.tools {
+            Tools::Windows { wireguard, wg } => {
+                // A tunnel service left over from a crash would block the install.
+                let _ = self.runner.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]);
+                self.run(wireguard, &["/installtunnelservice".into(), conf])?;
+                // The service starts asynchronously; `wg set` fails until
+                // the interface exists, so wait for it.
+                let mut last = String::new();
+                for _ in 0..80 {
+                    match self.runner.run(wg, &["show".into(), self.name.clone()]) {
+                        Ok(o) if o.success => return Ok(()),
+                        Ok(o) => last = format!("{} {}", o.stderr.trim(), o.stdout.trim()).trim().to_string(),
+                        Err(e) => last = e.to_string(),
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                // Don't leave a service behind that points at a config we
+                // are about to delete.
+                let _ = self.runner.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]);
+                Err(TunnelError::InterfaceUnavailable(format!(
+                    "the {} tunnel service was installed but the interface did not appear within 20 s \
+                     (last `wg show`: {last}); the WireGuard app's Log tab says why the service stopped",
+                    self.name
+                )))
+            }
+            Tools::Unix { wg_quick, .. } => {
+                let _ = self.runner.run(wg_quick, &["down".into(), conf.clone()]);
+                self.run(wg_quick, &["up".into(), conf]).map(|_| ())
+            }
+        }
+    }
+
+    fn interface_down(&self) -> Result<(), TunnelError> {
+        match &self.tools {
+            Tools::Windows { wireguard, .. } => {
+                self.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]).map(|_| ())
+            }
+            Tools::Unix { wg_quick, .. } => {
+                self.run(wg_quick, &["down".into(), Self::arg(&self.conf_path())]).map(|_| ())
+            }
+        }
+    }
+}
+
+impl TunnelHandle for WgTunnel {
+    fn bring_up(&self, config: &TunnelConfig) -> Result<(), TunnelError> {
+        let mut state = self.state.lock().unwrap();
+        // Reconfiguring (a recovery, or a new address): start clean.
+        if state.take().is_some() {
+            let _ = self.interface_down();
+        }
+        let up = UpState {
+            server_pub_b64: B64.encode(config.server_wg_pubkey),
+            assigned_ip: config.assigned_ip,
+            endpoint: self.endpoint_override.unwrap_or(config.server_endpoint),
+            since: Instant::now(),
+        };
+        self.write_conf(&up, &config.psk)?;
+        if let Err(e) = self.interface_up() {
+            shred(&self.conf_path());
+            return Err(e);
+        }
+        *state = Some(up);
+        Ok(())
+    }
+
+    fn rotate_psk(&self, psk: &SessionPsk) -> Result<(), TunnelError> {
+        let state = self.state.lock().unwrap();
+        let Some(s) = state.as_ref() else {
+            return Err(TunnelError::InterfaceUnavailable("rotate_psk before bring_up".into()));
+        };
+        let encoded = Zeroizing::new(format!("{}\n", B64.encode(psk.as_slice())));
+        write_private(&self.psk_path(), encoded.as_bytes())
+            .map_err(|e| TunnelError::Backend(format!("writing the PSK file: {e}")))?;
+        let result = self.run(
+            self.tools.wg(),
+            &[
+                "set".into(),
+                self.name.clone(),
+                "peer".into(),
+                s.server_pub_b64.clone(),
+                "preshared-key".into(),
+                Self::arg(&self.psk_path()),
+            ],
+        );
+        shred(&self.psk_path());
+        result?;
+        // Keep the config in step, in case the tunnel service restarts.
+        self.write_conf(s, psk)?;
+        self.rotations.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn tear_down(&self) -> Result<(), TunnelError> {
+        let mut state = self.state.lock().unwrap();
+        let result = if state.take().is_some() { self.interface_down() } else { Ok(()) };
+        shred(&self.conf_path());
+        shred(&self.psk_path());
+        result
+    }
+
+    fn status(&self) -> Result<TunnelStatus, TunnelError> {
+        let state = self.state.lock().unwrap();
+        let Some(s) = state.as_ref() else {
+            return Ok(TunnelStatus { up: false, assigned_ip: None, last_handshake_age: None });
+        };
+        let out = self.run(self.tools.wg(), &["show".into(), self.name.clone(), "latest-handshakes".into()])?;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let age = match latest_handshake(&out.stdout, &s.server_pub_b64) {
+            Some(at) => now.saturating_sub(at),
+            // No handshake yet: count from bring-up, so a tunnel that never
+            // completes one is eventually treated as dead and re-keyed.
+            None => s.since.elapsed(),
+        };
+        Ok(TunnelStatus { up: true, assigned_ip: Some(s.assigned_ip), last_handshake_age: Some(age) })
+    }
+}
+
+impl Drop for WgTunnel {
+    /// Never leave a configured interface (and its key file) behind.
+    fn drop(&mut self) {
+        let _ = self.tear_down();
+    }
+}
+
+/// The wg-quick config, in the same shape `test-client --out` writes
+/// (`server/CONNECTING.md`): `/24` address, split tunnel, 25 s keepalive.
+pub fn render_config(
+    private_key_b64: &str,
+    assigned_ip: Ipv4Addr,
+    server_pub_b64: &str,
+    psk: &SessionPsk,
+    endpoint: SocketAddr,
+) -> Zeroizing<String> {
+    let [a, b, c, _] = assigned_ip.octets();
+    Zeroizing::new(format!(
+        "[Interface]\n\
+         PrivateKey = {private_key_b64}\n\
+         Address = {assigned_ip}/24\n\
+         \n\
+         [Peer]\n\
+         PublicKey = {server_pub_b64}\n\
+         PresharedKey = {psk}\n\
+         Endpoint = {endpoint}\n\
+         AllowedIPs = {a}.{b}.{c}.0/24\n\
+         PersistentKeepalive = 25\n",
+        psk = B64.encode(psk.as_slice()),
+    ))
+}
+
+/// The server peer's last handshake as time since the Unix epoch, from
+/// `wg show <if> latest-handshakes` (`<pubkey>\t<unix seconds>` per peer;
+/// 0 means never).
+pub fn latest_handshake(output: &str, peer_b64: &str) -> Option<Duration> {
+    output.lines().find_map(|line| {
+        let (key, ts) = line.trim().split_once(char::is_whitespace)?;
+        if key != peer_b64 {
+            return None;
+        }
+        match ts.trim().parse::<u64>().ok()? {
+            0 => None,
+            s => Some(Duration::from_secs(s)),
+        }
+    })
+}
+
+/// Turns a failed command into the right [`TunnelError`]: missing rights
+/// are worth telling apart, since the fix ("run as administrator") is not
+/// obvious from a raw tool error.
+fn classify(program: &Path, out: &CmdOutput) -> TunnelError {
+    let text = format!("{} {}", out.stderr.trim(), out.stdout.trim());
+    let lower = text.to_lowercase();
+    let what = program.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if ["access is denied", "operation not permitted", "permission denied", "must be run as root", "elevat", "administrator"]
+        .iter()
+        .any(|p| lower.contains(p))
+    {
+        TunnelError::NotPermitted(format!(
+            "{what}: {} (run the app as administrator, or with sudo on Linux)",
+            text.trim()
+        ))
+    } else if lower.contains("no such device") || lower.contains("unable to access interface") {
+        TunnelError::InterfaceUnavailable(format!("{what}: {}", text.trim()))
+    } else {
+        TunnelError::Backend(format!("{what} failed: {}", text.trim()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// Records every command, answers from a script, and snapshots the
+    /// config / PSK file each command could see.
+    #[derive(Clone, Default)]
+    struct FakeRunner {
+        calls: Arc<Mutex<Vec<(String, Vec<String>)>>>,
+        seen_files: Arc<Mutex<Vec<String>>>,
+        deny: bool,
+        handshake_line: Arc<Mutex<String>>,
+    }
+
+    impl FakeRunner {
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().unwrap().iter().map(|(p, a)| format!("{p} {}", a.join(" "))).collect()
+        }
+    }
+
+    impl Runner for FakeRunner {
+        fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput> {
+            let prog = program.file_name().unwrap().to_string_lossy().into_owned();
+            self.calls.lock().unwrap().push((prog, args.to_vec()));
+            for a in args {
+                if let Ok(text) = std::fs::read_to_string(a) {
+                    self.seen_files.lock().unwrap().push(text);
+                }
+            }
+            if self.deny {
+                return Ok(CmdOutput { success: false, stdout: String::new(), stderr: "Access is denied.".into() });
+            }
+            let stdout = if args.last().is_some_and(|a| a == "latest-handshakes") {
+                self.handshake_line.lock().unwrap().clone()
+            } else {
+                String::new()
+            };
+            Ok(CmdOutput { success: true, stdout, stderr: String::new() })
+        }
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("qrypt-wg-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn windows_tools() -> Tools {
+        Tools::Windows { wireguard: PathBuf::from("wireguard.exe"), wg: PathBuf::from("wg.exe") }
+    }
+
+    fn config(psk_byte: u8) -> TunnelConfig {
+        TunnelConfig {
+            assigned_ip: Ipv4Addr::new(10, 8, 0, 7),
+            server_wg_pubkey: [0x5a; 32],
+            server_endpoint: "168.144.73.113:51820".parse().unwrap(),
+            psk: Zeroizing::new([psk_byte; 32]),
+        }
+    }
+
+    fn tunnel(dir: &Path, tools: Tools, runner: &FakeRunner, relay: Option<SocketAddr>) -> WgTunnel {
+        WgTunnel::new(dir.to_path_buf(), Zeroizing::new("PRIVATEKEY=".into()), relay, tools, Box::new(runner.clone()))
+    }
+
+    #[test]
+    fn the_config_matches_connecting_md() {
+        let cfg = config(1);
+        let text = render_config("PRIV", cfg.assigned_ip, "SERVERPUB", &cfg.psk, cfg.server_endpoint);
+        assert_eq!(
+            text.as_str(),
+            "[Interface]\nPrivateKey = PRIV\nAddress = 10.8.0.7/24\n\n[Peer]\nPublicKey = SERVERPUB\n\
+             PresharedKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nEndpoint = 168.144.73.113:51820\n\
+             AllowedIPs = 10.8.0.0/24\nPersistentKeepalive = 25\n"
+        );
+    }
+
+    #[test]
+    fn windows_lifecycle_runs_the_right_commands_and_cleans_up() {
+        let dir = temp_dir("win");
+        let runner = FakeRunner::default();
+        let relay: SocketAddr = "127.0.0.1:50123".parse().unwrap();
+        let t = tunnel(&dir, windows_tools(), &runner, Some(relay));
+
+        t.bring_up(&config(1)).unwrap();
+        let conf = dir.join("qrypt0.conf");
+        let text = std::fs::read_to_string(&conf).unwrap();
+        assert!(text.contains("Endpoint = 127.0.0.1:50123"), "the relay replaces the UDP endpoint");
+
+        t.rotate_psk(&Zeroizing::new([2u8; 32])).unwrap();
+        assert_eq!(t.rotations(), 1);
+        assert!(!dir.join("qrypt0.psk").exists(), "the PSK file is shredded after `wg set`");
+        let psk2 = B64.encode([2u8; 32]);
+        assert!(runner.seen_files.lock().unwrap().iter().any(|f| f.trim() == psk2), "wg set saw the new PSK");
+        assert!(std::fs::read_to_string(&conf).unwrap().contains(&psk2), "the config follows the rekey");
+
+        t.tear_down().unwrap();
+        assert!(!conf.exists(), "no key material left on disk");
+
+        let calls = runner.calls();
+        let server = B64.encode([0x5a; 32]);
+        let conf_s = conf.to_string_lossy();
+        assert_eq!(calls[0], "wireguard.exe /uninstalltunnelservice qrypt0");
+        assert_eq!(calls[1], format!("wireguard.exe /installtunnelservice {conf_s}"));
+        assert_eq!(calls[2], "wg.exe show qrypt0");
+        assert!(calls[3].starts_with(&format!("wg.exe set qrypt0 peer {server} preshared-key ")));
+        assert_eq!(calls[4], "wireguard.exe /uninstalltunnelservice qrypt0");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unix_uses_wg_quick() {
+        let dir = temp_dir("unix");
+        let runner = FakeRunner::default();
+        let tools = Tools::Unix { wg_quick: PathBuf::from("wg-quick"), wg: PathBuf::from("wg") };
+        let t = tunnel(&dir, tools, &runner, None);
+        t.bring_up(&config(1)).unwrap();
+        assert!(std::fs::read_to_string(dir.join("qrypt0.conf")).unwrap().contains("Endpoint = 168.144.73.113:51820"));
+        t.tear_down().unwrap();
+        let conf_s = dir.join("qrypt0.conf").to_string_lossy().into_owned();
+        assert_eq!(
+            runner.calls(),
+            [format!("wg-quick down {conf_s}"), format!("wg-quick up {conf_s}"), format!("wg-quick down {conf_s}")]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_rights_are_reported_as_not_permitted_and_leave_nothing_behind() {
+        let dir = temp_dir("deny");
+        let runner = FakeRunner { deny: true, ..FakeRunner::default() };
+        let t = tunnel(&dir, windows_tools(), &runner, None);
+        let err = t.bring_up(&config(1)).unwrap_err();
+        assert!(matches!(err, TunnelError::NotPermitted(_)), "{err}");
+        assert!(err.to_string().contains("administrator"));
+        assert!(!dir.join("qrypt0.conf").exists());
+        assert!(!t.status().unwrap().up);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live finding (2026-11-30): the service installed but the interface
+    /// never appeared. The error must carry what `wg show` said, and the
+    /// half-installed service must be removed.
+    #[test]
+    fn an_interface_that_never_appears_is_uninstalled() {
+        #[derive(Clone, Default)]
+        struct NoInterface(Arc<Mutex<Vec<String>>>);
+        impl Runner for NoInterface {
+            fn run(&self, _: &Path, args: &[String]) -> io::Result<CmdOutput> {
+                self.0.lock().unwrap().push(args.join(" "));
+                let missing = args.first().is_some_and(|a| a == "show");
+                Ok(CmdOutput {
+                    success: !missing,
+                    stdout: String::new(),
+                    stderr: if missing { "Unable to access interface: not found".into() } else { String::new() },
+                })
+            }
+        }
+        let dir = temp_dir("noif");
+        let runner = NoInterface::default();
+        let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), Box::new(runner.clone()));
+        let err = t.bring_up(&config(1)).unwrap_err().to_string();
+        assert!(err.contains("Unable to access interface"), "{err}");
+        assert_eq!(runner.0.lock().unwrap().last().unwrap(), "/uninstalltunnelservice qrypt0");
+        assert!(!dir.join("qrypt0.conf").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_wireguard_install_says_where_to_get_it() {
+        struct Missing;
+        impl Runner for Missing {
+            fn run(&self, _: &Path, _: &[String]) -> io::Result<CmdOutput> {
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            }
+        }
+        let dir = temp_dir("missing");
+        let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), Box::new(Missing));
+        let err = t.bring_up(&config(1)).unwrap_err();
+        assert!(matches!(err, TunnelError::InterfaceUnavailable(_)));
+        assert!(err.to_string().contains("wireguard.com/install"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn status_reports_the_handshake_age() {
+        let dir = temp_dir("status");
+        let runner = FakeRunner::default();
+        let t = tunnel(&dir, windows_tools(), &runner, None);
+        assert!(!t.status().unwrap().up);
+
+        t.bring_up(&config(1)).unwrap();
+        let server = B64.encode([0x5a; 32]);
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        *runner.handshake_line.lock().unwrap() = format!("{server}\t{}\n", now - 90);
+        let s = t.status().unwrap();
+        assert!(s.up);
+        assert_eq!(s.assigned_ip, Some(Ipv4Addr::new(10, 8, 0, 7)));
+        let age = s.last_handshake_age.unwrap().as_secs();
+        assert!((89..=92).contains(&age), "age {age}");
+
+        // Never handshaked: the age counts from bring-up.
+        *runner.handshake_line.lock().unwrap() = format!("{server}\t0\n");
+        assert!(t.status().unwrap().last_handshake_age.unwrap() < Duration::from_secs(5));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn latest_handshake_parsing() {
+        assert_eq!(latest_handshake("AAA=\t1700000000\nBBB=\t5\n", "BBB="), Some(Duration::from_secs(5)));
+        assert_eq!(latest_handshake("AAA=\t0\n", "AAA="), None);
+        assert_eq!(latest_handshake("", "AAA="), None);
+        assert_eq!(latest_handshake("garbage", "AAA="), None);
+    }
+}

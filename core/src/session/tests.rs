@@ -322,6 +322,113 @@ fn a_failed_handshake_keeps_the_old_algorithm() {
     assert_eq!(session.tunnel().rotations(), 0);
 }
 
+/// A tunnel whose WireGuard handshake age the test sets, and which counts
+/// full (re)configurations.
+#[derive(Clone, Default)]
+struct AgedTunnel(Arc<Mutex<(Option<Duration>, u32)>>);
+
+impl AgedTunnel {
+    fn set_age(&self, age: Option<Duration>) {
+        self.0.lock().unwrap().0 = age;
+    }
+    fn bring_ups(&self) -> u32 {
+        self.0.lock().unwrap().1
+    }
+}
+
+impl TunnelHandle for AgedTunnel {
+    fn bring_up(&self, _: &crate::state::TunnelConfig) -> Result<(), TunnelError> {
+        let mut s = self.0.lock().unwrap();
+        s.1 += 1;
+        s.0 = Some(Duration::ZERO);
+        Ok(())
+    }
+    fn rotate_psk(&self, _: &crate::state::SessionPsk) -> Result<(), TunnelError> {
+        Ok(())
+    }
+    fn tear_down(&self) -> Result<(), TunnelError> {
+        Ok(())
+    }
+    fn status(&self) -> Result<TunnelStatus, TunnelError> {
+        Ok(TunnelStatus { up: true, assigned_ip: None, last_handshake_age: self.0.lock().unwrap().0 })
+    }
+}
+
+fn connect_aged(srv: &TestServer) -> (VpnSession<SharedDevice, SharedTraffic, AgedTunnel>, AgedTunnel) {
+    let tunnel = AgedTunnel::default();
+    let session = VpnSession::connect(
+        srv.endpoint.clone(),
+        SharedDevice::new(low_need()),
+        SharedTraffic::new(quiet_traffic()),
+        tunnel.clone(),
+        Policy::from_embedded().unwrap(),
+    )
+    .expect("connect");
+    (session, tunnel)
+}
+
+/// Week 9: the server reboots and forgets the peer (it never stores PSKs),
+/// so WireGuard stops handshaking. Once the last handshake is older than
+/// DEAD_TUNNEL_AFTER, the next quiet tick redoes the PQC handshake and
+/// reconfigures the tunnel.
+#[test]
+fn a_dead_tunnel_is_recovered_with_a_fresh_handshake() {
+    let srv = server();
+    let (mut session, tunnel) = connect_aged(&srv);
+    let first_sid = session.session_id();
+
+    // A recent WireGuard handshake: alive, nothing happens.
+    tunnel.set_age(Some(Duration::from_secs(100)));
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged);
+
+    // Server "reboots": the peer is gone, and WireGuard has gone quiet.
+    srv.ctx.registry.remove(&srv.endpoint.client_wg_pubkey).expect("peer registered");
+    tunnel.set_age(Some(DEAD_TUNNEL_AFTER + Duration::from_secs(1)));
+    let r = session.tick(TICK).unwrap();
+    assert_eq!(r.outcome, Outcome::Recovered(MlKemLevel::MlKem512));
+    assert_ne!(session.session_id(), first_sid);
+    assert_eq!(tunnel.bring_ups(), 2, "the tunnel is reconfigured, not just re-keyed");
+    assert_eq!(r.key_age, Duration::ZERO, "recovery rotates the keys");
+    assert_eq!(srv.server_algo(), MlKemLevel::MlKem512, "the server knows the peer again");
+}
+
+/// A backend that cannot tell (`last_handshake_age: None`) is never
+/// treated as dead, and a failed recovery is retried only every
+/// RECOVERY_RETRY, not every tick.
+#[test]
+fn recovery_is_rate_limited_and_needs_a_known_handshake_age() {
+    let srv = server();
+    let (mut session, tunnel) = connect_aged(&srv);
+
+    tunnel.set_age(None);
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged);
+
+    session.endpoint.addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+    session.endpoint.timeout = Duration::from_secs(1);
+    tunnel.set_age(Some(Duration::from_secs(600)));
+
+    assert!(matches!(session.tick(TICK).unwrap().outcome, Outcome::RecoveryFailed { .. }));
+    let mut waited = Duration::ZERO;
+    while waited + TICK < RECOVERY_RETRY {
+        assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "retried too soon");
+        waited += TICK;
+    }
+    assert!(matches!(session.tick(TICK).unwrap().outcome, Outcome::RecoveryFailed { .. }));
+    assert_eq!(session.in_force(), MlKemLevel::MlKem512);
+}
+
+/// The fields the dashboard's countdown reads.
+#[test]
+fn the_report_carries_key_age_and_gate_state() {
+    let srv = server();
+    let (mut session, _) = connect(&srv, SharedDevice::new(low_need()));
+    let r = session.tick(TICK).unwrap();
+    assert_eq!(r.key_age, TICK);
+    assert_eq!(r.key_age_cap, Duration::from_secs(3600));
+    assert_eq!(r.rekey_cooldown_ticks, 0);
+    assert!(r.tunnel.as_ref().is_some_and(|t| t.up));
+}
+
 #[test]
 fn disconnect_tears_the_tunnel_down() {
     let srv = server();

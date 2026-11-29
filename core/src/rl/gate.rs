@@ -153,6 +153,17 @@ impl DecisionGate {
         self.in_force
     }
 
+    /// Ticks until a rekey request would be accepted again (0 = clear).
+    /// Read-only, for the dashboard (Week 10).
+    pub fn rekey_cooldown_remaining(&self) -> u32 {
+        self.rekey_blocked_for
+    }
+
+    /// Consecutive ticks the current challenger has led (0 = none).
+    pub fn challenger_streak(&self) -> u32 {
+        self.streak
+    }
+
     /// Tells the gate what is *actually* in force after the client failed
     /// to carry out a decision (the handshake for a change or an escalating
     /// rekey did not complete). `update` already moved `in_force` on the

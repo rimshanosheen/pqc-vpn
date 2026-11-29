@@ -29,17 +29,38 @@ fn main() {
     }
     let ticks: u64 = args.next().map(|t| t.parse().expect("TICKS is a number")).unwrap_or(6);
 
-    println!("connecting to {} (the agent picks the algorithm)...", config.server_addr);
+    // Week 9: a real WireGuard tunnel needs WireGuard installed and an
+    // elevated terminal. QRYPT_DRY_RUN=1 keeps the Week 8 behaviour;
+    // QRYPT_NO_RELAY=1 sends WireGuard's UDP straight to the server.
+    let flag = |k: &str| std::env::var(k).is_ok_and(|v| v == "1");
+    if flag("QRYPT_DRY_RUN") {
+        config.tunnel = vpn::TunnelMode::DryRun;
+    }
+    // Dry-run has no local WireGuard, so no relay either.
+    if flag("QRYPT_NO_RELAY") || config.tunnel == vpn::TunnelMode::DryRun {
+        config.relay_addr = None;
+    }
+
+    println!(
+        "connecting to {} ({:?} tunnel, relay {}; the agent picks the algorithm)...",
+        config.server_addr,
+        config.tunnel,
+        config.relay_addr.as_deref().unwrap_or("off"),
+    );
     let (tx, rx) = mpsc::channel();
-    let running = vpn::start(config, move |e| {
+    let running = vpn::start(config, desktop_lib::wg_identity::default_data_dir(), move |e| {
         let _ = tx.send(e);
     })
     .unwrap_or_else(|e| panic!("bad config: {e}"));
 
     for event in rx {
         match event {
-            SessionEvent::Connected { in_force, session_id, assigned_ip } => {
+            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, relay, client_pubkey } => {
                 println!("CONNECTED  {in_force}  session {session_id}  tunnel ip {assigned_ip}");
+                println!(
+                    "           {tunnel:?} tunnel, relay {}, client key {client_pubkey}",
+                    relay.as_deref().unwrap_or("off")
+                );
             }
             SessionEvent::Tick(t) => {
                 let fmt = |xs: &[f32]| xs.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" ");
@@ -65,6 +86,13 @@ fn main() {
                 println!(
                     "          -> {}  => {}  (in force {}, psk rotations {})",
                     t.action, t.outcome, t.in_force, t.psk_rotations
+                );
+                println!(
+                    "          tunnel {}  wg handshake {}  relay {}  key age {:.0}s",
+                    if t.tunnel_up { "up" } else { "DOWN" },
+                    t.wg_handshake_age_s.map_or("n/a".into(), |a| format!("{a:.0}s ago")),
+                    t.relay_connected.map_or("off", |c| if c { "connected" } else { "reconnecting" }),
+                    t.key_age_s,
                 );
                 if t.tick >= ticks {
                     break;

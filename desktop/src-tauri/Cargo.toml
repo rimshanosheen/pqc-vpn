@@ -35,6 +35,15 @@ x25519-dalek = { version = "2.0.1", features = ["static_secrets"] }
 rand = "0.8"
 hex = "0.4"
 
+# Week 9: the real WireGuard tunnel. base64 for wg keys (same version the
+# server uses), zeroize for key material in memory, and Member 2's relay
+# client (`handshake_server::relay`, std-only) run in-process instead of in
+# a second terminal. handshake-server builds vpn_core without `onnx`, but
+# desktop's own dependency turns it back on, so nothing changes here.
+base64 = "0.22"
+zeroize = "1.9"
+handshake-server = { path = "../../server/handshake-server" }
+
 # Week 8: Layer 2 live inputs on Windows (TCP connection table, TCP
 # retransmit counters, DNS server) via the IP Helper API. Linux reads the
 # same facts from /proc and /etc/resolv.conf and needs nothing extra.
