@@ -131,6 +131,12 @@ pub struct TickView {
     pub distinct_ports: u32,
     pub retransmit_rate: f64,
     pub dns_server: Option<String>,
+    /// Layer 1's / the exfiltration check's byte and packet rates this tick.
+    /// Week 10 (Member 3): the evaluation needs them to count the bytes sent
+    /// under each key (`evaluation/`); additive, the frontend ignores them.
+    pub upload_bytes_per_sec: f64,
+    pub download_bytes_per_sec: f64,
+    pub packet_rate: f64,
     pub session_id: String,
     pub psk_rotations: u32,
 }
@@ -180,6 +186,9 @@ impl TickView {
             distinct_ports: r.traffic.distinct_dest_ports,
             retransmit_rate: r.traffic.retransmit_rate,
             dns_server: r.traffic.dns_server.clone(),
+            upload_bytes_per_sec: r.traffic.upload_bytes_per_sec,
+            download_bytes_per_sec: r.traffic.download_bytes_per_sec,
+            packet_rate: r.traffic.packet_rate,
             session_id: hex::encode(session_id),
             psk_rotations,
         }
