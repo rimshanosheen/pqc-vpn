@@ -33,7 +33,9 @@ path = "src/bin/emit-vectors.rs"
 # Member 1's shared crate - the frozen crypto. The package itself is named
 # `vpn_core` as of the Week 4 checkpoint (it used to be `core`, which shadowed
 # Rust's built-in `core` and needed a `package = "core"` alias here).
-vpn_core = { path = "../../core" }
+# `default-features = false` drops the `onnx` feature: the server never runs
+# the RL policy, so it doesn't link ONNX Runtime (Week 8 follow-up).
+vpn_core = { path = "../../core", default-features = false }
 
 # Pinned to the same versions the workspace lockfile already resolves for `core`,
 # so wire-format key/ciphertext/signature bytes are interchangeable with the
