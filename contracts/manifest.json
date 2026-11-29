@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "generated_by": "python -m client.rl_agent.export_contracts",
-  "generated_at_utc": "2026-11-27T06:26:46Z",
+  "generated_at_utc": "2026-11-28T05:18:36Z",
   "git_commit": {
-    "head": "ebf8b90adf536eb51eef2239147eb3c6c49b87c3",
+    "head": "a24c0d22871e49c73dc473fb11a7bc055eba3ce2",
     "tree_dirty": true,
     "note": "generated from the working tree; when tree_dirty is true the artifacts do not correspond to `head` but to the commit made immediately after it"
   },
@@ -26,8 +26,8 @@
       "bytes": 14631
     },
     "contracts/anomaly_vectors.json": {
-      "sha256": "9afd8d72bd579ddb941ec950df9bcb63aecc890db65fdb0bb0fc0d3868f49703",
-      "bytes": 143745
+      "sha256": "c0704acdfc7505dd2977e93bf61048a2cbb5695c0181f1a6bd10895ebfb3d4ea",
+      "bytes": 143756
     },
     "contracts/isolation_forest_test_vectors.json": {
       "sha256": "afb502f55b76a87b796a1f5814abc515eebeb6366a7b8278461cb734065eaf5e",

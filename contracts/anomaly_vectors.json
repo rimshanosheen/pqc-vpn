@@ -2357,7 +2357,7 @@
           },
           "expect": {
             "anomalous": false,
-            "threat_score": 1.0,
+            "threat_score": 0.321429,
             "ready": false,
             "layer2_active": true,
             "layer3_active": false
@@ -2397,8 +2397,8 @@
             ]
           },
           "expect": {
-            "anomalous": true,
-            "threat_score": 1.0,
+            "anomalous": false,
+            "threat_score": 0.321429,
             "ready": false,
             "layer2_active": true,
             "layer3_active": false

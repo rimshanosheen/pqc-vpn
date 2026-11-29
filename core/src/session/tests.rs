@@ -68,7 +68,10 @@ fn quiet_traffic() -> TrafficSample {
 /// signature scores it 1.0 (twice its 10% threshold) whenever the CPU gate
 /// lets Layer 2 run.
 fn hostile_traffic() -> TrafficSample {
-    TrafficSample { retransmit_rate: 0.2, ..quiet_traffic() }
+    // Week 9: RETRANS_RATE_THRESHOLD raised 0.10 -> 0.25 (real-capture
+    // grounding, anomaly/mod.rs), so saturating the signature (threshold *
+    // 2) now needs 0.5, not 0.2.
+    TrafficSample { retransmit_rate: 0.6, ..quiet_traffic() }
 }
 
 /// Traffic the test can change between ticks.

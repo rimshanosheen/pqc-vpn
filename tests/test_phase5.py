@@ -79,8 +79,10 @@ def test_retransmission_spike_does_not_fire_on_normal_traffic():
 # ----------------------------------------------------------------- MitM
 
 def test_mitm_latency_signature_fires_on_sustained_jitter():
+    # Week 9: jitter values raised alongside MITM_JITTER_MS_THRESHOLD
+    # (280.0, from real-capture grounding -- see anomaly_detector.py).
     sig = MitMLatencySignature()
-    for latency in (20.0, 20.0, 150.0):
+    for latency in (20.0, 20.0, 350.0):
         result = sig.update(latency)
     assert not result["anomalous"]  # only the first jittery window so far
     result = sig.update(20.0)

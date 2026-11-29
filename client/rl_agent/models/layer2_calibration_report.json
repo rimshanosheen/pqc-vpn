@@ -1,0 +1,215 @@
+{
+  "current_thresholds": {
+    "RETRANS_RATE_THRESHOLD": 0.25,
+    "MITM_JITTER_MS_THRESHOLD": 280.0,
+    "PORT_SCAN_DISTINCT_PORTS": 15,
+    "PORT_SCAN_FAILURE_RATIO": 0.7
+  },
+  "scenarios": {
+    "idle": {
+      "is_benign": true,
+      "n_ticks": 60,
+      "signatures": {
+        "port_scan": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "retransmission": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "mitm_jitter": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "exfiltration": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "dns_change": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "browsing": {
+      "is_benign": true,
+      "n_ticks": 62,
+      "signatures": {
+        "port_scan": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "retransmission": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "mitm_jitter": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "exfiltration": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "dns_change": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "beaconing": {
+      "is_benign": false,
+      "n_ticks": 91,
+      "signatures": {
+        "port_scan": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "retransmission": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "mitm_jitter": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "exfiltration": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "dns_change": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "bulk_upload": {
+      "is_benign": false,
+      "n_ticks": 25,
+      "signatures": {
+        "port_scan": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "retransmission": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "mitm_jitter": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "exfiltration": {
+          "rate": 0.92,
+          "ci95": [
+            0.8,
+            1.0
+          ]
+        },
+        "dns_change": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "port_scan": {
+      "is_benign": false,
+      "n_ticks": 1,
+      "signatures": {
+        "port_scan": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "retransmission": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "mitm_jitter": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "exfiltration": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "dns_change": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}
