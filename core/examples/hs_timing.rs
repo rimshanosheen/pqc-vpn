@@ -38,6 +38,15 @@ use vpn_core::crypto::MlKemLevel;
 use vpn_core::protocol::handshake;
 use x25519_dalek::{PublicKey, StaticSecret};
 
+// `getrusage` is Unix-only. Without this gate the example failed to build on
+// Windows, and with it `cargo test -p vpn_core`. On other platforms the tool
+// refuses to run instead of reporting made-up CPU times.
+#[cfg(not(unix))]
+fn cpu_times_ns() -> (u64, u64) {
+    panic!("hs_timing measures CPU time with getrusage; run it on Linux or macOS")
+}
+
+#[cfg(unix)]
 fn cpu_times_ns() -> (u64, u64) {
     let mut ru: libc::rusage = unsafe { std::mem::zeroed() };
     // SAFETY: `ru` is a valid, writable rusage; RUSAGE_SELF is always valid.

@@ -2304,7 +2304,59 @@ anything.
   intended. A misplaced relay field and the sparkline's width were fixed
   after that check.
 - Not yet seen inside the real Tauri window against the droplet; that check
-  goes with the Week 9 WireGuard check above.
+  goes with the Week 9 WireGuard check above. (Now done, see below.)
+
+### Live GUI test on Member 2's laptop (2026-11-30): passed
+
+- **Connect** (app run as administrator) brought `qrypt0` up through the
+  relay, and `ping` worked. **Disconnect** removed the tunnel service and
+  cut traffic.
+- **Server:** the GUI's own persistent key (`YxB/xr94…`) was at `10.8.0.5`,
+  logging `handshake` → `tunnel_up`, with about 11 KiB each way.
+- **Without admin rights**, Connect fails with the intended message
+  ("not permitted … run the app as administrator"). An installer build
+  should request elevation through the Windows manifest. Doing that now
+  would break `npm run tauri dev` from an ordinary terminal.
+
+**Fixed: Wi-Fi laptops classified as wired (reported by Member 2).**
+`device_state::classify_connection_type` didn't recognise Windows' `Wi-Fi`
+(because of the hyphen), and it returned "wired" if *any* interface name
+began with `en`/`eth`. On a Windows laptop with VirtualBox or WSL adapters
+(`Ethernet 2`, `vEthernet (WSL)`), that gave `CONN_TYPE = 0.00` on Wi-Fi.
+The new rules:
+- Names are compared with punctuation removed.
+- Virtual adapters are ignored: hypervisors, containers, loopback,
+  Bluetooth, VPN tunnels including `qrypt0`, and WAN miniports.
+- The **busiest** remaining interface (total bytes) decides. When traffic
+  ties, the order is Wi-Fi, then wired, then cellular, as in Python.
+- Desktop tests: 33/33 (3 new).
+- **For Member 3:** `state_observer.py::_connection_type` has the same
+  `Wi-Fi` miss. It doesn't matter on Linux, but it does on any Windows
+  capture.
+
+**Answered for Member 2: key `p1me/2qY…`, 760 handshakes with no tunnel.**
+It isn't the app. It is the fixed evaluation peer in Member 3's
+`core/examples/hs_timing.rs` (`--wg-seed` default `0x5157_4b45_5931`,
+which derives exactly `p1me/2qYxaXxpQ5aDOCU0qljA0O6AEtiGHa8iufZTEg=`).
+That tool measures handshakes only, never brings a tunnel up, and paces
+rounds 2.5 s apart by default. `evaluation/scripts/vm_handshake_cells.sh`
+runs it against the production port `51821`. Checks on the client side
+agree:
+- Neither identity on this track's laptop matches. They are `hvTrsQ9p…`
+  (`vertical_slice`) and `Tk/Hjx5v…` (the GUI).
+- A failed connect in the app ends without retrying.
+- Recovery retries are at least 30 s apart, with backoff.
+
+To keep the session log clean for analysis, either filter that peer out in
+`session-report`, or point `hs_timing` at the test server on `51831`. That
+choice is for Members 2 and 3.
+
+**Also fixed, for Member 3:** `hs_timing.rs` called `libc::getrusage`, which
+doesn't exist on Windows. So after the Week 10 merge, `cargo test -p
+vpn_core` failed to compile on Windows. `cpu_times_ns` is now gated to
+`cfg(unix)`, so Linux and macOS behave exactly as before. On Windows the
+tool stops with a clear message rather than reporting fake CPU times.
+`vpn_core`: 101/101.
 
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
