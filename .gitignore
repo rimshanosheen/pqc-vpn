@@ -37,3 +37,10 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Week 11 step 0b testbed (Member 3): large raw captures stay local; their
+# sha256 is committed in evaluation/raw/switch_cost/<run>/MANIFEST.sha256.
+evaluation/raw/switch_cost/*/server.pcap
+evaluation/raw/switch_cost/*/ping.txt
+evaluation/raw/switch_cost/*/ident/
+evaluation/raw/switch_cost/smoke*/
