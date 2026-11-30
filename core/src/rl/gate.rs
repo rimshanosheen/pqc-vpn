@@ -45,6 +45,7 @@ pub const REASON_REKEY: &str = "rekey requested and cooldown clear";
 pub const REASON_REKEY_ESCALATED: &str =
     "rekey requested; escalating to the policy's top-ranked KEM";
 pub const REASON_REKEY_SUPPRESSED: &str = "rekey suppressed, cooldown still running";
+pub const REASON_KEY_AGE: &str = "key reached the rotation cap; rekey at the algorithm in force";
 
 /// One of the policy's four outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,9 +182,30 @@ impl DecisionGate {
     }
 
     /// Feed one tick of policy output: the softmax over the ONNX logits
-    /// (see [`softmax`]).
+    /// (see [`softmax`]). Same as [`update_with_key_age`](Self::update_with_key_age)
+    /// with a key that isn't due.
     pub fn update(&mut self, probs: &[f32; ACTION_COUNT]) -> Decision {
+        self.update_with_key_age(probs, false)
+    }
+
+    /// Week 11 (`contracts/RESPONSE_SPEC.md` R4): `key_due` = the key has
+    /// reached the rotation cap. It is then rotated at the algorithm in
+    /// force, whatever the policy says, under the same cooldown, and the
+    /// tick breaks any challenger streak. Rotation is a timer, as
+    /// WireGuard's is, not something the policy learns (retrain attempt 1
+    /// couldn't, `evaluation/RETRAIN_W11_RESULTS.md`).
+    pub fn update_with_key_age(&mut self, probs: &[f32; ACTION_COUNT], key_due: bool) -> Decision {
         self.rekey_blocked_for = self.rekey_blocked_for.saturating_sub(1);
+
+        if key_due {
+            self.candidate = None;
+            self.streak = 0;
+            if self.rekey_blocked_for == 0 {
+                self.rekey_blocked_for = self.rekey_cooldown_ticks;
+                return Decision { in_force: self.in_force, change_algorithm: false, rekey: true, reason: REASON_KEY_AGE };
+            }
+            return Decision { in_force: self.in_force, change_algorithm: false, rekey: false, reason: REASON_REKEY_SUPPRESSED };
+        }
 
         let top = argmax(probs, 0..ACTION_COUNT);
         let in_force_idx = self.in_force.wire_code() as usize;
@@ -296,7 +318,8 @@ mod tests {
             let mut gate = DecisionGate::new(MlKemLevel::from_wire_code(initial).unwrap());
 
             for (i, tick) in case["ticks"].as_array().unwrap().iter().enumerate() {
-                let d = gate.update(&probs(&tick["probs"]));
+                let key_due = tick.get("key_due").and_then(|v| v.as_bool()).unwrap_or(false);
+                let d = gate.update_with_key_age(&probs(&tick["probs"]), key_due);
                 let want = &tick["expect"];
                 let at = format!("{name} tick {i}");
                 assert_eq!(d.in_force.wire_code() as u64, want["in_force"].as_u64().unwrap(), "{at}");
