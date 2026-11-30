@@ -3216,7 +3216,18 @@ whether a real decision exists before building again.
   - the new PSK protects only from WireGuard's *next* handshake, 0–120 s
     later, because `rotate_psk` never forces one;
   - a PSK-mismatch window costs about 5 s of protection, not traffic.
-- **Results:** the full run started 2026-11-30T16:32Z (about 2.5 h); results go in `evaluation/STEP0B_SWITCH_COST.md` when it completes.
+- **Results** (`evaluation/STEP0B_SWITCH_COST.md`): **all three predictions
+  hold** on 1,250 switches, with 0 failures.
+  - **P1, no traffic gap:** median excess within ±1.3 ms at every RTT.
+  - **P2, protection only from WireGuard's next handshake:** mean 63 s, up
+    to 120 s (KS p = 0.89).
+  - **P3, the mismatch window:** costs 5.0 s of protection and no traffic
+    (20/20).
+  - **Handshake time is identical at 512, 768 and 1024.**
+  - **Forcing a WireGuard handshake** (phase E) protects within one RTT,
+    for a pause of about 2 RTTs.
+  - **The real-path confirmation aborted:** the Mac's network blocks
+    WireGuard UDP (evidence in the deviations log). Not done yet.
 
 **0c. Headroom** (`evaluation/STEP0C_HEADROOM.md`): an exact clairvoyant
 optimum (dynamic programme, checked equal to brute force) against tuned
@@ -3261,7 +3272,12 @@ threshold and CUSUM rules.
 - **Member 1:**
   - sign-off on D-B, or drop it together with the KEM job;
   - optional client-side MSS clamp in `core/src/protocol/transport.rs`;
-  - step 0b's verdict on `rotate_psk`: if P2 holds, a rekey or escalation protects traffic only from WireGuard's next handshake. Phase E measures the forced-handshake alternative.
+  - **`rotate_psk` (step 0b, P2 holds):** every rekey or escalation
+    protects traffic only from WireGuard's next handshake, 63 s later on
+    average and up to 2 min.
+    - Suggested fix: force the handshake right after the PSK change (phase
+      E: protected within one RTT, a pause of about 2 RTTs), at least on
+      escalation.
 - **Rimsha:**
   - `desktop/src/demo.ts:52` still lights the badge at `threat > 0.7`; the
     client now uses `>= 0.5`;
