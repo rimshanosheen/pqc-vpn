@@ -2153,7 +2153,8 @@ covered below.
   installed. It now uninstalls the service, waits 20 s instead of 10, and
   puts `wg show`'s last error in the message (new test:
   `an_interface_that_never_appears_is_uninstalled`, desktop now 29/29).
-- The recovery path against a real droplet reboot. (Now done, see below.)
+- The recovery path against a real droplet reboot. (Now done and passing,
+  see below.)
 
 ### Live test on Member 2's laptop (2026-11-30)
 
@@ -2219,12 +2220,35 @@ all fixed since.**
   - `reconfiguring_waits_for_the_old_service_to_go`: the fake runner now
     models the Windows service lingering after an uninstall and rejecting
     an install while it does.
-- **Results:** `vpn_core` 100/100. The reboot test is to be re-run on
-  Member 2's laptop.
+- **Results:** `vpn_core` 100/100.
+
+**Test 2 rerun with the fixes (`main` at `4a45c47`, 90 ticks): passed.
+Week 9 is verified end to end.** Times are server clock.
+- **07:16:19** The tunnel comes up.
+- **07:17:21** `wg-quick@wg0` restarts and wipes every peer, as a reboot
+  would.
+- **07:19:21 (tick 36)** The app reports `tunnel was dead; re-keyed from
+  scratch` at ML-KEM-512. The fresh PQC handshake with the persistent key
+  reaches the server as a reconnect (`new_peer=false`, same address
+  `10.8.0.3`, new session).
+- **07:19:26** The first WireGuard handshake on the new key, 123 s after the
+  restart. Tick 37 shows `wg handshake 2s ago`, and the tunnel stays up to
+  tick 90, through WireGuard's routine re-handshakes at ticks 61 and 85.
+- **Ping:** 320/344 replies. All 24 losses fall inside the outage (about
+  100 s; Windows waits 4 s per timeout), and **none after recovery**.
+- **No reinstall:** recovery took the PSK-swap path, as fix 1 intended.
+- `Get-Service WireGuardTunnel*` showed `qrypt0` Running.
+- **Possible improvement (not a bug, left for after the MVP):** the outage
+  lasts about 2 min because detection waits 180 s after the last WireGuard
+  handshake. Member 2 suggests acting earlier on a failed WireGuard
+  re-handshake: a handshake age above about 125 s while traffic is flowing
+  (WireGuard's `REKEY_AFTER_TIME` plus one retry) is already a strong
+  signal.
 
 **For Member 3, also seen in these runs:** on ordinary Wi-Fi, the threat
 score repeatedly hit 1.000 ANOMALOUS from system-wide TCP retransmits, and
-the policy stayed on ML-KEM-512 with p = 1.00 throughout. This is the same
+the policy stayed on ML-KEM-512 with p = 1.00 throughout (again in the
+rerun). This is the same
 behaviour as Week 8, and matches the retransmit "measurement-surface gap"
 in your Week 9 notes.
 
