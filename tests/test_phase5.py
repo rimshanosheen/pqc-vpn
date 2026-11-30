@@ -81,12 +81,24 @@ def test_retransmission_spike_does_not_fire_on_normal_traffic():
 def test_mitm_latency_signature_fires_on_sustained_jitter():
     # Week 9: jitter values raised alongside MITM_JITTER_MS_THRESHOLD
     # (280.0, from real-capture grounding -- see anomaly_detector.py).
+    # Week 11: jitter is the trimmed range over 5 ticks, so it takes at
+    # least two slow and two fast readings in the window.
     sig = MitMLatencySignature()
-    for latency in (20.0, 20.0, 350.0):
+    for latency in (20.0, 400.0, 20.0, 400.0, 20.0):
         result = sig.update(latency)
     assert not result["anomalous"]  # only the first jittery window so far
-    result = sig.update(20.0)
+    result = sig.update(400.0)
     assert result["anomalous"]
+
+
+def test_mitm_latency_signature_ignores_one_slow_ping():
+    """Week 11: Member 2's hotspot had isolated 400-740 ms pings among 60-90
+    ms ones; one of them must not register as jitter at all."""
+    sig = MitMLatencySignature()
+    for latency in (60.0, 62.0, 58.0, 61.0, 740.0, 60.0, 59.0, 63.0, 60.0):
+        result = sig.update(latency)
+        assert result["detail"]["jitter_ms"] < 10.0
+        assert not result["anomalous"]
 
 
 def test_mitm_latency_signature_does_not_fire_on_stable_latency():
@@ -109,6 +121,20 @@ def test_bandwidth_exfiltration_fires_on_sustained_upload_spike_with_high_ratio(
     sig.update(upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0)
     result = sig.update(upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0)
     assert result["anomalous"]
+
+
+def test_bandwidth_exfiltration_fires_on_a_slow_uplink():
+    """Week 11: Member 2's eduroam uplink peaked at 0.77 MB/s, so under the
+    old 2 MB/s line no upload there could ever fire. 500 KB/s sustained,
+    one-way, must (the Week 11 sustained path: 3 ticks)."""
+    sig = BandwidthExfiltrationSignature()
+    for _ in range(2):
+        result = sig.update(upload_bytes_per_sec=500_000.0, download_bytes_per_sec=30_000.0)
+        assert not result["anomalous"]
+        assert result["threat_score"] < 0.5
+    result = sig.update(upload_bytes_per_sec=500_000.0, download_bytes_per_sec=30_000.0)
+    assert result["anomalous"]
+    assert result["threat_score"] >= 0.5
 
 
 def test_bandwidth_exfiltration_does_not_fire_on_download_heavy_traffic():

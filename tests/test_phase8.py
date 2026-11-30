@@ -131,4 +131,6 @@ def test_unready_layer3_tick_does_not_mask_a_real_layer1_hit():
     r = combiner.update(cpu_load=0.0, **{**_QUIET, "latency": 5000.0}, **_SPARSE)
     assert r["detail"]["layers"]["layer3"]["ready"] is False
     assert r["anomalous"] is True
-    assert r["threat_score"] == pytest.approx(1.0)  # Layer 1 saturates at >=2x threshold
+    # Layer 1 saturates at >=2x threshold, scaled to LAYER1_MAX_SCORE (Week 11)
+    from client.rl_agent.anomaly_detector import LAYER1_MAX_SCORE
+    assert r["threat_score"] == pytest.approx(LAYER1_MAX_SCORE)

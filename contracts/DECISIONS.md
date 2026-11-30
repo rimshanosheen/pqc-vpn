@@ -189,3 +189,13 @@ privileges or OS flow tables, Member 1's area, `traffic.rs`):
 **Open for Member 1.** A per-tunnel retransmit source in `traffic.rs`.
 `record_detector.rs` shows the shape: on macOS it already reads per-process
 `re-tx` from `nettop`, which could be narrowed to the tunnel's process.
+
+**Week 11 addendum (Member 3).** Member 2's Windows traces showed the
+system-wide counter's high readings were sample-size noise, not network
+trouble: 140 of 145 ticks at ≥ 0.25 were fractions with denominator ≤ 8
+(an idle laptop sending a handful of segments). `TrafficSample` now carries
+`tcp_segments_sent` (the counter delta `traffic.rs` already read), and the
+signature takes no reading below 50 segments
+(`RETRANS_MIN_SEGMENTS`, `evaluation/PREREGISTRATION_threat_fp_2.md`). This
+does not settle the decision above: a busy machine's system-wide rate is
+still not the tunnel's own. The per-tunnel source stays open for Member 1.

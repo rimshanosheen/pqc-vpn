@@ -25,6 +25,32 @@ import numpy as np
 
 Z_SCORE_THRESHOLD = 3.0
 
+# Week 11 (Member 3): Layer 1 alone can no longer make THREAT "elevated"
+# (>= 0.5). Its score is the squashed Z-score scaled into [0, 0.4].
+#
+# Why, measured on every benign recording (Member 2's Windows laptop on a
+# Jazz 4G hotspot and on eduroam, this Mac on Wi-Fi + WARP) and pre-
+# registered in evaluation/PREREGISTRATION_threat_fp_2.md:
+#   - per tick, Layer 1 saturated on 18-24 ticks per 30 min, from all three
+#     metrics, because ordinary traffic is bursty (packet rate 2-7,000/s in
+#     one session). Robust (median/MAD) and log-space versions were worse
+#     or no better: a robust baseline makes every burst *more* of an outlier;
+#   - injected into those same recordings, a sustained +300 ms latency shift
+#     reached 0.5 on 3 of 24 ticks and a 20x packet-rate flood on 0 of 24:
+#     a sustained change joins the window and becomes the baseline. So the
+#     per-tick test catches single-tick outliers, which on a real network
+#     are bursts;
+#   - a change-point version (short median vs session baseline) does catch
+#     sustained shifts, but fired as often on the benign ones a real session
+#     has (switching networks, starting a download).
+# A traffic-statistics baseline can't tell usage from attack, so it can say
+# "unusual" (up to 0.4: it still adds to THREAT, still sets `anomalous`,
+# still shows in the per-layer breakdown) but not "under attack". Named
+# signatures (Layer 2) and Layer 3 still reach 1.0. Note the consequence:
+# with Layer 2 gated off (cpu >= LAYER2_CPU_GATE) and no Layer 3 packets,
+# THREAT stays <= 0.4.
+LAYER1_MAX_SCORE = 0.4
+
 
 class ZScoreBaseline:
     """Rolling mean/std baseline per metric. Flags any sample whose
@@ -67,8 +93,9 @@ class ZScoreBaseline:
 
         max_z = max(scores.values())
         anomalous = max_z > Z_SCORE_THRESHOLD
-        # squash to [0,1]: anything at/above 2x threshold saturates to 1.0
-        threat_score = float(np.clip(max_z / (Z_SCORE_THRESHOLD * 2), 0.0, 1.0))
+        # squash to [0,1] (anything at/above 2x threshold saturates), then
+        # scale into [0, LAYER1_MAX_SCORE] (Week 11, above)
+        threat_score = LAYER1_MAX_SCORE * float(np.clip(max_z / (Z_SCORE_THRESHOLD * 2), 0.0, 1.0))
 
         return {
             "anomalous": anomalous,
@@ -121,7 +148,12 @@ class PortScanSignature:
                failed_attempts: int) -> dict:
         failure_ratio = failed_attempts / connection_attempts if connection_attempts else 0.0
         port_score = _ratio_score(distinct_ports, PORT_SCAN_DISTINCT_PORTS)
-        failure_score = _ratio_score(failure_ratio, PORT_SCAN_FAILURE_RATIO)
+        # Week 11: saturates at a 100% failure ratio. With the usual 2x
+        # ceiling it needed a ratio of 1.4, which can't happen, so a scan
+        # whose every probe failed scored at most 0.714 (Member 2's
+        # 50-port scan: 0.71, and THREAT was credited to retransmission).
+        failure_score = _ratio_score(failure_ratio, PORT_SCAN_FAILURE_RATIO,
+                                     ceiling=1.0 / PORT_SCAN_FAILURE_RATIO)
         # Both conditions must hold — high fanout alone isn't a scan if every
         # connection also succeeds (e.g. a legitimately chatty application).
         anomalous = (distinct_ports >= PORT_SCAN_DISTINCT_PORTS
@@ -173,7 +205,7 @@ SCORE_PERSIST_K = 2
 
 def _persistent_score(recent: "deque[float]", k: int = SCORE_PERSIST_K) -> float:
     """k-th largest of the recent raw scores (0.0 with fewer than k): the
-    level reached on at least k of the last SCORE_PERSIST_WINDOW ticks."""
+    level reached on at least k of the last `recent.maxlen` ticks."""
     if len(recent) < k:
         return 0.0
     return sorted(recent, reverse=True)[k - 1]
@@ -205,10 +237,26 @@ def retransmit_threshold(history) -> float:
     return float(min(max(thr, RETRANS_RATE_THRESHOLD), RETRANS_RATE_CEILING))
 
 
+# Week 11 (Member 3): a rate needs a sample behind it. Member 2's Windows
+# traces: every tick with a rate >= 0.25 was an exact small fraction (1/1,
+# 1/2, 1/3, 1/4, 2/3...), i.e. an idle laptop sent a handful of TCP
+# segments that tick and one retransmit read as 25-100%. Below this many
+# segments sent, the tick has no retransmit reading: it scores 0, breaks a
+# streak, and stays out of the adaptive baseline. At 50 segments a true 5%
+# rate has a binomial std of 3.1%, so the 0.25 floor is > 6 std above it.
+# Pre-registered: evaluation/PREREGISTRATION_threat_fp_2.md.
+RETRANS_MIN_SEGMENTS = 50
+
+
 class RetransmissionSpikeSignature:
     """Sustained elevated TCP retransmission rate against this session's own
     baseline. `anomalous`: the streak rule (consecutive ticks over the
-    threshold). `threat_score`: the 2-of-3 persistent ratio score."""
+    threshold). `threat_score`: the 2-of-3 persistent ratio score.
+
+    `segments_sent` is the number of TCP segments sent this tick (the
+    rate's denominator). Fewer than RETRANS_MIN_SEGMENTS: no reading.
+    None means the caller doesn't know it (callers written before Week
+    11); the rate is then taken at face value, as it was."""
 
     def __init__(self, consecutive_ticks: int = RETRANS_CONSECUTIVE_TICKS):
         self.consecutive_ticks = consecutive_ticks
@@ -216,8 +264,18 @@ class RetransmissionSpikeSignature:
         self._history = deque(maxlen=RETRANS_BASELINE_WINDOW)
         self._recent = deque(maxlen=SCORE_PERSIST_WINDOW)
 
-    def update(self, retransmit_rate: float) -> dict:
+    def update(self, retransmit_rate: float, segments_sent: int | None = None) -> dict:
         threshold = retransmit_threshold(self._history)
+        if segments_sent is not None and segments_sent < RETRANS_MIN_SEGMENTS:
+            self._streak = 0
+            self._recent.append(0.0)
+            return {
+                "anomalous": False,
+                "threat_score": _persistent_score(self._recent),
+                "ready": True,
+                "detail": {"retransmit_rate": retransmit_rate, "threshold": threshold,
+                           "raw_score": 0.0, "streak": 0, "too_few_segments": segments_sent},
+            }
         self._history.append(retransmit_rate)
         if retransmit_rate >= threshold:
             self._streak += 1
@@ -250,17 +308,31 @@ class RetransmissionSpikeSignature:
 # upper bound, not a precise one -- validating against real active-ping
 # jitter is flagged as follow-up, not done this week.
 MITM_JITTER_MS_THRESHOLD = 280.0
-MITM_WINDOW_TICKS = 3
 MITM_CONSECUTIVE_TICKS = 2
-# One jittery window could be a transient hiccup; two consecutive elevated
-# windows is much less likely from ordinary noise alone.
+
+# Week 11 (Member 3): what the jitter is measured over, and for how long it
+# must last. Member 2's Jazz 4G hotspot trace (p95 latency 396 ms, only 3
+# lost probes) has ordinary congestion episodes of 4-6 consecutive slow
+# pings (e.g. 713, 636, 284, 213, 622 ms) lasting up to ~25 s. Under the
+# Week 10 rule (max - min over 3 ticks, 2 of 3) each one set THREAT to 1.0:
+# 36 elevated ticks in 30 min. Two changes, pre-registered in
+# evaluation/PREREGISTRATION_threat_fp_2.md:
+#   - jitter is the *trimmed* range over 5 ticks (2nd-largest minus
+#     2nd-smallest), so one slow or one fast ping can't produce it alone;
+#   - the score counts when elevated in 6 of the last 9 windows (~45 s).
+#     Congestion comes and goes; a relay in the path stays for the session.
+# The 280 ms threshold itself is unchanged and fixed (no session baseline):
+# a baseline that learns would learn a persistent relay too.
+MITM_WINDOW_TICKS = 5
+MITM_PERSIST_WINDOW = 9
+MITM_PERSIST_K = 6
 
 
 class MitMLatencySignature:
-    """Checks *jitter* (max - min over a short window of raw latencies), not
+    """Checks *jitter* (spread over a short window of raw latencies), not
     absolute level — Layer 1 already flags an absolute-latency outlier. What
     is specific to an interception/relay path is variably-added latency
-    tick to tick, not one clean step-change."""
+    tick to tick, sustained, not one clean step-change or one slow ping."""
 
     def __init__(self, window_ticks: int = MITM_WINDOW_TICKS,
                  consecutive_ticks: int = MITM_CONSECUTIVE_TICKS):
@@ -268,16 +340,20 @@ class MitMLatencySignature:
         self.window_ticks = window_ticks
         self.consecutive_ticks = consecutive_ticks
         self._streak = 0
-        self._recent = deque(maxlen=SCORE_PERSIST_WINDOW)
+        self._recent = deque(maxlen=MITM_PERSIST_WINDOW)
 
     def update(self, latency_ms: float) -> dict:
         """`latency_ms` is raw milliseconds, not the normalized [0,1]
         LATENCY state-vector dimension — the threshold above is only
-        interpretable against raw units. `threat_score` is the 2-of-3
-        persistent jitter score (Week 10), over ready windows only."""
+        interpretable against raw units. `threat_score` is the 6-of-9
+        persistent jitter score (Week 11), over ready windows only."""
         self._history.append(latency_ms)
         ready = len(self._history) >= self.window_ticks
-        jitter = (max(self._history) - min(self._history)) if ready else 0.0
+        if ready:
+            ordered = sorted(self._history)
+            jitter = ordered[-2] - ordered[1]
+        else:
+            jitter = 0.0
         if ready and jitter >= MITM_JITTER_MS_THRESHOLD:
             self._streak += 1
         else:
@@ -288,7 +364,7 @@ class MitMLatencySignature:
             self._recent.append(raw)
         return {
             "anomalous": anomalous,
-            "threat_score": _persistent_score(self._recent),
+            "threat_score": _persistent_score(self._recent, MITM_PERSIST_K),
             "ready": ready,
             "detail": {"jitter_ms": jitter, "raw_score": raw, "streak": self._streak},
         }
@@ -307,31 +383,68 @@ EXFIL_CONSECUTIVE_TICKS = 2
 # Sustained means "still happening 10 seconds later" — a single burst
 # (sending one large file) shouldn't fire.
 
+# Week 11 (Member 3): a second, *sustained* path for slow uplinks. Member 2
+# measured eduroam's uplink at <= 0.77 MB/s and the Jazz 4G hotspot's
+# lower, so no upload there could reach the 2 MB/s line above; their 20 s
+# self-targeted upload peaked at exfiltration 0.29. 256 KB/s (2 Mbit/s) is
+# below any recorded link's uplink. Lowering the one line instead fails
+# both ways: benign one-way bursts reached 0.6-1.0 MB/s (eduroam, 2 ticks),
+# and the VM's injected 200 MB uploads finish in 1-2 ticks. What separates
+# them is duration, so this path counts only in 3 of the last 4 ticks
+# (benign one-way bursts in every recording lasted <= 2 ticks; Member 2's
+# upload ran 5). The score is the larger of the two paths, so everything
+# the burst path caught before is still caught at the same score.
+# A link-relative threshold was considered and not used: nothing here
+# measures uplink capacity, and a session's own upload history is mostly
+# idle, so it collapses to a floor anyway (and would learn a slow, long
+# exfiltration as normal). Pre-registered:
+# evaluation/PREREGISTRATION_threat_fp_2.md.
+EXFIL_SUSTAINED_BPS_THRESHOLD = 256_000.0
+EXFIL_SUSTAINED_TICKS = 3
+EXFIL_PERSIST_WINDOW = 4
+EXFIL_PERSIST_K = 3
+
 
 class BandwidthExfiltrationSignature:
     """Upload rate alone can't distinguish exfiltration from a legitimate
     large upload; the cheap heuristic is asymmetry — normal client traffic
     is download-dominated or roughly balanced, so a host pushing far more up
-    than down is doing something atypical for ordinary consumption."""
+    than down is doing something atypical for ordinary consumption.
+
+    Two paths (Week 11), the score being the larger: a *burst* at >= 2 MB/s
+    (per tick, the flag after 2 consecutive ticks), and a *sustained*
+    upload at >= 256 KB/s (3 of the last 4 ticks, the flag after 3
+    consecutive) for links too slow to ever reach 2 MB/s."""
 
     def __init__(self, consecutive_ticks: int = EXFIL_CONSECUTIVE_TICKS):
         self.consecutive_ticks = consecutive_ticks
         self._streak = 0
+        self._sustained_streak = 0
+        self._recent = deque(maxlen=EXFIL_PERSIST_WINDOW)
 
     def update(self, upload_bytes_per_sec: float, download_bytes_per_sec: float) -> dict:
         ratio = upload_bytes_per_sec / max(download_bytes_per_sec, 1.0)
-        clears_line = (upload_bytes_per_sec >= EXFIL_UPLOAD_BPS_THRESHOLD
-                        and ratio >= EXFIL_UPLOAD_DOWNLOAD_RATIO)
-        self._streak = self._streak + 1 if clears_line else 0
-        anomalous = self._streak >= self.consecutive_ticks
+        one_way = ratio >= EXFIL_UPLOAD_DOWNLOAD_RATIO
+        ratio_part = _ratio_score(ratio, EXFIL_UPLOAD_DOWNLOAD_RATIO)
+
+        burst_line = one_way and upload_bytes_per_sec >= EXFIL_UPLOAD_BPS_THRESHOLD
+        self._streak = self._streak + 1 if burst_line else 0
+        burst = min(_ratio_score(upload_bytes_per_sec, EXFIL_UPLOAD_BPS_THRESHOLD), ratio_part)
+
+        sustained_line = one_way and upload_bytes_per_sec >= EXFIL_SUSTAINED_BPS_THRESHOLD
+        self._sustained_streak = self._sustained_streak + 1 if sustained_line else 0
+        self._recent.append(min(_ratio_score(upload_bytes_per_sec, EXFIL_SUSTAINED_BPS_THRESHOLD), ratio_part))
+        sustained = _persistent_score(self._recent, EXFIL_PERSIST_K)
+
+        anomalous = (self._streak >= self.consecutive_ticks
+                     or self._sustained_streak >= EXFIL_SUSTAINED_TICKS)
         return {
             "anomalous": anomalous,
-            "threat_score": min(
-                _ratio_score(upload_bytes_per_sec, EXFIL_UPLOAD_BPS_THRESHOLD),
-                _ratio_score(ratio, EXFIL_UPLOAD_DOWNLOAD_RATIO),
-            ),
+            "threat_score": max(burst, sustained),
             "ready": True,
-            "detail": {"upload_bps": upload_bytes_per_sec, "ratio": ratio, "streak": self._streak},
+            "detail": {"upload_bps": upload_bytes_per_sec, "ratio": ratio, "streak": self._streak,
+                       "sustained_streak": self._sustained_streak,
+                       "burst_score": burst, "sustained_score": sustained},
         }
 
 
@@ -432,6 +545,7 @@ class AnomalyCombiner:
         upload_bytes_per_sec: float,
         download_bytes_per_sec: float,
         dns_server: str,
+        tcp_segments_sent: int | None = None,
         packet_sizes=(),
         arrival_times=(),
         outbound=(),
@@ -474,6 +588,7 @@ class AnomalyCombiner:
             )
             layer_results["retransmission"] = self.retransmission.update(
                 retransmit_rate=retransmit_rate,
+                segments_sent=tcp_segments_sent,
             )
             layer_results["mitm_latency"] = self.mitm_latency.update(
                 latency_ms=latency_ms,

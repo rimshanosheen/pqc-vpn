@@ -79,6 +79,7 @@ impl ThreatMonitor {
             connection_attempts: sample.connection_attempts,
             failed_attempts: sample.failed_attempts,
             retransmit_rate: sample.retransmit_rate,
+            tcp_segments_sent: sample.tcp_segments_sent,
             latency_ms,
             upload_bytes_per_sec: sample.upload_bytes_per_sec,
             download_bytes_per_sec: sample.download_bytes_per_sec,
@@ -118,6 +119,7 @@ mod tests {
             connection_attempts: 3,
             failed_attempts: 0,
             retransmit_rate: 0.0,
+            tcp_segments_sent: Some(200),
             dns_server: Some("1.1.1.1".into()),
             packets: Vec::new(),
         }
@@ -143,6 +145,23 @@ mod tests {
         assert!(r.layer2_active);
         assert!(r.anomalous);
         assert!(r.threat_score > 0.5);
+    }
+
+    /// Week 11: Member 2's idle Windows laptop. A tick that sent 2 segments
+    /// and resent 1 reads 50%; that is too small a sample to be a reading.
+    #[test]
+    fn an_idle_tick_with_few_segments_is_not_a_retransmit_spike() {
+        let mut m = ThreatMonitor::new();
+        let idle = TrafficSample { retransmit_rate: 0.5, tcp_segments_sent: Some(2), ..quiet() };
+        for _ in 0..6 {
+            let r = m.update(&readings(0.2), &idle);
+            assert_eq!(r.layers.retransmission.map(|l| l.threat_score), Some(0.0));
+            assert!(r.threat_score < 0.5);
+        }
+        let busy = TrafficSample { retransmit_rate: 0.6, tcp_segments_sent: Some(300), ..quiet() };
+        m.update(&readings(0.2), &busy);
+        let r = m.update(&readings(0.2), &busy);
+        assert!(r.threat_score >= 0.5, "a real storm on a busy link still counts");
     }
 
     #[test]

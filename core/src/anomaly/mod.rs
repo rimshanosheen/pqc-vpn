@@ -21,6 +21,16 @@ use std::collections::VecDeque;
 
 pub const Z_SCORE_THRESHOLD: f64 = 3.0;
 
+/// Week 11 (Member 3): Layer 1 alone can no longer make THREAT "elevated"
+/// (>= 0.5); its score is the squashed Z-score scaled into `[0, 0.4]`. On
+/// every benign recording (Member 2's Windows laptop on 4G and eduroam,
+/// Member 3's Mac) it saturated on ordinary bursts, and injected sustained
+/// shifts (+300 ms latency, 20x packet rate) reached 0.5 on 3/24 and 0/24
+/// ticks: it says "unusual", not "under attack". The full measurement is
+/// in the Python constant's comment (`client/rl_agent/anomaly_detector.py`)
+/// and `evaluation/PREREGISTRATION_threat_fp_2.md`.
+pub const LAYER1_MAX_SCORE: f64 = 0.4;
+
 fn mean(xs: &VecDeque<f64>) -> f64 {
     xs.iter().sum::<f64>() / xs.len() as f64
 }
@@ -106,8 +116,9 @@ impl ZScoreBaseline {
 
         let max_z = z_latency.max(z_rate).max(z_size);
         let anomalous = max_z > Z_SCORE_THRESHOLD;
-        // Squash to [0,1]: anything at/above 2x threshold saturates to 1.0.
-        let threat_score = (max_z / (Z_SCORE_THRESHOLD * 2.0)).clamp(0.0, 1.0);
+        // Squash to [0,1] (at/above 2x threshold saturates), then scale into
+        // [0, LAYER1_MAX_SCORE] (Week 11).
+        let threat_score = LAYER1_MAX_SCORE * (max_z / (Z_SCORE_THRESHOLD * 2.0)).clamp(0.0, 1.0);
         let ready = self.latency.values.len() >= self.window;
 
         LayerResult { anomalous, threat_score, ready }
@@ -143,7 +154,9 @@ impl PortScanSignature {
             0.0
         };
         let port_score = ratio_score(distinct_ports as f64, PORT_SCAN_DISTINCT_PORTS as f64, 2.0);
-        let failure_score = ratio_score(failure_ratio, PORT_SCAN_FAILURE_RATIO, 2.0);
+        // Week 11: saturates at a 100% failure ratio (with a 2x ceiling it
+        // needed 1.4, so a fully failed scan scored at most 0.714).
+        let failure_score = ratio_score(failure_ratio, PORT_SCAN_FAILURE_RATIO, 1.0 / PORT_SCAN_FAILURE_RATIO);
         let anomalous = distinct_ports >= PORT_SCAN_DISTINCT_PORTS && failure_ratio >= PORT_SCAN_FAILURE_RATIO;
         LayerResult { anomalous, threat_score: port_score.min(failure_score), ready: true }
     }
@@ -168,14 +181,27 @@ pub const RETRANS_RATE_CEILING: f64 = 0.50;
 const MAD_TO_SIGMA: f64 = 1.4826;
 
 /// k-th largest of the recent raw scores (0.0 with fewer than k): the level
-/// reached on at least k of the last [`SCORE_PERSIST_WINDOW`] ticks.
-fn persistent_score(recent: &VecDeque<f64>) -> f64 {
-    if recent.len() < SCORE_PERSIST_K {
+/// reached on at least k of the last `recent.len()`-capacity ticks.
+fn persistent_score_k(recent: &VecDeque<f64>, k: usize) -> f64 {
+    if recent.len() < k {
         return 0.0;
     }
     let mut v: Vec<f64> = recent.iter().copied().collect();
     v.sort_by(|a, b| b.partial_cmp(a).unwrap());
-    v[SCORE_PERSIST_K - 1]
+    v[k - 1]
+}
+
+/// [`persistent_score_k`] at the default 2 of [`SCORE_PERSIST_WINDOW`].
+fn persistent_score(recent: &VecDeque<f64>) -> f64 {
+    persistent_score_k(recent, SCORE_PERSIST_K)
+}
+
+/// Push onto a bounded window, dropping the oldest at `cap`.
+fn push_bounded(q: &mut VecDeque<f64>, cap: usize, v: f64) {
+    if q.len() == cap {
+        q.pop_front();
+    }
+    q.push_back(v);
 }
 
 /// numpy's median: mean of the two middle values for an even count.
@@ -199,9 +225,17 @@ pub fn retransmit_threshold(history: &VecDeque<f64>) -> f64 {
     (med + RETRANS_BASELINE_MAD_K * MAD_TO_SIGMA * mad).clamp(RETRANS_RATE_THRESHOLD, RETRANS_RATE_CEILING)
 }
 
+/// Week 11 (Member 3): below this many TCP segments sent in a tick there is
+/// no retransmit reading (score 0, streak broken, kept out of the adaptive
+/// baseline). Member 2's Windows traces: every tick at >= 0.25 was an exact
+/// small fraction (1/1, 1/2, 1/3...): an idle laptop sending a handful of
+/// segments. At 50, a true 5% rate has a binomial std of 3.1%.
+pub const RETRANS_MIN_SEGMENTS: u64 = 50;
+
 /// Sustained elevated TCP retransmission rate against this session's own
 /// baseline. `anomalous`: the streak rule. `threat_score`: the 2-of-3
-/// persistent ratio score.
+/// persistent ratio score. `segments_sent` is the rate's denominator;
+/// `None` (unknown) takes the rate at face value, as before Week 11.
 pub struct RetransmissionSpikeSignature {
     consecutive_ticks: u32,
     streak: u32,
@@ -219,8 +253,13 @@ impl RetransmissionSpikeSignature {
         }
     }
 
-    pub fn update(&mut self, retransmit_rate: f64) -> LayerResult {
+    pub fn update(&mut self, retransmit_rate: f64, segments_sent: Option<u64>) -> LayerResult {
         let threshold = retransmit_threshold(&self.history);
+        if segments_sent.is_some_and(|n| n < RETRANS_MIN_SEGMENTS) {
+            self.streak = 0;
+            push_bounded(&mut self.recent, SCORE_PERSIST_WINDOW, 0.0);
+            return LayerResult { anomalous: false, threat_score: persistent_score(&self.recent), ready: true };
+        }
         if self.history.len() == RETRANS_BASELINE_WINDOW {
             self.history.pop_front();
         }
@@ -239,17 +278,26 @@ impl RetransmissionSpikeSignature {
 // comment in client/rl_agent/anomaly_detector.py for the real-capture
 // measurement behind this number.
 pub const MITM_JITTER_MS_THRESHOLD: f64 = 280.0;
-pub const MITM_WINDOW_TICKS: usize = 3;
 pub const MITM_CONSECUTIVE_TICKS: u32 = 2;
+/// Week 11 (Member 3): jitter is the *trimmed* range (2nd-largest minus
+/// 2nd-smallest) over this many ticks, so one slow or fast ping can't make
+/// it alone, and the score counts when elevated in [`MITM_PERSIST_K`] of the
+/// last [`MITM_PERSIST_WINDOW`] windows (~45 s). Member 2's 4G hotspot had
+/// congestion episodes of several 400-700 ms pings lasting up to ~25 s; a
+/// relay in the path stays for the session. The threshold stays fixed: a
+/// baseline that learns would learn a persistent relay too.
+pub const MITM_WINDOW_TICKS: usize = 5;
+pub const MITM_PERSIST_WINDOW: usize = 9;
+pub const MITM_PERSIST_K: usize = 6;
 
-/// Jitter (max - min over a short window of raw latencies), not absolute
-/// level -- Layer 1 already flags an absolute-latency outlier.
+/// Jitter (trimmed spread over a short window of raw latencies), not
+/// absolute level -- Layer 1 already flags an absolute-latency outlier.
 pub struct MitMLatencySignature {
     history: VecDeque<f64>,
     window_ticks: usize,
     consecutive_ticks: u32,
     streak: u32,
-    /// Raw scores of the last ready windows (Week 10 persistence).
+    /// Raw scores of the last ready windows.
     recent: VecDeque<f64>,
 }
 
@@ -260,33 +308,27 @@ impl MitMLatencySignature {
             window_ticks: MITM_WINDOW_TICKS,
             consecutive_ticks: MITM_CONSECUTIVE_TICKS,
             streak: 0,
-            recent: VecDeque::with_capacity(SCORE_PERSIST_WINDOW),
+            recent: VecDeque::with_capacity(MITM_PERSIST_WINDOW),
         }
     }
 
     pub fn update(&mut self, latency_ms: f64) -> LayerResult {
-        if self.history.len() == self.window_ticks {
-            self.history.pop_front();
-        }
-        self.history.push_back(latency_ms);
+        push_bounded(&mut self.history, self.window_ticks, latency_ms);
 
         let ready = self.history.len() >= self.window_ticks;
         let jitter = if ready {
-            let max = self.history.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            let min = self.history.iter().copied().fold(f64::INFINITY, f64::min);
-            max - min
+            let mut v: Vec<f64> = self.history.iter().copied().collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[v.len() - 2] - v[1]
         } else {
             0.0
         };
         self.streak = if ready && jitter >= MITM_JITTER_MS_THRESHOLD { self.streak + 1 } else { 0 };
         let anomalous = self.streak >= self.consecutive_ticks;
         if ready {
-            if self.recent.len() == SCORE_PERSIST_WINDOW {
-                self.recent.pop_front();
-            }
-            self.recent.push_back(ratio_score(jitter, MITM_JITTER_MS_THRESHOLD, 2.0));
+            push_bounded(&mut self.recent, MITM_PERSIST_WINDOW, ratio_score(jitter, MITM_JITTER_MS_THRESHOLD, 2.0));
         }
-        LayerResult { anomalous, threat_score: persistent_score(&self.recent), ready }
+        LayerResult { anomalous, threat_score: persistent_score_k(&self.recent, MITM_PERSIST_K), ready }
     }
 }
 
@@ -294,26 +336,58 @@ pub const EXFIL_UPLOAD_BPS_THRESHOLD: f64 = 2_000_000.0;
 pub const EXFIL_UPLOAD_DOWNLOAD_RATIO: f64 = 3.0;
 pub const EXFIL_CONSECUTIVE_TICKS: u32 = 2;
 
+/// Week 11 (Member 3): a second, *sustained* path for slow uplinks. Member
+/// 2's eduroam uplink measured <= 0.77 MB/s, so no upload there could reach
+/// the 2 MB/s burst line. 256 KB/s, counted in 3 of the last 4 ticks (flag:
+/// 3 consecutive): benign one-way bursts in every recording lasted <= 2
+/// ticks, while the VM's injected 200 MB uploads finish in 1-2 ticks, so
+/// the burst path stays as it was. Score = the larger of the two.
+pub const EXFIL_SUSTAINED_BPS_THRESHOLD: f64 = 256_000.0;
+pub const EXFIL_SUSTAINED_TICKS: u32 = 3;
+pub const EXFIL_PERSIST_WINDOW: usize = 4;
+pub const EXFIL_PERSIST_K: usize = 3;
+
 /// Upload/download asymmetry: a host pushing far more up than down is
-/// atypical for ordinary consumption.
+/// atypical for ordinary consumption. Two paths (Week 11): a burst at
+/// >= 2 MB/s, or a sustained upload at >= 256 KB/s.
 pub struct BandwidthExfiltrationSignature {
     consecutive_ticks: u32,
     streak: u32,
+    sustained_streak: u32,
+    recent: VecDeque<f64>,
 }
 
 impl BandwidthExfiltrationSignature {
     pub fn new() -> Self {
-        Self { consecutive_ticks: EXFIL_CONSECUTIVE_TICKS, streak: 0 }
+        Self {
+            consecutive_ticks: EXFIL_CONSECUTIVE_TICKS,
+            streak: 0,
+            sustained_streak: 0,
+            recent: VecDeque::with_capacity(EXFIL_PERSIST_WINDOW),
+        }
     }
 
     pub fn update(&mut self, upload_bytes_per_sec: f64, download_bytes_per_sec: f64) -> LayerResult {
         let ratio = upload_bytes_per_sec / download_bytes_per_sec.max(1.0);
-        let clears_line = upload_bytes_per_sec >= EXFIL_UPLOAD_BPS_THRESHOLD && ratio >= EXFIL_UPLOAD_DOWNLOAD_RATIO;
-        self.streak = if clears_line { self.streak + 1 } else { 0 };
-        let anomalous = self.streak >= self.consecutive_ticks;
-        let threat_score = ratio_score(upload_bytes_per_sec, EXFIL_UPLOAD_BPS_THRESHOLD, 2.0)
-            .min(ratio_score(ratio, EXFIL_UPLOAD_DOWNLOAD_RATIO, 2.0));
-        LayerResult { anomalous, threat_score, ready: true }
+        let one_way = ratio >= EXFIL_UPLOAD_DOWNLOAD_RATIO;
+        let ratio_part = ratio_score(ratio, EXFIL_UPLOAD_DOWNLOAD_RATIO, 2.0);
+
+        let burst_line = one_way && upload_bytes_per_sec >= EXFIL_UPLOAD_BPS_THRESHOLD;
+        self.streak = if burst_line { self.streak + 1 } else { 0 };
+        let burst = ratio_score(upload_bytes_per_sec, EXFIL_UPLOAD_BPS_THRESHOLD, 2.0).min(ratio_part);
+
+        let sustained_line = one_way && upload_bytes_per_sec >= EXFIL_SUSTAINED_BPS_THRESHOLD;
+        self.sustained_streak = if sustained_line { self.sustained_streak + 1 } else { 0 };
+        push_bounded(
+            &mut self.recent,
+            EXFIL_PERSIST_WINDOW,
+            ratio_score(upload_bytes_per_sec, EXFIL_SUSTAINED_BPS_THRESHOLD, 2.0).min(ratio_part),
+        );
+        let sustained = persistent_score_k(&self.recent, EXFIL_PERSIST_K);
+
+        let anomalous =
+            self.streak >= self.consecutive_ticks || self.sustained_streak >= EXFIL_SUSTAINED_TICKS;
+        LayerResult { anomalous, threat_score: burst.max(sustained), ready: true }
     }
 }
 
@@ -401,6 +475,9 @@ pub struct CombinerInput<'a> {
     pub connection_attempts: u32,
     pub failed_attempts: u32,
     pub retransmit_rate: f64,
+    /// TCP segments sent this tick (the retransmit rate's denominator);
+    /// `None` when the platform can't say (Week 11).
+    pub tcp_segments_sent: Option<u64>,
     pub latency_ms: f64,
     pub upload_bytes_per_sec: f64,
     pub download_bytes_per_sec: f64,
@@ -514,7 +591,7 @@ impl AnomalyCombiner {
                 input.connection_attempts,
                 input.failed_attempts,
             ));
-            ran.retransmission = Some(self.retransmission.update(input.retransmit_rate));
+            ran.retransmission = Some(self.retransmission.update(input.retransmit_rate, input.tcp_segments_sent));
             ran.mitm_latency = Some(self.mitm_latency.update(input.latency_ms));
             ran.exfiltration =
                 Some(self.exfiltration.update(input.upload_bytes_per_sec, input.download_bytes_per_sec));
@@ -592,6 +669,7 @@ mod tests {
                     connection_attempts: input["connection_attempts"].as_u64().unwrap() as u32,
                     failed_attempts: input["failed_attempts"].as_u64().unwrap() as u32,
                     retransmit_rate: input["retransmit_rate"].as_f64().unwrap(),
+                    tcp_segments_sent: input.get("tcp_segments_sent").and_then(|v| v.as_u64()),
                     latency_ms: input["latency_ms"].as_f64().unwrap(),
                     upload_bytes_per_sec: input["upload_bytes_per_sec"].as_f64().unwrap(),
                     download_bytes_per_sec: input["download_bytes_per_sec"].as_f64().unwrap(),
@@ -667,7 +745,7 @@ mod proptests {
                 let input_gated = CombinerInput {
                     cpu_load, latency, packet_rate, packet_size,
                     distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
-                    retransmit_rate: 0.0, latency_ms: latency,
+                    retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,
                     upload_bytes_per_sec: 0.0, download_bytes_per_sec: 1.0,
                     dns_server: "1.1.1.1",
                     packet_sizes: &empty_sizes, arrival_times: &empty_times, outbound: &empty_outbound,
@@ -677,7 +755,7 @@ mod proptests {
                 let input_open = CombinerInput {
                     cpu_load: 0.0, latency, packet_rate, packet_size,
                     distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
-                    retransmit_rate: 0.0, latency_ms: latency,
+                    retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,
                     upload_bytes_per_sec: 0.0, download_bytes_per_sec: 1.0,
                     dns_server: "1.1.1.1",
                     packet_sizes: &empty_sizes, arrival_times: &empty_times, outbound: &empty_outbound,
@@ -705,7 +783,7 @@ mod proptests {
             let r = combiner.update(CombinerInput {
                 cpu_load, latency, packet_rate, packet_size,
                 distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
-                retransmit_rate: 0.0, latency_ms: latency,
+                retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,
                 upload_bytes_per_sec: 0.0, download_bytes_per_sec: 1.0,
                 dns_server: "1.1.1.1",
                 packet_sizes: &empty_sizes, arrival_times: &empty_times, outbound: &empty_outbound,

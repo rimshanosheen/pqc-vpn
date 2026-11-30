@@ -124,6 +124,10 @@ pub struct TrafficSample {
     pub failed_attempts: u32,
     /// TCP segments retransmitted / segments sent this tick, in `[0, 1]`.
     pub retransmit_rate: f64,
+    /// TCP segments sent this tick (the rate's denominator), `None` when the
+    /// platform has no segment counters. Below
+    /// `anomaly::RETRANS_MIN_SEGMENTS` the rate is not a reading (Week 11).
+    pub tcp_segments_sent: Option<u64>,
     /// The system's primary DNS server, `None` if it could not be read.
     pub dns_server: Option<String>,
     /// Per-packet records for Layer 3. Empty when the platform has no

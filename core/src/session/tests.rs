@@ -59,6 +59,8 @@ fn quiet_traffic() -> TrafficSample {
         connection_attempts: 3,
         failed_attempts: 0,
         retransmit_rate: 0.0,
+        // Week 11: a busy enough tick that its retransmit rate is a reading.
+        tcp_segments_sent: Some(200),
         dns_server: Some("1.1.1.1".into()),
         packets: Vec::new(),
     }

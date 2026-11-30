@@ -35,6 +35,16 @@ Records from `record_detector.rs` (and record_trace.rs after Week 10) carry
 `latency_ms` (null = unanswered), `mean_packet_size` and `cpu_load`, so they
 need no bracket.
 
+Week 11: the retransmission signature needs the tick's TCP segments sent
+(`tcp_segments_sent`), which recorders log from Week 11 on. For older
+Windows/Linux records (OS segment counters) it is inferred as the
+denominator of the logged rate written as a reduced fraction (1/3 -> 3).
+That is the *smallest* count consistent with the rate, so it gates the
+most; `segments` in the output says which ticks were inferred. Old macOS
+`nettop` records are byte ratios with no count behind them: replayed
+ungated (None), the worst case. `--before` picks the detector commit the
+"before" replay uses (default: the Week 10 detector).
+
 Usage:
   python evaluation/analysis/attribute_threat.py TRACE.jsonl [...]
       [--min 0.99] [--rows] [--json OUT]
@@ -43,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+from fractions import Fraction
 import json
 import subprocess
 import sys
@@ -54,7 +65,8 @@ sys.path.insert(0, str(ROOT))
 
 from client.rl_agent import anomaly_detector as after_detector  # noqa: E402
 
-BEFORE_COMMIT = "41d55e2"     # detector every pre-Week-10-change trace ran
+BEFORE_COMMIT = "397d973"     # Week 10 detector (Member 2's Windows traces ran it)
+# The Week 10 study's "before" was 41d55e2; pass --before 41d55e2 to redo it.
 LATENCY_CAP_MS = 300.0        # StatePipeline default (core/src/state/mod.rs)
 UNREACHABLE_MS = 1000.0       # threat.rs UNREACHABLE_LATENCY_MS (before)
 LAYER1_WINDOW = 50            # threat.rs LAYER1_WINDOW
@@ -65,19 +77,33 @@ LAYER_ORDER = ("layer1", "port_scan", "retransmission", "mitm_latency",
                "exfiltration", "dns_change", "layer3")
 
 
-def _before_detector():
+def _before_detector(commit: str = BEFORE_COMMIT):
     src = subprocess.run(
-        ["git", "-C", str(ROOT), "show", f"{BEFORE_COMMIT}:client/rl_agent/anomaly_detector.py"],
+        ["git", "-C", str(ROOT), "show", f"{commit}:client/rl_agent/anomaly_detector.py"],
         check=True, capture_output=True, text=True).stdout
     spec = importlib.util.spec_from_loader("anomaly_detector_before", loader=None)
     mod = importlib.util.module_from_spec(spec)
     # Module-level paths (the .joblib) resolve relative to the real file.
     mod.__file__ = str(ROOT / "client" / "rl_agent" / "anomaly_detector.py")
-    exec(compile(src, f"{BEFORE_COMMIT}:anomaly_detector.py", "exec"), mod.__dict__)
+    exec(compile(src, f"{commit}:anomaly_detector.py", "exec"), mod.__dict__)
     return mod
 
 
-DETECTORS = {"before": _before_detector(), "after": after_detector}
+DETECTORS = {"after": after_detector}
+# Whether the "before" client fed a lost probe to the layers as 1000 ms. Only
+# the pre-Week-10 wiring did (41d55e2); Week 10's threat.rs feeds the last
+# reachable reading. Set in main() from --before.
+BEFORE_FEEDS_UNREACHABLE = False
+
+
+def segments_sent(tick: dict, header: dict) -> tuple[int | None, str]:
+    """(TCP segments sent this tick, how it was obtained)."""
+    if tick.get("tcp_segments_sent") is not None:
+        return int(tick["tcp_segments_sent"]), "logged"
+    if "nettop" in str(header.get("retransmit_source", "")):
+        return None, "unknown"
+    rate = float(tick.get("retransmit_rate", 0.0))
+    return Fraction(rate).limit_denominator(100_000).denominator, "inferred"
 
 
 def load(path: Path) -> tuple[dict, list[dict]]:
@@ -104,7 +130,8 @@ def probe_ms(tick: dict, bracket: str) -> float | None:
     return s * LATENCY_CAP_MS
 
 
-def combiner_input(tick: dict, lat: float, last_dns: str, warmup: bool = False) -> dict:
+def combiner_input(tick: dict, lat: float, last_dns: str, warmup: bool = False,
+                   segments: int | None = None) -> dict:
     up = float(tick["upload_bytes_per_sec"])
     down = float(tick["download_bytes_per_sec"])
     rate = float(tick["packet_rate"])
@@ -124,6 +151,7 @@ def combiner_input(tick: dict, lat: float, last_dns: str, warmup: bool = False) 
         upload_bytes_per_sec=up,
         download_bytes_per_sec=down,
         dns_server=last_dns,
+        **({} if segments is None else {"tcp_segments_sent": 0 if warmup else segments}),
     )
 
 
@@ -143,8 +171,10 @@ def source_of(layers: dict) -> str | None:
     return best
 
 
-def replay(ticks: list[dict], detector: str, bracket: str) -> list[dict]:
+def replay(ticks: list[dict], detector: str, bracket: str, header: dict | None = None) -> list[dict]:
     det = DETECTORS[detector]
+    # The "before" detectors predate segment counts and don't take them.
+    seg = (lambda t: segments_sent(t, header or {})[0]) if detector == "after" else (lambda t: None)
     comb = det.AnomalyCombiner(window=LAYER1_WINDOW, layer3=_NoLayer3())
     last_dns, last_ok = "unknown", None
 
@@ -154,17 +184,19 @@ def replay(ticks: list[dict], detector: str, bracket: str) -> list[dict]:
         if ms is not None:
             last_ok = ms
             return ms
-        return UNREACHABLE_MS if detector == "before" else (last_ok if last_ok is not None else 0.0)
+        if detector == "before" and BEFORE_FEEDS_UNREACHABLE:
+            return UNREACHABLE_MS
+        return last_ok if last_ok is not None else 0.0
 
     first = ticks[0]
     if first.get("dns_server"):
         last_dns = first["dns_server"]
-    comb.update(**combiner_input(first, lat_for(first), last_dns, warmup=True))
+    comb.update(**combiner_input(first, lat_for(first), last_dns, warmup=True, segments=seg(first)))
     out = []
     for t in ticks:
         if t.get("dns_server"):
             last_dns = t["dns_server"]
-        r = comb.update(**combiner_input(t, lat_for(t), last_dns))
+        r = comb.update(**combiner_input(t, lat_for(t), last_dns, segments=seg(t)))
         layers = {}
         for name in LAYER_ORDER:
             lr = r["detail"]["layers"].get(name)
@@ -193,7 +225,7 @@ def benign_metrics(threats: list[float]) -> dict:
 
 def analyse(path: Path, min_threat: float) -> dict:
     header, ticks = load(path)
-    runs = {(d, b): replay(ticks, d, b) for d in DETECTORS for b in ("lo", "hi")}
+    runs = {(d, b): replay(ticks, d, b, header) for d in DETECTORS for b in ("lo", "hi")}
     has_ms = all("latency_ms" in t for t in ticks)
 
     rows = []
@@ -242,6 +274,7 @@ def analyse(path: Path, min_threat: float) -> dict:
         "after_elevated_by_source": dict(Counter(
             "/".join(r["after_sources"]) for r in rows if max(r["after_lo"], r["after_hi"]) >= ELEVATED)),
         "max_retransmit_rate": max((r["retransmit_rate"] for r in rows), default=0.0),
+        "segments": dict(Counter(segments_sent(t, header)[1] for t in ticks)),
         "rows": rows,
     }
 
@@ -256,14 +289,18 @@ def main() -> None:
     ap.add_argument("--min", type=float, default=0.99, help="'high' threat cut-off (default 0.99)")
     ap.add_argument("--json", type=Path, help="write the full per-tick attribution here")
     ap.add_argument("--rows", action="store_true", help="print every high tick")
+    ap.add_argument("--before", default=BEFORE_COMMIT, help=f"detector commit for 'before' (default {BEFORE_COMMIT})")
     args = ap.parse_args()
+    DETECTORS["before"] = _before_detector(args.before)
+    global BEFORE_FEEDS_UNREACHABLE
+    BEFORE_FEEDS_UNREACHABLE = args.before.startswith("41d55e2")
 
     results = [analyse(p, args.min) for p in args.traces]
     for r in results:
         b, a = r["before"], r["after_worst_case"]
         print(f"\n{r['trace']}  [{r['label']}, {r['os']}, {r['ticks']} ticks]")
         print(f"  replay fidelity: {r['fit']}   max retransmit_rate {r['max_retransmit_rate']:.3f}"
-              f" ({r['retransmit_source']})")
+              f" ({r['retransmit_source']})   segments sent: {r['segments']}")
         print(f"  before (logged): elevated {b['B1_elevated']:6.1%}  >=0.99 {b['B2_ge_099']:6.1%}  "
               f"onsets/h {b['B3_onsets_per_hour']:5.1f}")
         print(f"  after (worst):   elevated {a['B1_elevated']:6.1%}  >=0.99 {a['B2_ge_099']:6.1%}  "
