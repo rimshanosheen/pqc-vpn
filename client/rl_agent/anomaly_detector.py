@@ -512,6 +512,39 @@ ANOMALOUS_THREAT_THRESHOLD = 0.5
 # unchanged as diagnostics in `detail`.
 
 
+PATH_HOLD_TICKS = 120
+# Week 11 (Member 3), decision D-B in contracts/RESPONSE_SPEC.md: the policy's
+# THREAT input carries *path* evidence only. Today that is the MitM jitter
+# score: the one signal against which a stronger KEM buys anything (an on-path
+# party can record the tunnel for later decryption). Scans, uploads,
+# retransmission, DNS changes and Layer 1 stay in the combined THREAT, which
+# drives the UI badge and log, not the policy.
+#
+# 120 ticks = 10 minutes (spec R3): once path evidence appears, the input
+# holds its peak for 10 minutes after the evidence was last seen. A relay that
+# comes and goes then doesn't make the agent flap 768 <-> 1024, where each
+# flap is a handshake, and a ~2 s stall for 1024 on a path-MTU black hole.
+# The policy sees no history, so the hold has to live in its input.
+
+
+class PathThreat:
+    """Policy-facing path threat: the max MitM score over the last
+    `PATH_HOLD_TICKS` ticks on which Layer 2 ran.
+
+    A tick with Layer 2 gated off (`mitm_score=None`) neither adds nor ages
+    anything: high CPU must not wipe out evidence already seen, and it can't
+    add any either.
+    """
+
+    def __init__(self, hold_ticks: int = PATH_HOLD_TICKS):
+        self._recent: deque = deque(maxlen=hold_ticks)
+
+    def update(self, mitm_score: "float | None") -> float:
+        if mitm_score is not None:
+            self._recent.append(float(mitm_score))
+        return max(self._recent, default=0.0)
+
+
 class AnomalyCombiner:
     """Owns one ZScoreBaseline (Layer 1), the five Layer 2 signatures, and
     one IsolationForestLayer (Layer 3), and combines whichever of them are

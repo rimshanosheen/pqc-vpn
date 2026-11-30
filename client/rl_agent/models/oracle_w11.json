@@ -1,0 +1,147 @@
+{
+  "week11": {
+    "gamma=0.5": {
+      "gamma": 0.5,
+      "iterations": 34,
+      "cells": 14420,
+      "disagree_with_spec": 0,
+      "disagree_with_one_step_argmax": 0,
+      "min_q_margin": 0.1499999999999999,
+      "action_share": {
+        "ML-KEM-512": 0.0,
+        "ML-KEM-768": 0.49930651872399445,
+        "ML-KEM-1024": 0.49930651872399445,
+        "rekey-now": 0.0013869625520110957
+      }
+    },
+    "gamma=0.99": {
+      "gamma": 0.99,
+      "iterations": 2292,
+      "cells": 14420,
+      "disagree_with_spec": 0,
+      "disagree_with_one_step_argmax": 0,
+      "min_q_margin": 0.15000000000000568,
+      "action_share": {
+        "ML-KEM-512": 0.0,
+        "ML-KEM-768": 0.49930651872399445,
+        "ML-KEM-1024": 0.49930651872399445,
+        "rekey-now": 0.0013869625520110957
+      }
+    }
+  },
+  "legacy": {
+    "gamma=0.5, rekey_cuts_threat=True": {
+      "iterations": 27,
+      "agree_one_step_argmax": 0.9821768455627228,
+      "agree_shipped_policy": 0.9866148347501673,
+      "rekey_share_threat_ge_0.6": 0.026604880635381724,
+      "agree_spec_if_threat_were_path_threat": 0.013166825674835415,
+      "action_share": {
+        "ML-KEM-512": 0.88160299220148,
+        "ML-KEM-768": 0.09821483664877231,
+        "ML-KEM-1024": 0.00922722029988466,
+        "rekey-now": 0.010954950849863063
+      }
+    },
+    "gamma=0.5, rekey_cuts_threat=False": {
+      "iterations": 27,
+      "agree_one_step_argmax": 0.9822812688377215,
+      "agree_shipped_policy": 0.9865436370626682,
+      "rekey_share_threat_ge_0.6": 0.026328226763956613,
+      "agree_spec_if_threat_were_path_threat": 0.013171572187335355,
+      "action_share": {
+        "ML-KEM-512": 0.88159824568898,
+        "ML-KEM-768": 0.09828128782377149,
+        "ML-KEM-1024": 0.009279431937384007,
+        "rekey-now": 0.010841034549864487
+      }
+    },
+    "gamma=0.99, rekey_cuts_threat=True": {
+      "iterations": 1829,
+      "agree_one_step_argmax": 0.6787702735415154,
+      "agree_shipped_policy": 0.685524560828931,
+      "rekey_share_threat_ge_0.6": 0.14820578437136173,
+      "agree_spec_if_threat_were_path_threat": 0.14196344236072544,
+      "action_share": {
+        "ML-KEM-512": 0.6454260232294322,
+        "ML-KEM-768": 0.24917292019688533,
+        "ML-KEM-1024": 0.04112853081198589,
+        "rekey-now": 0.06427252576169659
+      }
+    },
+    "gamma=0.99, rekey_cuts_threat=False": {
+      "iterations": 1829,
+      "agree_one_step_argmax": 0.6766011173290425,
+      "agree_shipped_policy": 0.6829472045414632,
+      "rekey_share_threat_ge_0.6": 0.13224055054120415,
+      "agree_spec_if_threat_were_path_threat": 0.14586982214817662,
+      "action_share": {
+        "ML-KEM-512": 0.64079817354199,
+        "ML-KEM-768": 0.2574983031217813,
+        "ML-KEM-1024": 0.04454127329944323,
+        "rekey-now": 0.057162250036785475
+      }
+    },
+    "one-step argmax": {
+      "rekey_share_threat_ge_0.6": 0.007919217069543866,
+      "agree_shipped_policy": 0.9899421400126257,
+      "agree_spec_if_threat_were_path_threat": 0.008401327124894983,
+      "action_share": {
+        "ML-KEM-512": 0.8886847888513915,
+        "ML-KEM-768": 0.10007072303624912,
+        "ML-KEM-1024": 0.007983634024900205,
+        "rekey-now": 0.003260854087459239
+      }
+    },
+    "shipped policy": {
+      "rekey_share_threat_ge_0.6": 0.02624753605145762,
+      "agree_spec_if_threat_were_path_threat": 0.008709850437391127,
+      "action_share": {
+        "ML-KEM-512": 0.8866580280139168,
+        "ML-KEM-768": 0.09761202956127984,
+        "ML-KEM-1024": 0.004922133462438473,
+        "rekey-now": 0.010807808962364902
+      }
+    }
+  },
+  "threat_distributions": {
+    "legacy simulator THREAT": {
+      "n": 20000,
+      "quantiles": {
+        "0.1": 0.5,
+        "0.25": 0.684,
+        "0.5": 0.837,
+        "0.75": 0.936,
+        "0.9": 0.991,
+        "0.99": 1.0
+      },
+      "share_ge_0.5": 0.9042
+    },
+    "real combined THREAT (W11 detector)": {
+      "n": 1152,
+      "quantiles": {
+        "0.1": 0.023,
+        "0.25": 0.035,
+        "0.5": 0.055,
+        "0.75": 0.117,
+        "0.9": 0.284,
+        "0.99": 0.945
+      },
+      "share_ge_0.5": 0.03298611111111111
+    },
+    "real path threat, benign (W11, held)": {
+      "n": 1152,
+      "quantiles": {
+        "0.1": 0.008,
+        "0.25": 0.022,
+        "0.5": 0.117,
+        "0.75": 0.254,
+        "0.9": 0.463,
+        "0.99": 0.463
+      },
+      "share_ge_0.5": 0.0
+    },
+    "KS legacy sim vs real combined": 0.9182569444444444,
+    "KS legacy sim vs real path (benign)": 0.9297
+  }
+}

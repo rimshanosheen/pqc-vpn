@@ -55,8 +55,8 @@ dimension 6 and still needs Member 1 and Member 2 to sign off.**
 | # | State | MUST | MUST NOT |
 |---|---|---|---|
 | R1 | No path evidence, any connection type, CPU, RAM, port-scan / exfiltration / retransmission / DNS / Layer 1 score | Keep ML-KEM-768 in force (D-A) | Change the algorithm; rekey before the age cap |
-| R2 | Path evidence appears | Escalate to ML-KEM-1024 by rekey within 1 tick of the MitM score crossing 0.5 (the detector needs ~45 s of sustained jitter, `test_phase10.py`; step 5a derives the bound) | Wait for anything else to agree |
-| R3 | Path evidence persists, then clears | Hold 1024 while it persists. Return to 768 only through the confirmed (3-tick) path, after it has been clear for a hold period (proposed 10 min) | Downgrade on one quiet tick |
+| R2 | Path evidence appears | Escalate to ML-KEM-1024 through the confirmed path, within `CONFIRM_TICKS` (3 ticks, 15 s) of the path threat crossing 0.5 (the detector itself needs ~45 s of sustained jitter, `test_phase10.py`; step 5a derives the bound) | Escalate by repeated rekeys: a rekey-driven escalation re-arms every 60 s while the evidence lasts, against R4 |
+| R3 | Path evidence persists, then clears | Hold 1024 while it persists and for 10 min after it was last seen; implemented in the policy's input (`PathThreat`, `PATH_HOLD_TICKS` = 120), then return to 768 through the confirmed (3-tick) path | Downgrade on one quiet tick |
 | R4 | Key age reaches the 3600 s cap | Rekey at the level in force | Escalate because of age |
 | R5 | Host signals (port scan, exfiltration, Layer 3 when live) | Show them: badge and event log (`anomalous` = THREAT ≥ 0.5) | Change the algorithm or rekey |
 | R6 | A 1024 handshake fails or stalls on this path | Finish at 768 and report it; retry no more than once per rekey interval | Loop retrying 1024, or drop the tunnel |
