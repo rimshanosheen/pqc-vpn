@@ -145,3 +145,9 @@ Frozen at 2026-11-30T16:31:42Z.
   phases A and B (1,476 switches) in the scratchpad. Nothing in the
   harness, analysis or design was changed, and no trial was stopped or
   repeated because of it. The final verdict uses the complete run.
+- 2026-11-30T17:54:09Z: **extra host load during phase C.** The Python test
+  suite (about 45 s of CPU) ran on the host while phase C trials 9–17 at
+  RTT 0 were in progress. Extra load can only add jitter, which biases
+  *against* P1 (no gap). The trials stay in the analysis as
+  pre-registered. The results file also reports P1 with them excluded, as
+  a sensitivity check only. No other host work runs until the run ends.
