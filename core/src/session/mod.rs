@@ -162,13 +162,9 @@ pub enum Outcome {
 #[derive(Debug, Clone)]
 pub struct TickReport {
     pub step: AgentStep,
-    /// The anomaly layers' combined reading, including which layers the CPU
-    /// gate let run: the UI's threat, badge and log. Since Week 11 (D-B) it
-    /// is not what the policy sees; that is `path_threat`.
+    /// The anomaly layers' reading that became `THREAT` in `step.state`,
+    /// including which layers the CPU gate let run.
     pub threat: CombinedReading,
-    /// The policy's `THREAT` (`step.state[THREAT]`): the MitM score held for
-    /// 10 minutes (`anomaly::PathThreat`, `contracts/RESPONSE_SPEC.md`).
-    pub path_threat: f64,
     /// The raw traffic facts the anomaly layers scored this tick, so a
     /// high threat score can be traced to its inputs.
     pub traffic: TrafficSample,
@@ -222,8 +218,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let pipeline = StatePipeline::new(device);
         let mut threat = ThreatMonitor::new();
         let readings = pipeline.read();
-        threat.update(&readings, &traffic.sample());
-        let state = pipeline.vector(&readings, threat.path_threat() as f32);
+        let reading = threat.update(&readings, &traffic.sample());
+        let state = pipeline.vector(&readings, reading.threat_score as f32);
         let (agent, level) = Agent::for_connect(policy, &state)?;
 
         let established = endpoint.handshake(level)?;
@@ -286,8 +282,7 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let readings = self.pipeline.read();
         let traffic = self.traffic.sample();
         let threat = self.threat.update(&readings, &traffic);
-        let path_threat = self.threat.path_threat();
-        let state = self.pipeline.vector(&readings, path_threat as f32);
+        let state = self.pipeline.vector(&readings, threat.threat_score as f32);
         let step = self.agent.step(&state)?;
         let mut outcome = self.carry_out(step.action);
 
@@ -305,7 +300,6 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         Ok(TickReport {
             step,
             threat,
-            path_threat,
             traffic,
             latency_ms,
             outcome,
