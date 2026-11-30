@@ -176,6 +176,40 @@ def handshake_section(metrics: dict, md: list) -> None:
 
 # --------------------------------------------------------------------- pcaps
 
+def split_by_hs_label(stem: str, rows: list[dict]) -> tuple[dict, int]:
+    """Assign each captured handshake to the hs_timing record it belongs to.
+
+    One capture can span several conditions (vm_handshake_cells.sh wan runs
+    loss0/loss1/loss5/cpu in interleaved blocks under one tcpdump), so the
+    pcap tables are split by the hs record's label, matched on time: the SYN
+    falls inside [t_start - 1 s, t_end + 1 s] of exactly the nearest record
+    (handshakes are >= 2.5 s apart on the WAN; the slack covers clock offset
+    between a client-side hs record and a server-side capture). Warm-up and
+    failed handshakes are dropped, as in the latency tables. Captures with
+    no hs file keep their own name.
+    Returns ({f"{label}-{side}": rows}, n_unmatched)."""
+    base, _, side = stem.rpartition("-")
+    hs_file = RAW / "hs" / f"{base}.jsonl"
+    if side not in ("client", "server") or not hs_file.exists():
+        return {stem: rows}, 0
+    recs = sorted((int(r["t_start_unix_ns"]) / 1e9, int(r["t_end_unix_ns"]) / 1e9, r)
+                  for r in load_hs(hs_file))
+    starts = np.array([s for s, _, _ in recs])
+    out, n_un = defaultdict(list), 0
+    for row in rows:
+        t = row["t_syn"]
+        i = int(np.argmin(np.abs(starts - t))) if len(starts) else -1
+        if i < 0 or not (recs[i][0] - 1 <= t <= recs[i][1] + 1):
+            n_un += 1
+            continue
+        r = recs[i][2]
+        if r["warmup"] or not r["ok"]:
+            continue
+        row["_hs"] = r
+        out[f"{r['label']}-{side}"].append(row)
+    return dict(out), n_un
+
+
 def pcap_section(metrics: dict, md: list) -> None:
     dec_dir = RAW / "pcap_decomposed"
     dec_dir.mkdir(exist_ok=True)
@@ -202,9 +236,16 @@ def pcap_section(metrics: dict, md: list) -> None:
               "finish_exch p50 | srv hello proc p50 | ClientHello B/segs | ServerHello B/segs | FIPS sizes | extra flights |")
     md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     out = {}
+    unmatched = {}
+    groups = []
     for f in sorted(dec_dir.glob("*.jsonl")):
         rows = [json.loads(l) for l in f.read_text().splitlines() if l.strip()]
         rows = [r for r in rows if r.get("complete")]
+        by_label, n_un = split_by_hs_label(f.stem, rows)
+        if n_un:
+            unmatched[f.stem] = n_un
+        groups += sorted(by_label.items())
+    for name, rows in groups:
         cap = {}
         for lvl in LEVELS:
             rs = [r for r in rows if r.get("level") == lvl]
@@ -224,12 +265,115 @@ def pcap_section(metrics: dict, md: list) -> None:
                              "sh_fits_initcwnd10_all": all(r["sh_fits_initcwnd10"] for r in rs)})
             fmt = lambda v: "" if v is None else f"{v:.2f}"  # noqa: E731
             c = cap[lvl]
-            md.append(f"| {f.stem} | {lvl} | {len(rs)} | {fmt(c['syn_rtt'])} | {fmt(c['total'])} | "
+            md.append(f"| {name} | {lvl} | {len(rs)} | {fmt(c['syn_rtt'])} | {fmt(c['total'])} | "
                       f"{fmt(c['wire_minus_syn_rtt'])} | {fmt(c['hello_exchange'])} | {fmt(c['client_gap'])} | "
                       f"{fmt(c['finish_exchange'])} | {fmt(c['server_hello_proc'])} | {ch['bytes']}/{ch['segments']} | "
                       f"{sh['bytes']}/{sh['segments']} | {'match' if fips_ok else 'MISMATCH'} | {extra} |")
-        out[f.stem] = cap
+        out[name] = cap
     metrics["pcaps"] = out
+    metrics["pcaps_unmatched_handshakes"] = unmatched
+    if unmatched:
+        md.append("\nCaptured handshakes with no matching `hs_timing` record (left out above): "
+                  + ", ".join(f"{k} {v}" for k, v in sorted(unmatched.items())) + ".")
+
+
+# -------------------------------------------------------------------- server
+
+def _match_server(recs: list[dict], lines: list[dict]) -> list[tuple[dict, dict | None]]:
+    """Pair each client hs record with the server `handshake` line for the same
+    algo whose ts_ms (server clock, ServerFinish sent) is nearest the client's
+    t_end (ServerFinish verified), within 1 s. hs_timing does not log a session
+    id; handshakes are >= 2.5 s apart, so time + algo is unambiguous."""
+    used, out = set(), []
+    for r in recs:
+        t_end = int(r["t_end_unix_ns"]) / 1e9
+        best = None
+        for j, l in enumerate(lines):
+            if j in used or l.get("algo") != r["level"]:
+                continue
+            d = abs(l["ts_ms"] / 1e3 - t_end)
+            if d <= 1.0 and (best is None or d < best[0]):
+                best = (d, j)
+        if best:
+            used.add(best[1])
+        out.append((r, lines[best[1]] if best else None))
+    return out
+
+
+def _cpu_file(p: Path) -> dict:
+    snap, cur = {}, None
+    for line in p.read_text().splitlines():
+        if line.startswith("## start") or line.startswith("## stop"):
+            cur = line[3:].strip()
+            snap[cur] = {}
+        elif line.startswith("## handshake lines in window:"):
+            snap["n_handshake_lines"] = int(line.rsplit(":", 1)[1])
+        elif cur and line.strip() and not line.startswith("#"):
+            k, _, v = line.partition(" ")
+            snap[cur][k] = v
+    ticks = lambda d: sum(int(x) for x in d["utime_stime"].split())  # noqa: E731
+    hz = int(snap["start"]["clk_tck"])
+    cpu_ms = (ticks(snap["stop"]) - ticks(snap["start"])) * 1e3 / hz
+    n = snap.get("n_handshake_lines", 0)
+    return {"cpu_ms": cpu_ms, "tick_ms": 1e3 / hz, "n_handshakes_in_window": n,
+            "cpu_ms_per_handshake": cpu_ms / n if n else None,
+            "window_s": (int(snap["stop"]["t_unix_ms"]) - int(snap["start"]["t_unix_ms"])) / 1e3,
+            "same_pid": snap["start"]["pid"] == snap["stop"]["pid"]}
+
+
+def server_section(metrics: dict, md: list) -> None:
+    """Section 10 server-log/client-record match, E3, and server CPU per
+    handshake, for every cell observed on the droplet (raw/server/LABEL-*)."""
+    out = {}
+    dec_dir = RAW / "pcap_decomposed"
+    for sp in sorted((RAW / "server").glob("*-sessions.jsonl")):
+        label = sp.name.removesuffix("-sessions.jsonl")
+        hs_file = RAW / "hs" / f"{label}.jsonl"
+        if "loopback" in label or not hs_file.exists():
+            continue  # E3 is defined on the droplet's own log
+        lines = [json.loads(l) for l in sp.read_text().splitlines() if l.strip()]
+        lines = [l for l in lines if l.get("event") == "handshake"]
+        recs = [r for r in load_hs(hs_file) if r["ok"]]
+        pairs = _match_server(recs, lines)
+        n_matched = sum(1 for _, l in pairs if l)
+        c = {"client_ok_records": len(recs), "matched": n_matched,
+             "client_unmatched": len(recs) - n_matched,
+             "server_lines_unmatched": len(lines) - n_matched}
+        cp = dec_dir / f"{label}-client.jsonl"
+        if cp.exists():
+            # E3 pairs: captured handshake -> its hs record (by time) -> its server line
+            srv_by_start = {r["t_start_unix_ns"]: l for r, l in pairs if l}
+            rows = [json.loads(l) for l in cp.read_text().splitlines() if l.strip()]
+            by_label, _ = split_by_hs_label(cp.stem, [r for r in rows if r.get("complete")])
+            diffs = []
+            for row in (row for rs in by_label.values() for row in rs):
+                l = srv_by_start.get(row["_hs"]["t_start_unix_ns"])
+                if l is not None and row.get("ch_to_sf_first") is not None and row.get("syn_rtt") is not None:
+                    diffs.append(row["ch_to_sf_first"] - row["syn_rtt"] - l["handshake_ms"])
+            if diffs:
+                a = np.abs(np.array(diffs))
+                c["E3"] = {"n": len(diffs), "median_signed_ms": float(np.median(diffs)),
+                           "median_abs_ms": float(np.median(a)), "p95_abs_ms": float(np.percentile(a, 95)),
+                           "pass": bool(np.median(a) <= 5 and np.percentile(a, 95) <= 20)}
+        cf = RAW / "server" / f"{label}-cpu.txt"
+        if cf.exists():
+            c["cpu"] = _cpu_file(cf)
+        out[label] = c
+    metrics["server"] = out
+    if not out:
+        return
+    md.append("\n## 3b. Server-side view (droplet)\n")
+    md.append("| cell | client ok | matched in server log | client unmatched | other server lines | "
+              "E3 n | E3 median abs (ms) | E3 p95 abs (ms) | E3 | server CPU ms/handshake (tick) |")
+    md.append("|---|---|---|---|---|---|---|---|---|---|")
+    for label, c in out.items():
+        e, cpu = c.get("E3"), c.get("cpu", {})
+        e_cols = (f"{e['n']} | {e['median_abs_ms']:.2f} | {e['p95_abs_ms']:.2f} | {'pass' if e['pass'] else 'fail'}"
+                  if e else " |  |  | not run")
+        per = cpu.get("cpu_ms_per_handshake")
+        cpu_col = "" if per is None else f"{per:.2f} ({cpu['tick_ms']:.0f} ms)"
+        md.append(f"| {label} | {c['client_ok_records']} | {c['matched']} | {c['client_unmatched']} | "
+                  f"{c['server_lines_unmatched']} | {e_cols} | {cpu_col} |")
 
 
 # -------------------------------------------------------------------- traces
@@ -294,6 +438,7 @@ def main() -> int:
     crypto_section(metrics, md)
     handshake_section(metrics, md)
     pcap_section(metrics, md)
+    server_section(metrics, md)
     trace_section(metrics, md)
 
     import extra_sections as XS  # noqa: E402  (costs per policy, hypotheses, figures)

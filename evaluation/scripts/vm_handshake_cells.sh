@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Week 10 (Member 3): handshake latency cells from the Linux VM, as root.
 #
-#   vm_handshake_cells.sh wan [ROUNDS]       # VM -> droplet, real WAN path
+#   vm_handshake_cells.sh wan [ROUNDS] [TAG] # VM -> droplet, real WAN path
+#                                            # TAG names the network (default vm-wan)
 #   vm_handshake_cells.sh loopback [ROUNDS]  # VM -> local handshake-server on 127.0.0.1
 #
 # wan: four conditions, interleaved in blocks of 5 rounds
@@ -15,7 +16,7 @@
 #
 # Everything is reverted on exit.
 set -euo pipefail
-MODE=${1:?wan|loopback}; ROUNDS=${2:-60}
+MODE=${1:?wan|loopback}; ROUNDS=${2:-60}; TAG=${3:-vm-wan}
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 T=/home/hammadahmed/target-linux/release
 HS=$T/examples/hs_timing
@@ -31,7 +32,7 @@ trap cleanup EXIT INT TERM
 
 if [ "$MODE" = wan ]; then
   DROPLET=168.144.73.113
-  tcpdump -i eth0 -s 0 -U -w "$RAW/pcap/vm-wan-client.pcap" "tcp port 51821 and host $DROPLET" 2>/dev/null & pids+=($!)
+  tcpdump -i eth0 -s 0 -U -w "$RAW/pcap/$TAG-client.pcap" "tcp port 51821 and host $DROPLET" 2>/dev/null & pids+=($!)
   sleep 2
   BLOCK=5; NB=$(( (ROUNDS + BLOCK - 1) / BLOCK ))
   for b in $(seq 0 $((NB - 1))); do
@@ -45,7 +46,7 @@ if [ "$MODE" = wan ]; then
       warm=0; [ "$b" -eq 0 ] && warm=3
       "$HS" --server "$DROPLET:51821" --vk "@$REPO/server-vk.hex" --rounds "$BLOCK" --warmup "$warm" \
         --round-offset $((b * BLOCK + (b > 0 ? 3 : 0))) --pace-ms 2500 --seed $((1000 + b)) \
-        --label "vm-wan-$cond" --out "$RAW/hs/vm-wan.jsonl" 2>/dev/null
+        --label "$TAG-$cond" --out "$RAW/hs/$TAG.jsonl" 2>/dev/null
       pkill stress-ng 2>/dev/null || true
       echo "block $b $cond done"
     done

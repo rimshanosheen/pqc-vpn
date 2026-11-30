@@ -188,7 +188,7 @@ def decompose(pcap: Path, port: int, side: str) -> list[dict]:
         ms = lambda a, b: (b - a) * 1e3 if a is not None and b is not None else None  # noqa: E731
         syn_rtt = ms(syn["t"], synack["t"]) if side == "client" else ms(synack["t"], ack3["t"] if ack3 else None)
         r = {
-            "stream": sid, "side": side, "client": f"{cli[0]}:{cli[1]}", "t_syn": syn["t"],
+            "stream": sid, "side": side, "client_port": cli[1], "t_syn": syn["t"],
             "mss_client": syn["mss"], "mss_server": synack["mss"],
             "complete": all(x is not None for x in (ch, sh, cf, sf)),
             "error": "Error" in byname,

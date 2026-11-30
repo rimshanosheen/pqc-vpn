@@ -12,6 +12,15 @@ import stats as ST
 
 RAW = Path(__file__).resolve().parents[1] / "raw"
 LEVELS = ("ML-KEM-512", "ML-KEM-768", "ML-KEM-1024")
+# Cells reported but outside the confirmatory tests (PREREGISTRATION.md s.11):
+# vm-wan-campus-* ran on a network with a path-MTU black hole.
+SECONDARY = ("vm-wan-campus",)
+# H3 is about handshakes with no induced loss.
+LOSSY = ("lossy", "loss1", "loss5")
+
+
+def secondary(name: str) -> bool:
+    return name.startswith(SECONDARY)
 
 
 def onnx_tick_us() -> float | None:
@@ -66,7 +75,7 @@ def hypotheses(metrics: dict, md: list) -> None:
     if cr:
         ratios = {h: v["H1_ratio_1024_512"]["ratio"] for h, v in cr.items()}
         H["H1"] = {"confirmed": all(r < 1.5 for r in ratios.values()), "ratios": ratios}
-    hs = metrics.get("handshakes", {})
+    hs = {c: v for c, v in metrics.get("handshakes", {}).items() if not secondary(c)}
     wifi = [c for c in hs if c.startswith("wifi")]
     if wifi:
         t = [hs[c].get(f"tost_{hi}_minus_512") for c in wifi for hi in ("ML-KEM-768", "ML-KEM-1024")]
@@ -74,13 +83,14 @@ def hypotheses(metrics: dict, md: list) -> None:
         H["H2"] = {"confirmed": bool(t) and all(x["equivalent"] for x in t), "cells": wifi}
     pc = metrics.get("pcaps", {})
     if pc:
-        nofl = [v for cap, d in pc.items() if "lossy" not in cap for v in d.values()]
+        nofl = [v for cap, d in pc.items() if not secondary(cap) and not any(x in cap for x in LOSSY)
+                for v in d.values()]
         H["H3"] = {"confirmed": bool(nofl) and all(v["handshakes_with_extra_flight"] == 0 and v["sh_fits_initcwnd10_all"]
                                                    for v in nofl)}
         fips = [v["fips_match_all"] for d in pc.values() for v in d.values()]
         H["E2"] = {"pass": bool(fips) and all(fips)}
-    l0 = [c for c in hs if c.endswith("loss0")]
-    l5 = [c for c in hs if c.endswith("loss5")]
+    l0 = [c for c in hs if c == "vm-wan-loss0"]
+    l5 = [c for c in hs if c == "vm-wan-loss5"]
     if l0 and l5:
         c0, c5 = hs[l0[0]], hs[l5[0]]
         higher = all(c5[lv]["p95"] > c0[lv]["p95"] for lv in LEVELS if c0.get(lv, {}).get("n") and c5.get(lv, {}).get("n"))
@@ -123,6 +133,8 @@ def hypotheses(metrics: dict, md: list) -> None:
                 for v in vals]
         H["H9"] = {"confirmed": all(p < 1.5 for p in proc), "client_plus_server_proc_ms": proc,
                    "total_ms": [v["total"] for v in vals]}
+    e3 = {c: v["E3"] for c, v in metrics.get("server", {}).items() if "E3" in v and not secondary(c)}
+    H["E3"] = {"pass": all(v["pass"] for v in e3.values()) if e3 else None, "cells": e3}
     e1 = {h: v.get("E1_pass") for h, v in cr.items()}
     H["E1"] = {"pass": all(e1.values()) if e1 else None, "per_host": e1,
                "max_ratio": {h: v.get("E1_max_ratio") for h, v in cr.items()}}

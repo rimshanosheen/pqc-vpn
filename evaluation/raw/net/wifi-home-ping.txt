@@ -1,0 +1,14 @@
+PING 168.144.73.113 (168.144.73.113): 56 data bytes
+64 bytes from 168.144.73.113: icmp_seq=0 ttl=48 time=154.338 ms
+64 bytes from 168.144.73.113: icmp_seq=1 ttl=48 time=150.603 ms
+64 bytes from 168.144.73.113: icmp_seq=2 ttl=48 time=160.235 ms
+64 bytes from 168.144.73.113: icmp_seq=3 ttl=48 time=198.394 ms
+64 bytes from 168.144.73.113: icmp_seq=4 ttl=48 time=155.430 ms
+64 bytes from 168.144.73.113: icmp_seq=5 ttl=48 time=171.248 ms
+64 bytes from 168.144.73.113: icmp_seq=6 ttl=48 time=153.865 ms
+64 bytes from 168.144.73.113: icmp_seq=7 ttl=48 time=193.359 ms
+64 bytes from 168.144.73.113: icmp_seq=8 ttl=48 time=167.690 ms
+
+--- 168.144.73.113 ping statistics ---
+10 packets transmitted, 9 packets received, 10.0% packet loss
+round-trip min/avg/max/stddev = 150.603/167.240/198.394/16.599 ms

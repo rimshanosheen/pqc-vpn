@@ -294,3 +294,120 @@ policies behave on a correctly classified link is decision-relevant.
 
 *(None yet. Every departure from this plan after the freeze commit is logged
 here with date and reason.)*
+
+- **2026-11-30, `vm-wan-*` run 1 discarded whole (stopping rule, section 6).**
+  About 18 rounds into the run, the droplet began refusing connections on
+  51821 at intervals (`Connection refused`, 6 of 214 handshakes; plus 4
+  timeouts / short reads), p95 latency rose to 2–5 s in every condition
+  including `loss0`, and the DigitalOcean dashboard showed the droplet at
+  63% CPU over the last hour (0.5% earlier the same night). All of it points
+  to activity on the shared server outside this experiment (a redeploy or
+  build). The run was stopped, its raw files moved to
+  `evaluation/discarded/2026-11-30-vm-wan-run1/` (kept, excluded from every
+  table), and the cell is re-run once the droplet is quiet again.
+
+- **2026-11-30, first trace campaign interrupted and discarded whole.**
+  Read-only inspection of the droplet at 20:44 UTC (29 Nov) showed Member 2's
+  Week 10 load/soak test running there (`pqc-loadtest-server` and a second
+  container from the same image, `pqc-handshake-server` restarted at
+  20:41:16), which explains deviation 1. To avoid waiting, a first trace
+  campaign was started against a `handshake-server` inside the VM
+  (127.0.0.1:51899) instead of the droplet. It was killed after 75 lines of
+  `threat-1` (~6 min of 30) when the shell that launched it exited
+  (`Terminated` in its log). Under the stopping rule (section 6) the run is
+  discarded whole: `evaluation/discarded/2026-11-30-traces-run1/`.
+  Member 2 then confirmed the load test was over. A read-only check at
+  07:04 UTC (30 Nov) showed load average 0.08, only `pqc-handshake-server`
+  and `pqc-wg-relay` running, and the server's identity key unchanged
+  (SHA-256 of `server-identity.pub` = that of `server-vk.hex`). The campaign
+  was then re-run whole **against the droplet, as section 6.1 specifies**,
+  launched detached (`setsid nohup`) so that it cannot be killed the same
+  way. The local-server workaround is therefore not used for any reported
+  trace. The campaign runs the `record_trace` build from the freeze commit
+  (VM, built 01:06 local, SHA-256 `788602519507fa64…baac25`). Anomaly
+  detector changes being made in parallel in the working tree (Phase 1 of
+  the false-positive investigation) are not in that build, and nothing is
+  rebuilt in the VM while the campaign runs.
+- **2026-11-30, trace campaign deferred before it started.** It was queued
+  to follow the `vm-wan-campus` cells. At 07:28 UTC, before any session
+  began, it was cancelled so that it can run together with the remaining
+  droplet cells under the MTU clamp below. No trace data exists from this day, so
+  nothing is discarded. It will run with the same frozen `record_trace`
+  build, same plan and same order.
+- **2026-11-30, the network available today has a path-MTU black hole;
+  extra WAN cell `vm-wan-campus` (secondary).** On the Mac's only available
+  network (a hostel network that cannot be changed), DF pings show path MTU = 1438 B
+  (1410 B payload passes, 1412 B is lost) to both the droplet and 1.1.1.1,
+  and no ICMP "fragmentation needed" comes back
+  (`raw/net/vm-wan-campus-pmtu.txt`). The ML-KEM-1024 ClientHello (1673 B)
+  is the only handshake message the client sends that needs a full-size
+  segment, so in a 3-round smoke test (not recorded) every 1024 handshake
+  stalled about 2 s between ClientHello and ServerHello (2.4–3.2 s vs.
+  0.4–0.9 s for 512/768), while 512 and 768 completed normally. This is a
+  real deployment effect, but it is a network fault, not a property of the
+  protocol. The WAN pilot's 1024 handshakes (450–520 ms) show no such stall,
+  so either the pilot used a different path or the black hole comes and
+  goes. So the four `vm-wan` conditions were run here unchanged in design,
+  labelled `vm-wan-campus-*` (`vm_handshake_cells.sh wan 60 vm-wan-campus`),
+  and are reported as a **secondary** cell. The pre-registered `vm-wan-*` and
+  `wifi-home` cells (H2, H3, H4, E3) are run under the MTU clamp below. The VM's own capture cannot see the retransmission: OrbStack
+  re-segments the VM's TCP on the Mac, so in `vm-wan-campus-client.pcap` the
+  1024 ClientHello is one segment with no retransmit, only a ~2.2 s
+  `hello_exchange`. A 35 s server-side self-test (not kept) showed the server
+  receiving the first ClientHello segment and the rest ~2.2–2.5 s later. So a
+  server-side capture (`scripts/droplet_observe.sh`, read-only) was added
+  for the rest of the campus run, from 07:18 UTC (block 1, `loss1`) to the
+  end: `raw/pcap/vm-wan-campus-server.pcap`, partial by construction.
+  **The campus cell was stopped under the stopping rule.** From 07:29:55
+  UTC every handshake failed at every level (15 s read timeouts), and SSH
+  to the droplet hung in key exchange while its banner still arrived. A
+  non-DF 1472 B ping now got no reply either, so full-size packets were
+  being lost in the droplet → client direction too, not only upstream. The
+  network got worse mid-run; the droplet stayed up. The run was stopped at
+  07:38 UTC in block 5 of 12 (`loss5`). Collected (excluding 36 warm-ups):
+  `loss0` 74 ok / 1 failed, `loss1` 60 / 15, `loss5` 59 / 15, `cpu` 60 / 0.
+  `loss1` and `loss5` exceed 10% failed and are reported as failed cells
+  with these counts. Analysis of the cell uses only handshakes before
+  07:29:55 and says so. The droplet-side capture could not be stopped over
+  that network. It was stopped at 07:44 UTC, once the clamp below
+  restored SSH, and its partial files pulled
+  (`raw/pcap/vm-wan-campus-server.pcap`, `raw/server/vm-wan-campus-*`). Its
+  CPU window spans the outage, so it is not used for server CPU per
+  handshake.
+- **2026-11-30, confirmatory WAN cells and traces run with the client's
+  interface MTU clamped to 1400 B.** The network cannot be changed, and
+  without a clamp nothing larger than 1438 B gets through in either
+  direction. So `en0` is set to MTU 1400 (`sudo ifconfig en0 mtu 1400`)
+  for `wifi-home`, `vm-wan-*` and the trace campaign. The Mac's own packets
+  then stay at ≤ 1400 B, and the MSS it advertises (1360) keeps the
+  droplet's at ≤ 1400 B too. OrbStack's TCP runs on the Mac's sockets, so
+  the VM's traffic is covered as well. This is what VPNs already do
+  (WireGuard's default tunnel MTU is 1420). It removes a network fault
+  without changing the protocol, the RTT or the Wi-Fi. A 3-round smoke
+  test per host (not recorded) completed every level, 1024 at
+  470–510 ms with occasional ~1–1.6 s Wi-Fi outliers, as in the pilot.
+  *Revised H3 segment predictions, written before the data:* with TCP
+  timestamps the payload per segment is 1348 B, so ClientHello
+  905 / 1289 / 1673 B = 1 / 1 / 2 segments and ServerHello
+  4168 / 4488 / 4968 B = 4 / 4 / 4 segments. Every level still fits the
+  10-segment initial window, so H3 (3 RTTs, no extra flight) is unchanged.
+  The clamp resets if Wi-Fi reconnects. `en0`'s MTU is checked before each
+  cell and logged every minute during the campaign; any time at 1500 is
+  reported.
+- **2026-11-30, `vm-wan-*` run 2 discarded whole; trace campaign
+  postponed.** Run 2 (MTU clamp in place) started at 08:00:24 UTC, after
+  `wifi-home`. It was stopped by hand at about 08:10 UTC, in block 0, when
+  the Mac had to leave the network (32 records). Under the stopping rule it
+  is discarded whole (`evaluation/discarded/2026-11-30-vm-wan-run2/`). It
+  will be re-run once, together with the trace campaign, both under the
+  same clamp.
+- **2026-11-30, server-side captures kept out of git.** The repository is
+  public, and `*-server.pcap` carries the measuring network's public IP in
+  every packet. Those files are hashed in `raw/MANIFEST.json`
+  (`committed: false`) and stored on Member 3's machine. Their
+  decomposition (`raw/pcap_decomposed/*-server.jsonl`) keeps only ports
+  and is committed, so every server-side number still reproduces.
+- **2026-11-30, cycle counts unavailable on every host.** No hardware PMU
+  is exposed in the OrbStack VM or on the droplet (KVM, no `cpu` event
+  source), and macOS needs root (kperf). CPU time is the CPU measure
+  throughout, as section 1 anticipated.
