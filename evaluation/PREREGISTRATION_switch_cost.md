@@ -174,3 +174,22 @@ Frozen at 2026-11-30T16:31:42Z.
   binary predates `--psk-out` and `--session-out`; the wire protocol is
   unchanged. The starter refuses to run unless `realpath.py`'s sha256 is
   still the frozen value. `realpath.py` itself is unchanged.
+- 2026-11-30T19:00:56Z: **real-path run aborted by its own check; no trial
+  ran.**
+  - **The droplet was quiet:** load 0.00, no other recent peers,
+    `tcp_mtu_probing` = 0.
+  - **The PQC handshake succeeded** (TCP 51821). WireGuard never
+    completed.
+  - **The evidence:** the Mac sent 7 initiations (148 B, every 5 s). The
+    droplet's counters show 148 B received and 92 B sent for our peer, so
+    1 initiation arrived and was answered. The answer never reached the
+    Mac, and the other 6 never reached the droplet.
+  - **The cause:** this network (gateway 10.202.24.1) blocks WireGuard's
+    UDP. Other UDP works (DNS to 1.1.1.1 answered in 47 ms).
+  - **Cleanup:** the tunnel was removed by the script's cleanup, and the
+    throwaway keys were deleted. The data is kept under
+    `raw/switch_cost/realpath_aborted_wg_udp_blocked/`.
+  - **Section 6 is therefore not done.** Re-running needs either a network
+    that passes WireGuard UDP, or Member 2's `wg-relay` (TCP 443, already
+    running on the droplet). The relay is a different path and needs a
+    new frozen script; that is the user's choice.
