@@ -1,0 +1,14 @@
+# droplet handshake-server, /proc/PID/stat utime stime in clock ticks
+## start
+t_unix_ms 1796023102999
+pid 453999
+clk_tck 100
+utime_stime 61 123
+session_log_lines 432
+## stop
+t_unix_ms 1796024670729
+pid 453999
+clk_tck 100
+utime_stime 105 155
+session_log_lines 633
+## handshake lines in window: 166

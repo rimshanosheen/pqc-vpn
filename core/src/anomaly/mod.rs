@@ -151,30 +151,87 @@ impl PortScanSignature {
 
 // Week 9 (Member 3 track): raised from 0.10 -- see the matching constant's
 // comment in client/rl_agent/anomaly_detector.py for the real-capture
-// measurement behind this number.
+// measurement behind this number. Week 10: now the adaptive threshold's floor.
 pub const RETRANS_RATE_THRESHOLD: f64 = 0.25;
 pub const RETRANS_CONSECUTIVE_TICKS: u32 = 2;
 
-/// Sustained elevated TCP retransmission rate: a streak counter, not a
-/// window of values.
+// Week 10 (Member 3): score persistence for the two noise-driven signatures
+// and a per-session adaptive retransmit threshold. Python is the source of
+// truth (`anomaly_detector.py`); evaluation/PREREGISTRATION_threat_fp.md
+// section 5 fixed these values before they were tested.
+pub const SCORE_PERSIST_WINDOW: usize = 3;
+pub const SCORE_PERSIST_K: usize = 2;
+pub const RETRANS_BASELINE_WINDOW: usize = 60;
+pub const RETRANS_BASELINE_WARMUP: usize = 12;
+pub const RETRANS_BASELINE_MAD_K: f64 = 4.0;
+pub const RETRANS_RATE_CEILING: f64 = 0.50;
+const MAD_TO_SIGMA: f64 = 1.4826;
+
+/// k-th largest of the recent raw scores (0.0 with fewer than k): the level
+/// reached on at least k of the last [`SCORE_PERSIST_WINDOW`] ticks.
+fn persistent_score(recent: &VecDeque<f64>) -> f64 {
+    if recent.len() < SCORE_PERSIST_K {
+        return 0.0;
+    }
+    let mut v: Vec<f64> = recent.iter().copied().collect();
+    v.sort_by(|a, b| b.partial_cmp(a).unwrap());
+    v[SCORE_PERSIST_K - 1]
+}
+
+/// numpy's median: mean of the two middle values for an even count.
+fn median(xs: &[f64]) -> f64 {
+    let mut v = xs.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let n = v.len();
+    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+}
+
+/// The adaptive threshold for the next sample, from the rates seen so far
+/// (the sample being judged is not in `history`, as in [`ZScoreBaseline`]).
+pub fn retransmit_threshold(history: &VecDeque<f64>) -> f64 {
+    if history.len() < RETRANS_BASELINE_WARMUP {
+        return RETRANS_RATE_THRESHOLD;
+    }
+    let h: Vec<f64> = history.iter().copied().collect();
+    let med = median(&h);
+    let dev: Vec<f64> = h.iter().map(|x| (x - med).abs()).collect();
+    let mad = median(&dev);
+    (med + RETRANS_BASELINE_MAD_K * MAD_TO_SIGMA * mad).clamp(RETRANS_RATE_THRESHOLD, RETRANS_RATE_CEILING)
+}
+
+/// Sustained elevated TCP retransmission rate against this session's own
+/// baseline. `anomalous`: the streak rule. `threat_score`: the 2-of-3
+/// persistent ratio score.
 pub struct RetransmissionSpikeSignature {
     consecutive_ticks: u32,
     streak: u32,
+    history: VecDeque<f64>,
+    recent: VecDeque<f64>,
 }
 
 impl RetransmissionSpikeSignature {
     pub fn new() -> Self {
-        Self { consecutive_ticks: RETRANS_CONSECUTIVE_TICKS, streak: 0 }
+        Self {
+            consecutive_ticks: RETRANS_CONSECUTIVE_TICKS,
+            streak: 0,
+            history: VecDeque::with_capacity(RETRANS_BASELINE_WINDOW),
+            recent: VecDeque::with_capacity(SCORE_PERSIST_WINDOW),
+        }
     }
 
     pub fn update(&mut self, retransmit_rate: f64) -> LayerResult {
-        self.streak = if retransmit_rate >= RETRANS_RATE_THRESHOLD { self.streak + 1 } else { 0 };
-        let anomalous = self.streak >= self.consecutive_ticks;
-        LayerResult {
-            anomalous,
-            threat_score: ratio_score(retransmit_rate, RETRANS_RATE_THRESHOLD, 2.0),
-            ready: true,
+        let threshold = retransmit_threshold(&self.history);
+        if self.history.len() == RETRANS_BASELINE_WINDOW {
+            self.history.pop_front();
         }
+        self.history.push_back(retransmit_rate);
+        self.streak = if retransmit_rate >= threshold { self.streak + 1 } else { 0 };
+        let anomalous = self.streak >= self.consecutive_ticks;
+        if self.recent.len() == SCORE_PERSIST_WINDOW {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(ratio_score(retransmit_rate, threshold, 2.0));
+        LayerResult { anomalous, threat_score: persistent_score(&self.recent), ready: true }
     }
 }
 
@@ -192,6 +249,8 @@ pub struct MitMLatencySignature {
     window_ticks: usize,
     consecutive_ticks: u32,
     streak: u32,
+    /// Raw scores of the last ready windows (Week 10 persistence).
+    recent: VecDeque<f64>,
 }
 
 impl MitMLatencySignature {
@@ -201,6 +260,7 @@ impl MitMLatencySignature {
             window_ticks: MITM_WINDOW_TICKS,
             consecutive_ticks: MITM_CONSECUTIVE_TICKS,
             streak: 0,
+            recent: VecDeque::with_capacity(SCORE_PERSIST_WINDOW),
         }
     }
 
@@ -220,7 +280,13 @@ impl MitMLatencySignature {
         };
         self.streak = if ready && jitter >= MITM_JITTER_MS_THRESHOLD { self.streak + 1 } else { 0 };
         let anomalous = self.streak >= self.consecutive_ticks;
-        LayerResult { anomalous, threat_score: ratio_score(jitter, MITM_JITTER_MS_THRESHOLD, 2.0), ready }
+        if ready {
+            if self.recent.len() == SCORE_PERSIST_WINDOW {
+                self.recent.pop_front();
+            }
+            self.recent.push_back(ratio_score(jitter, MITM_JITTER_MS_THRESHOLD, 2.0));
+        }
+        LayerResult { anomalous, threat_score: persistent_score(&self.recent), ready }
     }
 }
 
@@ -344,9 +410,8 @@ pub struct CombinerInput<'a> {
     pub outbound: &'a [bool],
 }
 
-/// The combiner's one-tick output. `ready` mirrors Layer 1's own; the
-/// per-layer `detail` Python returns for debugging has no Rust consumer and
-/// is not ported.
+/// The combiner's one-tick output. `ready` mirrors Layer 1's own. `layers`
+/// is the per-layer breakdown (Week 10): which layer set `threat_score`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CombinedReading {
     pub anomalous: bool,
@@ -354,6 +419,53 @@ pub struct CombinedReading {
     pub ready: bool,
     pub layer2_active: bool,
     pub layer3_active: bool,
+    pub layers: LayerScores,
+}
+
+/// Week 10 (Member 3): every layer's own result for one tick, so a high
+/// `threat_score` can be traced to the layer that produced it. `None` means
+/// the layer was gated off this tick or is not yet `ready`: it contributed
+/// nothing to the max (distinct from `Some` with a 0.0 score, which was
+/// counted and was quiet). Field order matches Python's `LAYER_NAMES` and
+/// the `layers` object in `contracts/anomaly_vectors.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LayerScores {
+    pub layer1: Option<LayerResult>,
+    pub port_scan: Option<LayerResult>,
+    pub retransmission: Option<LayerResult>,
+    pub mitm_latency: Option<LayerResult>,
+    pub exfiltration: Option<LayerResult>,
+    pub dns_change: Option<LayerResult>,
+    pub layer3: Option<LayerResult>,
+}
+
+impl LayerScores {
+    /// `(name, result)` in the frozen contract order.
+    pub fn iter(&self) -> [(&'static str, Option<LayerResult>); 7] {
+        [
+            ("layer1", self.layer1),
+            ("port_scan", self.port_scan),
+            ("retransmission", self.retransmission),
+            ("mitm_latency", self.mitm_latency),
+            ("exfiltration", self.exfiltration),
+            ("dns_change", self.dns_change),
+            ("layer3", self.layer3),
+        ]
+    }
+
+    /// The layer that set the combined score: highest score among those
+    /// counted, ties to the earlier name. `None` when nothing scored above 0.
+    pub fn source(&self) -> Option<&'static str> {
+        let mut best: Option<(&'static str, f64)> = None;
+        for (name, r) in self.iter() {
+            if let Some(s) = r.map(|r| r.threat_score) {
+                if s > best.map_or(0.0, |(_, b)| b) {
+                    best = Some((name, s));
+                }
+            }
+        }
+        best.map(|(n, _)| n)
+    }
 }
 
 /// Owns one [`ZScoreBaseline`] (Layer 1), the five Layer 2 signatures, and
@@ -394,33 +506,45 @@ impl AnomalyCombiner {
         let layer2_active = input.cpu_load < LAYER2_CPU_GATE;
         let layer3_active = input.cpu_load < LAYER3_CPU_GATE;
 
-        let mut contributing: Vec<LayerResult> = vec![layer1];
+        let mut ran = LayerScores { layer1: Some(layer1), ..LayerScores::default() };
 
         if layer2_active {
-            contributing.push(self.port_scan.update(
+            ran.port_scan = Some(self.port_scan.update(
                 input.distinct_ports,
                 input.connection_attempts,
                 input.failed_attempts,
             ));
-            contributing.push(self.retransmission.update(input.retransmit_rate));
-            contributing.push(self.mitm_latency.update(input.latency_ms));
-            contributing.push(
-                self.exfiltration.update(input.upload_bytes_per_sec, input.download_bytes_per_sec),
-            );
-            contributing.push(self.dns_change.update(input.dns_server));
+            ran.retransmission = Some(self.retransmission.update(input.retransmit_rate));
+            ran.mitm_latency = Some(self.mitm_latency.update(input.latency_ms));
+            ran.exfiltration =
+                Some(self.exfiltration.update(input.upload_bytes_per_sec, input.download_bytes_per_sec));
+            ran.dns_change = Some(self.dns_change.update(input.dns_server));
         }
 
         if layer3_active {
             let features = tick_features(input.packet_sizes, input.arrival_times, input.outbound);
-            contributing.push(self.forest.update(features));
+            ran.layer3 = Some(self.forest.update(features));
         }
 
-        let ready_layers = contributing.iter().filter(|r| r.ready);
+        let contributing = ran.iter();
+        let ready_layers = contributing.iter().filter_map(|(_, r)| *r).filter(|r| r.ready);
         let threat_score =
             ready_layers.clone().map(|r| r.threat_score).fold(0.0f64, f64::max);
         let anomalous = ready_layers.clone().any(|r| r.anomalous);
 
-        CombinedReading { anomalous, threat_score, ready: layer1.ready, layer2_active, layer3_active }
+        // Only ready layers are reported as counted (see `LayerScores`).
+        let mut layers = ran;
+        for slot in [
+            &mut layers.layer1, &mut layers.port_scan, &mut layers.retransmission,
+            &mut layers.mitm_latency, &mut layers.exfiltration, &mut layers.dns_change,
+            &mut layers.layer3,
+        ] {
+            if slot.is_some_and(|r| !r.ready) {
+                *slot = None;
+            }
+        }
+
+        CombinedReading { anomalous, threat_score, ready: layer1.ready, layer2_active, layer3_active, layers }
     }
 }
 
@@ -488,6 +612,18 @@ mod tests {
                     (r.threat_score - want_score).abs() <= 1e-5,
                     "{at}: threat_score {} vs expected {want_score}", r.threat_score
                 );
+                for (layer, got) in r.layers.iter() {
+                    let want_layer = &want["layers"][layer];
+                    match (got, want_layer.as_f64()) {
+                        (None, None) => assert!(want_layer.is_null(), "{at}: {layer} missing from vector"),
+                        (Some(g), Some(w)) => assert!(
+                            (g.threat_score - w).abs() <= 1e-5,
+                            "{at}: {layer} score {} vs expected {w}", g.threat_score
+                        ),
+                        (g, w) => panic!("{at}: {layer} counted={} but vector says {w:?}", g.is_some()),
+                    }
+                }
+                assert_eq!(r.layers.source(), want["source"].as_str(), "{at}: source");
             }
         }
     }

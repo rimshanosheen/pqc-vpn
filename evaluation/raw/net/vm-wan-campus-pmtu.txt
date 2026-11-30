@@ -1,0 +1,36 @@
+# 2026-11-30T07:08:42Z Mac en0 (MTU 1500) -> droplet 168.144.73.113 and 1.1.1.1; ping -D (DF set), payload size => IP packet = payload + 28
+== 168.144.73.113 payload 1472
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 168.144.73.113 payload 1440
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 168.144.73.113 payload 1420
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 168.144.73.113 payload 1416
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 168.144.73.113 payload 1412
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 168.144.73.113 payload 1410
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== 168.144.73.113 payload 1400
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== 168.144.73.113 payload 1372
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== 1.1.1.1 payload 1472
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 1.1.1.1 payload 1440
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 1.1.1.1 payload 1420
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 1.1.1.1 payload 1416
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 1.1.1.1 payload 1412
+3 packets transmitted, 0 packets received, 100.0% packet loss
+== 1.1.1.1 payload 1410
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== 1.1.1.1 payload 1400
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== 1.1.1.1 payload 1372
+3 packets transmitted, 3 packets received, +2 duplicates, 0.0% packet loss
+== RTT
+10 packets transmitted, 9 packets received, +9 duplicates, 10.0% packet loss
+round-trip min/avg/max/stddev = 148.877/158.960/173.516/9.118 ms

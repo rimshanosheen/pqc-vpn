@@ -64,15 +64,24 @@ fn quiet_traffic() -> TrafficSample {
     }
 }
 
-/// A sustained 20% TCP retransmit rate: Layer 2's retransmission
-/// signature scores it 1.0 (twice its 10% threshold) whenever the CPU gate
-/// lets Layer 2 run.
+/// A sustained 60% TCP retransmit rate: Layer 2's retransmission
+/// signature scores it 1.0 (over twice its 0.25 floor) whenever the CPU
+/// gate lets Layer 2 run -- from its *second* tick. Week 10: the score
+/// needs 2 of the last 3 ticks (`SCORE_PERSIST_K`), so one hostile tick
+/// alone scores 0; tests prime with [`PRIMING_NOTE`]'s one extra tick.
 fn hostile_traffic() -> TrafficSample {
     // Week 9: RETRANS_RATE_THRESHOLD raised 0.10 -> 0.25 (real-capture
     // grounding, anomaly/mod.rs), so saturating the signature (threshold *
     // 2) now needs 0.5, not 0.2.
     TrafficSample { retransmit_rate: 0.6, ..quiet_traffic() }
 }
+
+/// Week 10: "sustained" means the hostile traffic was already there last
+/// tick. Tests call `session.tick(TICK)` once on the still-low-need device
+/// (wired: the reward makes ML-KEM-512 optimal at any threat, so the policy
+/// can't act on it) before the situation they assert on.
+#[allow(dead_code)]
+const PRIMING_NOTE: () = ();
 
 /// Traffic the test can change between ticks.
 #[derive(Clone)]
@@ -219,6 +228,10 @@ fn threat_comes_from_the_anomaly_layers() {
     let (mut session, traffic) = connect(&srv, SharedDevice::new(low_need()));
 
     traffic.set(hostile_traffic());
+    let first = session.tick(TICK).unwrap();
+    let retx = first.threat.layers.retransmission.expect("Layer 2 ran");
+    assert_eq!(retx.threat_score, 0.0, "Week 10: one hostile tick alone scores 0");
+    assert!(first.threat.threat_score < 0.05);
     let r = session.tick(TICK).unwrap();
     assert!(r.threat.layer2_active, "30% CPU is under the 70% Layer 2 gate");
     assert!(r.threat.layer3_active, "30% CPU is under the 40% Layer 3 gate");
@@ -244,8 +257,9 @@ fn rising_need_renegotiates_to_1024_after_the_confirm_streak() {
     let (mut session, traffic) = connect(&srv, device.clone());
     let first_sid = session.session_id();
 
-    device.set(high_need_idle_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_idle_cpu());
     // Keys an hour old, so TIME_SINCE_REKEY saturates.
     let mut elapsed = Duration::from_secs(3600);
 
@@ -274,8 +288,9 @@ fn rekey_now_rotates_keys_on_the_same_session_then_cools_down() {
     let (mut session, traffic) = connect(&srv, device.clone());
     let sid = session.session_id();
 
-    device.set(high_need_busy_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_busy_cpu());
     let r = session.tick(Duration::from_secs(3600)).unwrap();
 
     let Outcome::Rekeyed(level) = r.outcome else { panic!("expected a rekey, got {:?}", r.outcome) };
@@ -304,8 +319,9 @@ fn a_failed_handshake_keeps_the_old_algorithm() {
     session.endpoint.addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
     session.endpoint.timeout = Duration::from_secs(1);
 
-    device.set(high_need_idle_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_idle_cpu());
     let mut elapsed = Duration::from_secs(3600);
     let mut failed = None;
     for _ in 0..CONFIRM_TICKS {

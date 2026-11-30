@@ -21,6 +21,7 @@
 //! [`TunnelMode::DryRun`] keeps the Week 8 behaviour (handshakes, no local
 //! interface) for machines without WireGuard or admin rights.
 
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -203,6 +204,23 @@ pub struct TickView {
     pub distinct_ports: u32,
     pub retransmit_rate: f64,
     pub dns_server: Option<String>,
+    /// Layer 1's / the exfiltration check's byte and packet rates this tick.
+    /// Week 10 (Member 3): the evaluation needs them to count the bytes sent
+    /// under each key (`evaluation/`); additive, the frontend ignores them.
+    pub upload_bytes_per_sec: f64,
+    pub download_bytes_per_sec: f64,
+    pub packet_rate: f64,
+    /// Week 10 (Member 3): threat attribution. `threat_source` names the
+    /// layer that set `threat`; `layers` holds every layer's own score this
+    /// tick (`null` = gated off or not yet ready, so not counted). Field
+    /// names follow `contracts/anomaly_vectors.json`.
+    pub threat_source: Option<&'static str>,
+    pub layers: BTreeMap<&'static str, Option<f64>>,
+    /// Raw probe latency in ms (`null` = unreachable). `state[2]` caps at
+    /// 300 ms, which hides the jitter the MitM signature scores.
+    pub latency_ms: Option<f64>,
+    /// Layer 1's packet-size input.
+    pub mean_packet_size: f64,
     pub session_id: String,
     pub psk_rotations: u32,
     // Week 9/10: tunnel health and the rekey countdown.
@@ -275,6 +293,13 @@ impl TickView {
             distinct_ports: r.traffic.distinct_dest_ports,
             retransmit_rate: r.traffic.retransmit_rate,
             dns_server: r.traffic.dns_server.clone(),
+            upload_bytes_per_sec: r.traffic.upload_bytes_per_sec,
+            download_bytes_per_sec: r.traffic.download_bytes_per_sec,
+            packet_rate: r.traffic.packet_rate,
+            threat_source: r.threat.layers.source(),
+            layers: r.threat.layers.iter().into_iter().map(|(n, l)| (n, l.map(|l| l.threat_score))).collect(),
+            latency_ms: r.latency_ms,
+            mean_packet_size: r.traffic.mean_packet_size,
             session_id: hex::encode(session_id),
             psk_rotations,
             tunnel_up: tunnel.is_some_and(|t| t.up),
