@@ -8,6 +8,15 @@ edition = "2024"
 # (Weeks 5-9) and downstream integration can build against a stub before the
 # real platform implementations land.
 mock = []
+# Week 8 follow-up (Member 1, requested by Member 2): ONNX Runtime is only
+# needed by the client's RL policy. `onnx` gates `rl::policy`, `rl::agent`
+# and `session` (the control loop that drives them). The server builds
+# vpn_core with `default-features = false`, so it no longer links the
+# prebuilt C++ runtime (which forced g++/libstdc++ and a newer glibc into
+# its Docker image). Everything else (crypto, protocol, state, anomaly,
+# rl::gate) is pure Rust and always built.
+default = ["onnx"]
+onnx = ["dep:ort"]
 
 [dependencies]
 hkdf = "0.12"
@@ -35,7 +44,7 @@ serde_json = "1"
 # Default features off to swap native-tls for rustls (the build-time
 # download would otherwise need OpenSSL headers on Linux) and to drop
 # ndarray/tracing, which nothing here uses.
-ort = { version = "=2.0.0-rc.15", default-features = false, features = [
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = [
     "std",
     "download-binaries",
     "copy-dylibs",
@@ -53,3 +62,13 @@ handshake-server = { path = "../server/handshake-server" }
 # Property-based tests for core::anomaly (Week 8): traversal/combiner
 # invariants across randomized and boundary inputs, not just fixed vectors.
 proptest = "1"
+# Week 10 (Member 3): per-operation crypto cost for evaluation/ (benches/crypto.rs).
+# Default features off: no plotters/rayon, the raw sample.json is what is used.
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+# Week 10: examples/hs_timing.rs (getrusage per handshake, hex verifying key).
+libc = "0.2"
+hex = "0.4"
+
+[[bench]]
+name = "crypto"
+harness = false

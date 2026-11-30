@@ -1,47 +1,79 @@
-//! The Week 8 vertical slice on the desktop (Member 1): real device
-//! readings + real traffic signals → anomaly layers → RL agent → real
-//! handshakes against the server, one tick every 5 s on a background
-//! thread.
+//! The client session on the desktop (Member 1): real device readings +
+//! real traffic signals → anomaly layers → RL agent → real handshakes
+//! against the server → a real WireGuard tunnel, one tick every 5 s on a
+//! background thread.
 //!
 //! Used by the Tauri commands in `lib.rs` and by
-//! `examples/vertical_slice.rs` (the same loop, headless, for checking the
-//! slice from a terminal).
+//! `examples/vertical_slice.rs` (the same loop, headless).
 //!
-//! **What is not real yet:** the WireGuard interface. [`PendingTunnel`]
-//! records the tunnel config and counts PSK rotations but configures no
-//! interface; `wg set` from Rust is Week 9. Everything up to and including
-//! the server installing the PSK on its side is real.
+//! Week 8 was the vertical slice with a placeholder tunnel
+//! ([`PendingTunnel`]). Week 9 makes the tunnel real:
+//! - [`TunnelMode::WireGuard`] configures a local WireGuard interface with
+//!   the PQC-derived PSK and hot-swaps it on every rekey (`wg_tunnel`);
+//! - the client's WireGuard key pair is persistent (`wg_identity`), so the
+//!   server sees one peer per machine and a rekey comes from the same peer;
+//! - WireGuard's packets go through Member 2's obfuscated TCP relay when
+//!   `relay_addr` is set (the default), because the networks we use block
+//!   WireGuard's UDP (`relay_client`);
+//! - a tunnel with no WireGuard handshake for 3 minutes is re-keyed from
+//!   scratch (`core::session::DEAD_TUNNEL_AFTER`).
+//!
+//! [`TunnelMode::DryRun`] keeps the Week 8 behaviour (handshakes, no local
+//! interface) for machines without WireGuard or admin rights.
 
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use rand::rngs::OsRng;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use vpn_core::protocol::VERIFYING_KEY_LEN;
+use vpn_core::rl::gate::{CONFIRM_TICKS, TICK_SECONDS};
 use vpn_core::rl::{Action, Policy, PolicyAction};
-use vpn_core::rl::gate::TICK_SECONDS;
 use vpn_core::session::{Outcome, ServerEndpoint, TickReport, VpnSession};
 use vpn_core::state::{SessionPsk, TunnelConfig, TunnelError, TunnelHandle, TunnelStatus};
-use x25519_dalek::{PublicKey, StaticSecret};
 
 use crate::device_state::SysinfoDeviceState;
+use crate::relay_client::RelayClient;
 use crate::traffic::SystemTrafficSignals;
+use crate::wg_identity::WgIdentity;
+use crate::wg_tunnel::{SystemRunner, Tools, WgTunnel};
 
-/// Member 2's droplet (`PROGRESS.md`, Member 2 Week 1), handshake port.
+/// Member 2's droplet (`server/CONNECTING.md`), handshake port.
 pub const DEFAULT_SERVER_ADDR: &str = "168.144.73.113:51821";
+/// The same droplet's WireGuard-over-TCP relay.
+pub const DEFAULT_RELAY_ADDR: &str = "168.144.73.113:443";
 /// That server's ML-DSA-65 key, pinned in the client
 /// (`server/PROTOCOL.md` §5.2: shipped with the installer, never fetched).
 pub const DEFAULT_VERIFYING_KEY_HEX: &str = include_str!("../../../server-vk.hex");
 
-/// Where to connect.
-#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+/// Whether the session configures a real WireGuard interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TunnelMode {
+    /// A real interface (needs WireGuard installed and admin rights).
+    #[default]
+    #[serde(rename = "wireguard")]
+    WireGuard,
+    /// Handshakes only; the PSK is installed on the server, not locally.
+    DryRun,
+}
+
+/// Where to connect, and how.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientConfig {
     pub server_addr: String,
     /// Hex of the server's 1952-byte verifying key.
     pub verifying_key_hex: String,
+    #[serde(default)]
+    pub tunnel: TunnelMode,
+    /// `host:port` of the WireGuard-over-TCP relay; `None` sends
+    /// WireGuard's UDP straight to the server. Ignored in dry-run mode.
+    #[serde(default)]
+    pub relay_addr: Option<String>,
 }
 
 impl Default for ClientConfig {
@@ -49,6 +81,8 @@ impl Default for ClientConfig {
         Self {
             server_addr: DEFAULT_SERVER_ADDR.to_string(),
             verifying_key_hex: DEFAULT_VERIFYING_KEY_HEX.trim().to_string(),
+            tunnel: TunnelMode::WireGuard,
+            relay_addr: Some(DEFAULT_RELAY_ADDR.to_string()),
         }
     }
 }
@@ -67,8 +101,8 @@ impl ClientConfig {
     }
 }
 
-/// Records what a real tunnel would be configured with. Week 9 replaces
-/// this with a `wg`-backed `TunnelHandle`.
+/// Records what a real tunnel would be configured with; configures
+/// nothing. [`TunnelMode::DryRun`].
 #[derive(Debug, Default)]
 pub struct PendingTunnel {
     config: Mutex<Option<(Ipv4Addr, SocketAddr)>>,
@@ -106,6 +140,43 @@ impl TunnelHandle for PendingTunnel {
     }
 }
 
+/// The tunnel the desktop session drives: real or dry-run.
+pub enum DesktopTunnel {
+    WireGuard(WgTunnel),
+    DryRun(PendingTunnel),
+}
+
+impl DesktopTunnel {
+    pub fn rotations(&self) -> u32 {
+        match self {
+            DesktopTunnel::WireGuard(t) => t.rotations(),
+            DesktopTunnel::DryRun(t) => t.rotations(),
+        }
+    }
+
+    fn inner(&self) -> &dyn TunnelHandle {
+        match self {
+            DesktopTunnel::WireGuard(t) => t,
+            DesktopTunnel::DryRun(t) => t,
+        }
+    }
+}
+
+impl TunnelHandle for DesktopTunnel {
+    fn bring_up(&self, config: &TunnelConfig) -> Result<(), TunnelError> {
+        self.inner().bring_up(config)
+    }
+    fn rotate_psk(&self, psk: &SessionPsk) -> Result<(), TunnelError> {
+        self.inner().rotate_psk(psk)
+    }
+    fn tear_down(&self) -> Result<(), TunnelError> {
+        self.inner().tear_down()
+    }
+    fn status(&self) -> Result<TunnelStatus, TunnelError> {
+        self.inner().status()
+    }
+}
+
 /// One tick, shaped for the frontend and the terminal.
 #[derive(Debug, Clone, Serialize)]
 pub struct TickView {
@@ -118,6 +189,8 @@ pub struct TickView {
     pub gate_reason: &'static str,
     pub action: String,
     pub outcome: String,
+    /// Whether this tick changed the keys (renegotiate, rekey, recovery).
+    pub keys_changed: bool,
     /// The 7-dim state the policy saw.
     pub state: [f32; 7],
     pub threat: f64,
@@ -131,8 +204,41 @@ pub struct TickView {
     pub distinct_ports: u32,
     pub retransmit_rate: f64,
     pub dns_server: Option<String>,
+    /// Layer 1's / the exfiltration check's byte and packet rates this tick.
+    /// Week 10 (Member 3): the evaluation needs them to count the bytes sent
+    /// under each key (`evaluation/`); additive, the frontend ignores them.
+    pub upload_bytes_per_sec: f64,
+    pub download_bytes_per_sec: f64,
+    pub packet_rate: f64,
+    /// Week 10 (Member 3): threat attribution. `threat_source` names the
+    /// layer that set `threat`; `layers` holds every layer's own score this
+    /// tick (`null` = gated off or not yet ready, so not counted). Field
+    /// names follow `contracts/anomaly_vectors.json`.
+    pub threat_source: Option<&'static str>,
+    pub layers: BTreeMap<&'static str, Option<f64>>,
+    /// Raw probe latency in ms (`null` = unreachable). `state[2]` caps at
+    /// 300 ms, which hides the jitter the MitM signature scores.
+    pub latency_ms: Option<f64>,
+    /// Layer 1's packet-size input.
+    pub mean_packet_size: f64,
     pub session_id: String,
     pub psk_rotations: u32,
+    // Week 9/10: tunnel health and the rekey countdown.
+    pub tunnel_up: bool,
+    /// Seconds since WireGuard's last handshake; `None` in dry-run mode.
+    pub wg_handshake_age_s: Option<f64>,
+    /// Whether the relay's TCP connection is open; `None` without a relay.
+    pub relay_connected: Option<bool>,
+    /// Seconds since the last key rotation, and the cap the policy
+    /// normalizes it against (`TIME_SINCE_REKEY` = age / cap).
+    pub key_age_s: f64,
+    pub key_age_cap_s: f64,
+    /// Ticks until the gate would accept another rekey (0 = clear).
+    pub rekey_cooldown_ticks: u32,
+    /// Ticks the challenger algorithm has led, out of `confirm_ticks`.
+    pub challenger_streak: u32,
+    pub confirm_ticks: u32,
+    pub tick_seconds: u32,
 }
 
 fn action_name(a: PolicyAction) -> &'static str {
@@ -156,11 +262,14 @@ fn describe_outcome(o: &Outcome) -> String {
         Outcome::Renegotiated(l) => format!("renegotiated to {}", l.name()),
         Outcome::Rekeyed(l) => format!("rekeyed at {}", l.name()),
         Outcome::Failed { error, .. } => format!("failed: {error}"),
+        Outcome::Recovered(l) => format!("tunnel was dead; re-keyed from scratch at {}", l.name()),
+        Outcome::RecoveryFailed { error } => format!("tunnel is dead and recovery failed: {error}"),
     }
 }
 
 impl TickView {
-    fn new(tick: u64, r: &TickReport, session_id: [u8; 16], psk_rotations: u32) -> Self {
+    fn new(tick: u64, r: &TickReport, session_id: [u8; 16], psk_rotations: u32, relay: Option<&RelayClient>) -> Self {
+        let tunnel = r.tunnel.as_ref();
         Self {
             tick,
             in_force: r.in_force.name(),
@@ -169,6 +278,10 @@ impl TickView {
             gate_reason: r.step.decision.reason,
             action: describe_action(r.step.action),
             outcome: describe_outcome(&r.outcome),
+            keys_changed: matches!(
+                r.outcome,
+                Outcome::Renegotiated(_) | Outcome::Rekeyed(_) | Outcome::Recovered(_)
+            ),
             state: r.step.state,
             threat: r.threat.threat_score,
             anomalous: r.threat.anomalous,
@@ -180,8 +293,24 @@ impl TickView {
             distinct_ports: r.traffic.distinct_dest_ports,
             retransmit_rate: r.traffic.retransmit_rate,
             dns_server: r.traffic.dns_server.clone(),
+            upload_bytes_per_sec: r.traffic.upload_bytes_per_sec,
+            download_bytes_per_sec: r.traffic.download_bytes_per_sec,
+            packet_rate: r.traffic.packet_rate,
+            threat_source: r.threat.layers.source(),
+            layers: r.threat.layers.iter().into_iter().map(|(n, l)| (n, l.map(|l| l.threat_score))).collect(),
+            latency_ms: r.latency_ms,
+            mean_packet_size: r.traffic.mean_packet_size,
             session_id: hex::encode(session_id),
             psk_rotations,
+            tunnel_up: tunnel.is_some_and(|t| t.up),
+            wg_handshake_age_s: tunnel.and_then(|t| t.last_handshake_age).map(|d| d.as_secs_f64()),
+            relay_connected: relay.map(RelayClient::is_connected),
+            key_age_s: r.key_age.as_secs_f64(),
+            key_age_cap_s: r.key_age_cap.as_secs_f64(),
+            rekey_cooldown_ticks: r.rekey_cooldown_ticks,
+            challenger_streak: r.challenger_streak,
+            confirm_ticks: CONFIRM_TICKS,
+            tick_seconds: TICK_SECONDS,
         }
     }
 }
@@ -190,7 +319,16 @@ impl TickView {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionEvent {
-    Connected { in_force: &'static str, session_id: String, assigned_ip: String },
+    Connected {
+        in_force: &'static str,
+        session_id: String,
+        assigned_ip: String,
+        tunnel: TunnelMode,
+        /// The relay server, when WireGuard goes through one.
+        relay: Option<String>,
+        /// This machine's WireGuard public key (base64): its peer identity.
+        client_pubkey: String,
+    },
     Tick(TickView),
     Error { message: String },
     Stopped,
@@ -203,29 +341,31 @@ pub struct Running {
 }
 
 impl Running {
-    /// Asks the loop to stop and waits for it (at most one tick's work).
+    /// Asks the loop to stop and waits for it (at most one tick's work,
+    /// plus tearing the tunnel and relay down).
     pub fn stop(self) {
         self.stop.store(true, Ordering::Relaxed);
         let _ = self.handle.join();
     }
 }
 
-/// Starts a session on a background thread. Returns an error only for bad
-/// configuration; connection failures arrive as [`SessionEvent::Error`].
+/// Starts a session on a background thread. `data_dir` holds the client's
+/// WireGuard identity and, while the tunnel is up, its config.
 ///
-/// The client's WireGuard key pair is generated fresh for each session.
-/// Week 9 has to persist it, since `wg` needs the private half and a rekey
-/// must come from the same peer identity.
+/// Returns an error only for bad configuration or an unreadable identity;
+/// connection failures arrive as [`SessionEvent::Error`].
 pub fn start(
     config: ClientConfig,
+    data_dir: PathBuf,
     on_event: impl Fn(SessionEvent) + Send + 'static,
 ) -> Result<Running, String> {
     let pinned = config.verifying_key()?;
-    let wg_secret = StaticSecret::random_from_rng(OsRng);
+    let identity = WgIdentity::load_or_create(&data_dir)
+        .map_err(|e| format!("WireGuard identity in {}: {e}", data_dir.display()))?;
     let endpoint = ServerEndpoint {
         addr: config.server_addr.clone(),
         pinned_verifying_key: pinned,
-        client_wg_pubkey: PublicKey::from(&wg_secret).to_bytes(),
+        client_wg_pubkey: identity.public_key(),
         timeout: Duration::from_secs(10),
     };
 
@@ -234,23 +374,51 @@ pub fn start(
 
     let handle = std::thread::Builder::new()
         .name("vpn-session".into())
-        .spawn(move || run(endpoint, stop_flag, on_event))
+        .spawn(move || run(config, endpoint, identity, data_dir, stop_flag, on_event))
         .map_err(|e| format!("could not start the session thread: {e}"))?;
 
     Ok(Running { stop, handle })
 }
 
-fn run(endpoint: ServerEndpoint, stop: Arc<AtomicBool>, on_event: impl Fn(SessionEvent)) {
+fn run(
+    config: ClientConfig,
+    endpoint: ServerEndpoint,
+    identity: WgIdentity,
+    data_dir: PathBuf,
+    stop: Arc<AtomicBool>,
+    on_event: impl Fn(SessionEvent),
+) {
     let policy = match Policy::from_embedded() {
         Ok(p) => p,
         Err(e) => return on_event(SessionEvent::Error { message: e.to_string() }),
+    };
+
+    // The relay must be listening before WireGuard starts sending to it, and
+    // must outlive the session (it is dropped after the tunnel comes down).
+    let relay = match (config.tunnel, config.relay_addr.as_deref()) {
+        (TunnelMode::WireGuard, Some(addr)) => match RelayClient::start(addr) {
+            Ok(r) => Some(r),
+            Err(e) => return on_event(SessionEvent::Error { message: format!("relay: {e}") }),
+        },
+        _ => None,
+    };
+
+    let tunnel = match config.tunnel {
+        TunnelMode::WireGuard => DesktopTunnel::WireGuard(WgTunnel::new(
+            data_dir,
+            identity.private_base64(),
+            relay.as_ref().map(RelayClient::local_addr),
+            Tools::detect(),
+            Box::new(SystemRunner),
+        )),
+        TunnelMode::DryRun => DesktopTunnel::DryRun(PendingTunnel::default()),
     };
 
     let mut session = match VpnSession::connect(
         endpoint,
         SysinfoDeviceState::new(),
         SystemTrafficSignals::new(),
-        PendingTunnel::default(),
+        tunnel,
         policy,
     ) {
         Ok(s) => s,
@@ -261,6 +429,9 @@ fn run(endpoint: ServerEndpoint, stop: Arc<AtomicBool>, on_event: impl Fn(Sessio
         in_force: session.in_force().name(),
         session_id: hex::encode(session.session_id()),
         assigned_ip: session.assigned_ip().to_string(),
+        tunnel: config.tunnel,
+        relay: relay.as_ref().map(|r| r.server().to_string()),
+        client_pubkey: base64_key(identity.public_key()),
     });
 
     let period = Duration::from_secs(TICK_SECONDS as u64);
@@ -285,6 +456,7 @@ fn run(endpoint: ServerEndpoint, stop: Arc<AtomicBool>, on_event: impl Fn(Sessio
                 &report,
                 session.session_id(),
                 session.tunnel().rotations(),
+                relay.as_ref(),
             ))),
             Err(e) => {
                 on_event(SessionEvent::Error { message: format!("tick failed: {e}") });
@@ -293,8 +465,16 @@ fn run(endpoint: ServerEndpoint, stop: Arc<AtomicBool>, on_event: impl Fn(Sessio
         }
     }
 
-    let _ = session.disconnect();
+    if let Err(e) = session.disconnect() {
+        on_event(SessionEvent::Error { message: format!("tearing the tunnel down: {e}") });
+    }
+    drop(relay);
     on_event(SessionEvent::Stopped);
+}
+
+fn base64_key(key: [u8; 32]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(key)
 }
 
 #[cfg(test)]
@@ -302,15 +482,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_config_carries_a_valid_pinned_key() {
-        assert_eq!(ClientConfig::default().verifying_key().unwrap().len(), VERIFYING_KEY_LEN);
+    fn default_config_carries_a_valid_pinned_key_and_uses_the_relay() {
+        let c = ClientConfig::default();
+        assert_eq!(c.verifying_key().unwrap().len(), VERIFYING_KEY_LEN);
+        assert_eq!(c.tunnel, TunnelMode::WireGuard);
+        assert_eq!(c.relay_addr.as_deref(), Some(DEFAULT_RELAY_ADDR));
     }
 
     #[test]
     fn bad_keys_are_rejected_before_any_network() {
+        let dir = std::env::temp_dir().join(format!("qrypt-vpn-test-{}", std::process::id()));
         let short = ClientConfig { verifying_key_hex: "abcd".into(), ..ClientConfig::default() };
-        assert!(start(short, |_| {}).is_err());
+        assert!(start(short, dir.clone(), |_| {}).is_err());
         let not_hex = ClientConfig { verifying_key_hex: "zz".into(), ..ClientConfig::default() };
-        assert!(start(not_hex, |_| {}).is_err());
+        assert!(start(not_hex, dir.clone(), |_| {}).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The frontend sends the Week 8 shape (no tunnel/relay fields) until it
+    /// is updated; that must still parse, as a real WireGuard tunnel
+    /// without a relay.
+    #[test]
+    fn the_week_8_config_shape_still_parses() {
+        let c: ClientConfig =
+            serde_json::from_str(r#"{"server_addr":"h:1","verifying_key_hex":"00"}"#).unwrap();
+        assert_eq!(c.tunnel, TunnelMode::WireGuard);
+        assert_eq!(c.relay_addr, None);
+        let d: ClientConfig = serde_json::from_str(
+            r#"{"server_addr":"h:1","verifying_key_hex":"00","tunnel":"dry_run","relay_addr":"h:443"}"#,
+        )
+        .unwrap();
+        assert_eq!(d.tunnel, TunnelMode::DryRun);
+        assert_eq!(d.relay_addr.as_deref(), Some("h:443"));
     }
 }

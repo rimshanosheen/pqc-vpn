@@ -114,3 +114,74 @@ def test_rust_constants_match_the_python_source_of_truth():
     assert mitm_match, "MITM_JITTER_MS_THRESHOLD not found in core/src/anomaly/mod.rs"
     assert float(retrans_match.group(1)) == RETRANS_RATE_THRESHOLD
     assert float(mitm_match.group(1)) == MITM_JITTER_MS_THRESHOLD
+
+
+# ------------------------------------------------------------------ Week 10
+# The floors above count each signature's `anomalous` flag. The policy never
+# reads that flag: it reads THREAT, the max of the layers' *scores*, which
+# before Week 10 ignored every persistence rule. These pin the score itself
+# (evaluation/PREREGISTRATION_threat_fp.md section 3).
+
+from client.rl_agent.anomaly_detector import (  # noqa: E402
+    BandwidthExfiltrationSignature, MitMLatencySignature, PortScanSignature,
+    RETRANS_RATE_CEILING, RetransmissionSpikeSignature,
+)
+
+ELEVATED = 0.5  # PREREGISTRATION.md 4.3
+
+
+@pytest.fixture(scope="module")
+def scored(replayed):
+    out = {}
+    for scenario, (_, rows, _) in replayed.items():
+        sigs = {"port_scan": PortScanSignature(), "retransmission": RetransmissionSpikeSignature(),
+                "mitm_jitter": MitMLatencySignature(), "exfiltration": BandwidthExfiltrationSignature()}
+        scores = {k: [] for k in sigs}
+        last = None
+        for r in rows:
+            scores["port_scan"].append(sigs["port_scan"].update(
+                r["distinct_ports"], r["connection_attempts"], r["failed_attempts"])["threat_score"])
+            scores["retransmission"].append(sigs["retransmission"].update(r["retransmit_rate"])["threat_score"])
+            scores["exfiltration"].append(sigs["exfiltration"].update(r["upload_bps"], r["download_bps"])["threat_score"])
+            latency = r["latency_ms"] if r["latency_ms"] is not None else last
+            if latency is not None:
+                m = sigs["mitm_jitter"].update(latency)
+                if m["ready"]:
+                    scores["mitm_jitter"].append(m["threat_score"])
+                last = latency
+        out[scenario] = scores
+    return out
+
+
+def _elevated_rate(xs):
+    return sum(x >= ELEVATED for x in xs) / len(xs) if xs else 0.0
+
+
+@pytest.mark.parametrize("scenario", ["idle", "browsing"])
+def test_benign_real_capture_score_stays_below_elevated(scored, scenario):
+    if scenario not in scored:
+        pytest.skip(f"{scenario}.pcap not present")
+    for sig_name, xs in scored[scenario].items():
+        assert _elevated_rate(xs) <= 0.01, (
+            f"{scenario}: {sig_name} score >= {ELEVATED} on {_elevated_rate(xs):.1%} of real benign ticks")
+
+
+def test_real_scan_and_upload_still_raise_the_score(scored):
+    if "port_scan" in scored:
+        assert _elevated_rate(scored["port_scan"]["port_scan"]) >= 0.95
+    if "bulk_upload" in scored:
+        assert _elevated_rate(scored["bulk_upload"]["exfiltration"]) >= 0.80
+
+
+def test_week10_constants_match_the_python_source_of_truth():
+    """Same manual drift guard as above, for the Week 10 constants."""
+    import re
+    import client.rl_agent.anomaly_detector as ad
+    rust_src = (Path(__file__).resolve().parents[1] / "core" / "src" / "anomaly" / "mod.rs").read_text()
+    for name, kind in [("SCORE_PERSIST_WINDOW", int), ("SCORE_PERSIST_K", int),
+                       ("RETRANS_BASELINE_WINDOW", int), ("RETRANS_BASELINE_WARMUP", int),
+                       ("RETRANS_BASELINE_MAD_K", float), ("RETRANS_RATE_CEILING", float)]:
+        m = re.search(rf"pub const {name}: \w+ = ([\d.]+);", rust_src)
+        assert m, f"{name} not found in core/src/anomaly/mod.rs"
+        assert kind(m.group(1)) == getattr(ad, name), name
+    assert RETRANS_RATE_CEILING > RETRANS_RATE_THRESHOLD

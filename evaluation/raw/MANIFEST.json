@@ -1,0 +1,219 @@
+{
+ "generated": "2026-11-30T08:05:34+00:00",
+ "files": {
+  "criterion/dsa_ML-DSA-65/sign/ML-KEM-1024/sample.json": {
+   "sha256": "ffc35109f92c8e0dbbbfdaed18c8c8a912a60c804ef8cf3f8e660685c0559e09",
+   "bytes": 3244,
+   "committed": true
+  },
+  "criterion/dsa_ML-DSA-65/sign/ML-KEM-512/sample.json": {
+   "sha256": "c6a732a0b56dfd9c7034e0cbddc1998de0508cc155d539074d3acb1f9aad732d",
+   "bytes": 3244,
+   "committed": true
+  },
+  "criterion/dsa_ML-DSA-65/sign/ML-KEM-768/sample.json": {
+   "sha256": "74b97616843876e5674ddaaf4271b30bb693261b41775a1da6158498f0b78c8b",
+   "bytes": 3244,
+   "committed": true
+  },
+  "criterion/dsa_ML-DSA-65/verify/ML-KEM-1024/sample.json": {
+   "sha256": "755b2e26efefaf2c504000c3f43828ae67f3a87565e1f12d84821828da238cbd",
+   "bytes": 3044,
+   "committed": true
+  },
+  "criterion/dsa_ML-DSA-65/verify/ML-KEM-512/sample.json": {
+   "sha256": "5294f695480fa940d921162b8b9891ee3204050cf2c7890aaf95e48fbd7558aa",
+   "bytes": 3044,
+   "committed": true
+  },
+  "criterion/dsa_ML-DSA-65/verify/ML-KEM-768/sample.json": {
+   "sha256": "97a089f89017066786dc2d10ee7abb2bc849817deecd83d815588f93cba10bcd",
+   "bytes": 3044,
+   "committed": true
+  },
+  "criterion/handshake_ML-KEM-1024/both_sides/sample.json": {
+   "sha256": "f74612a0bebdb72c3381e59cd04f3c8cb3388d229cd42632f3fcf0c791659061",
+   "bytes": 1635,
+   "committed": true
+  },
+  "criterion/handshake_ML-KEM-512/both_sides/sample.json": {
+   "sha256": "06278efc42fe57ac960a52ccd41c7ba433011b9b9e29fbe150a626e3b3bec0a5",
+   "bytes": 1733,
+   "committed": true
+  },
+  "criterion/handshake_ML-KEM-768/both_sides/sample.json": {
+   "sha256": "084ff1e6ec844e721e9b72d70c63a7d1bbd2fc92328a7fa978fe3a0f9d49afe2",
+   "bytes": 1736,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-1024/decaps/sample.json": {
+   "sha256": "ef4a8a910312d154039ee0536e7936b39fd8b81501219ecfce4ba586cebe5321",
+   "bytes": 1743,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-1024/encaps/sample.json": {
+   "sha256": "7f25cbba3e3757df848d3ccb354734865d048065fe6c5d148535d5c9b5b87f40",
+   "bytes": 1755,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-1024/keygen/sample.json": {
+   "sha256": "ddf4fa96b1958e544041b0883ab27732b96355965ecb84f9686f3a68c7031bce",
+   "bytes": 1749,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-512/decaps/sample.json": {
+   "sha256": "f630f40af6ccbf4d3d023f58060217e93b000e15f0fc02e17cafd5ea3a48948b",
+   "bytes": 1787,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-512/encaps/sample.json": {
+   "sha256": "18c5f09c25a20d30d3bb2edbdcfe5fcc8262755d9fad9d1a001ac872720b082d",
+   "bytes": 1813,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-512/keygen/sample.json": {
+   "sha256": "23ab069e514e0e023ad22f4c2c6ef95a864320cb5e8595c014cdc72177c097e6",
+   "bytes": 1803,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-768/decaps/sample.json": {
+   "sha256": "e4321f44f536ef6d3f60f3790e2e042c5b932ba81dd7d3018ecd9b02b19ac957",
+   "bytes": 1781,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-768/encaps/sample.json": {
+   "sha256": "ad69f49c040a18362e9361aaffface1b5ee7571cd0853420f9ef7a37d22bc737",
+   "bytes": 1791,
+   "committed": true
+  },
+  "criterion/kem_ML-KEM-768/keygen/sample.json": {
+   "sha256": "1fefae93654415e69fd8e8b06fa6d19fc67a1fafb76afafd1598b4f8eff3be3e",
+   "bytes": 1775,
+   "committed": true
+  },
+  "criterion/policy_onnx_logits/sample.json": {
+   "sha256": "c03ae394a1d1c844d55d1a17367c6a652583296d414850f1f23abd36f48702a8",
+   "bytes": 1809,
+   "committed": true
+  },
+  "criterion/x25519/dh/sample.json": {
+   "sha256": "aa9dc26509c2e9d630eca030fb89464cba5f426de08bcc7853c50a51969a5cf0",
+   "bytes": 1784,
+   "committed": true
+  },
+  "criterion/x25519/keygen/sample.json": {
+   "sha256": "269abc7313cada1ba3e74532118d9ed16b99bbecf1cc6b6e08a4dc256b4d3f25",
+   "bytes": 1818,
+   "committed": true
+  },
+  "crypto/core_m2.csv": {
+   "sha256": "a0a2b4689b446d84e80a195ea617ebd42f37448bf03a59193a3518d8f7efc41a",
+   "bytes": 1581285,
+   "committed": true
+  },
+  "crypto/core_vm.csv": {
+   "sha256": "3cc7b320f42ed899f47f526014a096b97cd22e25e65027c6a631c16bbfb7bf90",
+   "bytes": 1582376,
+   "committed": true
+  },
+  "crypto/liboqs_m2.csv": {
+   "sha256": "84ac719acfbbeee3a17de133e07908c668fcf77d83bc4b4fde839da79dc51caf",
+   "bytes": 1242461,
+   "committed": true
+  },
+  "hs/vm-loopback.jsonl": {
+   "sha256": "6d4f2cef26967bb0e4dc4d277bb2ed09f80fb6c501ef9a6e7dbe59e53b06db98",
+   "bytes": 279499,
+   "committed": true
+  },
+  "hs/vm-wan-campus.jsonl": {
+   "sha256": "cc5259c131336d6ba53c8f45ddde262477218643952d1f8ea105b4f61b1c3a0d",
+   "bytes": 103580,
+   "committed": true
+  },
+  "hs/vm-wan-campus.log": {
+   "sha256": "1a16cc28639f98be325e07722c10c7191d2ab7ad28fb80b8754f89c273371970",
+   "bytes": 549,
+   "committed": true
+  },
+  "hs/wifi-home.jsonl": {
+   "sha256": "b77a9491c0142bcdf730d9d0fc1464084a7754cb2961be42ae9ed3af5b3c34fb",
+   "bytes": 58111,
+   "committed": true
+  },
+  "net/en0-mtu.log": {
+   "sha256": "ab037790ba2542dd45fde947d95871c95b9bc35271e972c01203de32cdc34b1f",
+   "bytes": 480,
+   "committed": true
+  },
+  "net/mac_after_wifi.log": {
+   "sha256": "4eff029ce92e4f1e80812201003715b2eb1b8c693d728ad314bea3e1543623c7",
+   "bytes": 66,
+   "committed": true
+  },
+  "net/vm-wan-campus-pmtu.txt": {
+   "sha256": "45e89f476855dcd68d5fb0528652b412f7ab03d3fa64b189e3dbd82767caa0fa",
+   "bytes": 1799,
+   "committed": true
+  },
+  "net/wifi-home-ping.txt": {
+   "sha256": "c95e4b3566658f6fafd8a15fc04fb7ff3fc4638d4129968361d440f976393713",
+   "bytes": 796,
+   "committed": true
+  },
+  "pcap/vm-loopback-client.pcap": {
+   "sha256": "90cd4871b2dd5b52acee0caae8be5ed72693ca2dc333a845383047c550f77f60",
+   "bytes": 6484622,
+   "committed": true
+  },
+  "pcap/vm-wan-campus-client.pcap": {
+   "sha256": "c584f976a85e218787cb11a4808e4f7240358b5e24ba9eb2b9e367b75779f64c",
+   "bytes": 2151607,
+   "committed": true
+  },
+  "pcap/vm-wan-campus-server.pcap": {
+   "sha256": "35d362f707efcf38bfc8f47a59836622fd3d029fcca35736de6503a9a3877332",
+   "bytes": 2104655,
+   "committed": false,
+   "stored": "Member 3's machine, evaluation/raw/ (not in git)",
+   "why_not_in_git": "public IP in packets"
+  },
+  "pcap/wifi-home-client.pcap": {
+   "sha256": "d79da5c657242f7e5ec28cdaa9a06752c264260bd50697d3c98404d6dbc3321b",
+   "bytes": 1437098,
+   "committed": true
+  },
+  "pcap/wifi-home-server.pcap": {
+   "sha256": "cf21a99e07d2b97f49a8ec020b68855d2b516788c5f715b5d2b0e6a829d7652b",
+   "bytes": 1473504,
+   "committed": false,
+   "stored": "Member 3's machine, evaluation/raw/ (not in git)",
+   "why_not_in_git": "public IP in packets"
+  },
+  "server/vm-loopback-sessions.jsonl": {
+   "sha256": "999064102c39a2440cd0c63da55248c61fae551099a8a163bb211c85f5599255",
+   "bytes": 234791,
+   "committed": true
+  },
+  "server/vm-wan-campus-cpu.txt": {
+   "sha256": "bd7eac24906664b3bf0e784f554e92e4a65984a27ea5da28b5129db609aeb20b",
+   "bytes": 298,
+   "committed": true
+  },
+  "server/vm-wan-campus-sessions.jsonl": {
+   "sha256": "167fa0c222cd4490bda15ba3a88050c360a12423ddc6720a6c7541d431f4995e",
+   "bytes": 47361,
+   "committed": true
+  },
+  "server/wifi-home-cpu.txt": {
+   "sha256": "230af8aa19c917005b8ec463703bf2b95f475e138e0ab1e9bd5f15b3d130e5f4",
+   "bytes": 299,
+   "committed": true
+  },
+  "server/wifi-home-sessions.jsonl": {
+   "sha256": "b432a47b2abf32ef7958f5ac27a1678b4b9b256383d9adc9dbdd802218ae21d5",
+   "bytes": 48375,
+   "committed": true
+  }
+ }
+}

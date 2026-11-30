@@ -8,6 +8,7 @@
 //!                    [--replay-window-secs N] [--rate-burst N] [--rate-per-min N]
 //!                    [--max-conns N]
 //!                    [--session-log PATH | --no-session-log] [--session-log-max-mb N]
+//!                    [--session-log-keep N]
 //!
 //! defaults: --bind 0.0.0.0:51821  --identity ./server-identity.seed
 //!           --wg-port 51820       --tunnel-cidr 10.8.0.0/24
@@ -16,6 +17,7 @@
 //!           --replay-window-secs 120  --rate-burst 20  --rate-per-min 30
 //!           --max-conns 64           (Week 7, PROTOCOL.md §7)
 //!           --session-log <identity dir>/sessions.jsonl  --session-log-max-mb 20
+//!           --session-log-keep 5   (rotated files kept: .1 … .5)
 //!                                    (Week 9, server/SESSION_LOG.md)
 //!
 //! With `--wg-interface` the derived PSK is installed via `wg set` (needs
@@ -28,7 +30,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-use handshake_server::events::{Event, EventLog};
+use handshake_server::events::{Event, EventLog, DEFAULT_KEEP};
 use handshake_server::guard::{Guard, GuardConfig};
 use handshake_server::identity::ServerIdentity;
 use handshake_server::registry::{Registry, DEFAULT_MAX_PEERS};
@@ -49,6 +51,7 @@ fn main() -> Result<()> {
     let mut session_log: Option<PathBuf> = None;
     let mut no_session_log = false;
     let mut session_log_max_mb: u64 = 20;
+    let mut session_log_keep: u32 = DEFAULT_KEEP;
 
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -72,13 +75,14 @@ fn main() -> Result<()> {
             "--session-log" => session_log = Some(PathBuf::from(val()?)),
             "--no-session-log" => no_session_log = true,
             "--session-log-max-mb" => session_log_max_mb = val()?.parse().context("--session-log-max-mb")?,
+            "--session-log-keep" => session_log_keep = val()?.parse().context("--session-log-keep")?,
             "-h" | "--help" => {
                 println!("handshake-server [--bind ADDR] [--identity PATH] [--wg-interface NAME]");
                 println!("                 [--wg-port N] [--tunnel-cidr CIDR] [--wg-pubkey BASE64]");
                 println!("                 [--peers-file PATH] [--max-peers N] [--idle-timeout-secs N]");
                 println!("                 [--replay-window-secs N] [--rate-burst N] [--rate-per-min N]");
                 println!("                 [--max-conns N]");
-                println!("                 [--session-log PATH | --no-session-log] [--session-log-max-mb N]");
+                println!("                 [--session-log PATH | --no-session-log] [--session-log-max-mb N] [--session-log-keep N]");
                 return Ok(());
             }
             other => anyhow::bail!("unknown argument: {other}"),
@@ -161,9 +165,14 @@ fn main() -> Result<()> {
                 .unwrap_or_else(|| std::path::Path::new("."))
                 .join("sessions.jsonl")
         });
-        let log = EventLog::to_file(&path, session_log_max_mb.max(1) * 1024 * 1024)
+        let log = EventLog::to_file(&path, session_log_max_mb.max(1) * 1024 * 1024, session_log_keep)
             .with_context(|| format!("opening session log {}", path.display()))?;
-        println!("session log    : {} (rotates at {} MB)", path.display(), session_log_max_mb.max(1));
+        println!(
+            "session log    : {} (rotates at {} MB, keeps {} old files)",
+            path.display(),
+            session_log_max_mb.max(1),
+            session_log_keep.max(1)
+        );
         log
     };
     let log = Arc::new(log);

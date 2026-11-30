@@ -159,3 +159,40 @@ fn two_clients_are_kept_apart() {
     assert_eq!(round_trip(&b, endpoints[1], b"xyz"), b"yz{");
     assert_eq!(round_trip(&a, endpoints[0], b"A"), b"B");
 }
+
+/// Week 9 (Member 1): the desktop app runs the relay client in-process via
+/// `run_client_on` and ends it on disconnect. It must carry traffic, report
+/// the TCP connection, stop promptly when asked, and free its UDP port so
+/// the next session can bind it again.
+#[test]
+fn an_in_process_relay_client_stops_and_frees_its_port() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    let wg0 = fake_wg0();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let server_addr = listener.local_addr().unwrap().to_string();
+    let cfg = ServerConfig { forward_to: wg0, max_conns: 8, idle_timeout: Duration::from_secs(30) };
+    std::thread::spawn(move || relay::run_server(listener, cfg));
+
+    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let endpoint = udp.local_addr().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let connected = Arc::new(AtomicBool::new(false));
+    let (s, c) = (Arc::clone(&stop), Arc::clone(&connected));
+    let client = std::thread::spawn(move || {
+        relay::run_client_on(udp, &server_addr, Duration::from_millis(100), &s, &c)
+    });
+
+    let app = app_socket();
+    assert_eq!(round_trip(&app, endpoint, b"hi"), b"ij");
+    assert!(connected.load(Ordering::Relaxed));
+
+    let asked = Instant::now();
+    stop.store(true, Ordering::Relaxed);
+    client.join().unwrap();
+    assert!(asked.elapsed() < Duration::from_secs(3), "stop took {:?}", asked.elapsed());
+    assert!(!connected.load(Ordering::Relaxed));
+    UdpSocket::bind(endpoint).expect("the port is free again after stop");
+}

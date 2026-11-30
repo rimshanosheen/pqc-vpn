@@ -11,6 +11,7 @@
 //! - [`registry`]        — multi-peer registry (session ↔ wg peer ↔ address), persisted
 //! - [`relay`]           — UDP-over-TCP transport for WireGuard on networks that block it (Week 8)
 //! - [`events`]          — session event log (JSON Lines) + tunnel liveness (Week 9)
+//! - [`loadgen`]         — load / soak generator with expected outcomes (`load-test` binary, Week 10)
 //! - [`report`]          — summaries of the session log (`session-report` binary)
 //! - [`guard`]           — replay cache + per-IP rate limit + connection cap (§7, Week 7)
 //!
@@ -24,6 +25,7 @@ pub mod guard;
 pub mod handshake;
 pub mod identity;
 pub mod kdf;
+pub mod loadgen;
 pub mod registry;
 pub mod relay;
 pub mod report;

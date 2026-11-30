@@ -16,10 +16,17 @@ use crate::state::{DeviceReadings, TrafficSample};
 /// At 5 s per tick, Layer 1 is ready about 4 minutes into a session.
 pub const LAYER1_WINDOW: usize = 50;
 
-/// Latency fed to the anomaly layers when the probe target was
-/// unreachable: the desktop ping's own 1 s timeout. The state vector
-/// saturates unreachable to 1.0 instead (`StatePipeline`); the anomaly
-/// layers need a number in ms, and "at least the timeout" is the honest one.
+/// The desktop ping's own 1 s timeout. Until Week 10 this was fed to the
+/// anomaly layers whenever the probe got no reply.
+///
+/// Week 10 (Member 3): no longer fed to the layers. One lost ICMP echo on
+/// ordinary Wi-Fi then read as ~950 ms of "jitter" next to 50 ms readings
+/// and set THREAT to 1.0 through the MitM signature (attribution in
+/// `evaluation/analysis/attribute_threat.py`). An unanswered probe is a
+/// missing reading, so the layers get the last reachable one instead (0.0
+/// before any). The state vector still saturates unreachable to 1.0
+/// (`StatePipeline`), so a host that stays unreachable is still visible to
+/// the policy. Pre-registered: evaluation/PREREGISTRATION_threat_fp.md 5.1.
 pub const UNREACHABLE_LATENCY_MS: f64 = 1000.0;
 
 /// Placeholder DNS identity before any DNS server has ever been read.
@@ -32,6 +39,8 @@ pub struct ThreatMonitor {
     /// transient read failure is never mistaken for a DNS-server change
     /// (Layer 2's DNS signature fires on *any* change).
     last_dns: Option<String>,
+    /// Last reachable probe latency in ms; stands in for a lost probe.
+    last_latency_ms: Option<f64>,
 }
 
 impl Default for ThreatMonitor {
@@ -42,7 +51,7 @@ impl Default for ThreatMonitor {
 
 impl ThreatMonitor {
     pub fn new() -> Self {
-        Self { combiner: AnomalyCombiner::new(LAYER1_WINDOW), last_dns: None }
+        Self { combiner: AnomalyCombiner::new(LAYER1_WINDOW), last_dns: None, last_latency_ms: None }
     }
 
     /// One tick of anomaly detection.
@@ -52,10 +61,10 @@ impl ThreatMonitor {
         }
         let dns = self.last_dns.as_deref().unwrap_or(DNS_UNKNOWN);
 
-        let latency_ms = readings
-            .latency
-            .map(|d| d.as_secs_f64() * 1000.0)
-            .unwrap_or(UNREACHABLE_LATENCY_MS);
+        if let Some(d) = readings.latency {
+            self.last_latency_ms = Some(d.as_secs_f64() * 1000.0);
+        }
+        let latency_ms = self.last_latency_ms.unwrap_or(0.0);
 
         let sizes: Vec<f64> = sample.packets.iter().map(|p| p.size).collect();
         let times: Vec<f64> = sample.packets.iter().map(|p| p.time).collect();
@@ -167,5 +176,19 @@ mod tests {
         let r = m.update(&readings(LAYER3_CPU_GATE as f32 - 0.1), &TrafficSample { packets, ..quiet() });
         assert!(r.layer3_active);
         assert!((0.0..=1.0).contains(&r.threat_score));
+    }
+
+    /// Week 10: one lost probe between ordinary readings is a missing
+    /// reading, not a 1000 ms one, so it can't fake MitM jitter.
+    #[test]
+    fn a_lost_probe_is_not_read_as_jitter() {
+        let mut m = ThreatMonitor::new();
+        let lost = DeviceReadings { latency: None, ..readings(0.2) };
+        for r in [readings(0.2), readings(0.2), readings(0.2), lost, readings(0.2), readings(0.2), lost, lost] {
+            let out = m.update(&r, &quiet());
+            let mitm = out.layers.mitm_latency.map_or(0.0, |l| l.threat_score);
+            assert!(mitm < 0.05, "lost probe raised the MitM score to {mitm}");
+            assert!(out.threat_score < 0.05, "{}", out.threat_score);
+        }
     }
 }

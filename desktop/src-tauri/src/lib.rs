@@ -7,12 +7,17 @@
 //! → anomaly layers → RL agent → real handshakes against the server, every
 //! 5 s, each tick pushed to the frontend as a `vpn-event`.
 //!
-//! Still not real: the local WireGuard interface (`vpn::PendingTunnel`,
-//! replaced by a `wg`-backed `TunnelHandle` in Week 9).
+//! Week 9: the tunnel is real. `wg_tunnel` configures a local WireGuard
+//! interface with the PQC-derived PSK, `wg_identity` keeps the client's
+//! WireGuard key across runs, and `relay_client` runs Member 2's
+//! WireGuard-over-TCP relay in-process.
 
 pub mod device_state;
+pub mod relay_client;
 pub mod traffic;
 pub mod vpn;
+pub mod wg_identity;
+pub mod wg_tunnel;
 
 use std::sync::Mutex;
 
@@ -105,8 +110,15 @@ fn connect(
         return Err("already connected; disconnect first".into());
     }
 
+    // The client's WireGuard identity and (while up) its tunnel config live
+    // in the per-user app data directory.
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| wg_identity::default_data_dir());
+
     let events = app.clone();
-    let running = vpn::start(config, move |event| {
+    let running = vpn::start(config, data_dir, move |event| {
         match &event {
             SessionEvent::Connected { .. } => set_status(&events, ConnectionStatus::Connected),
             SessionEvent::Error { .. } | SessionEvent::Stopped => {

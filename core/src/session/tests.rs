@@ -64,15 +64,24 @@ fn quiet_traffic() -> TrafficSample {
     }
 }
 
-/// A sustained 20% TCP retransmit rate: Layer 2's retransmission
-/// signature scores it 1.0 (twice its 10% threshold) whenever the CPU gate
-/// lets Layer 2 run.
+/// A sustained 60% TCP retransmit rate: Layer 2's retransmission
+/// signature scores it 1.0 (over twice its 0.25 floor) whenever the CPU
+/// gate lets Layer 2 run -- from its *second* tick. Week 10: the score
+/// needs 2 of the last 3 ticks (`SCORE_PERSIST_K`), so one hostile tick
+/// alone scores 0; tests prime with [`PRIMING_NOTE`]'s one extra tick.
 fn hostile_traffic() -> TrafficSample {
     // Week 9: RETRANS_RATE_THRESHOLD raised 0.10 -> 0.25 (real-capture
     // grounding, anomaly/mod.rs), so saturating the signature (threshold *
     // 2) now needs 0.5, not 0.2.
     TrafficSample { retransmit_rate: 0.6, ..quiet_traffic() }
 }
+
+/// Week 10: "sustained" means the hostile traffic was already there last
+/// tick. Tests call `session.tick(TICK)` once on the still-low-need device
+/// (wired: the reward makes ML-KEM-512 optimal at any threat, so the policy
+/// can't act on it) before the situation they assert on.
+#[allow(dead_code)]
+const PRIMING_NOTE: () = ();
 
 /// Traffic the test can change between ticks.
 #[derive(Clone)]
@@ -219,6 +228,10 @@ fn threat_comes_from_the_anomaly_layers() {
     let (mut session, traffic) = connect(&srv, SharedDevice::new(low_need()));
 
     traffic.set(hostile_traffic());
+    let first = session.tick(TICK).unwrap();
+    let retx = first.threat.layers.retransmission.expect("Layer 2 ran");
+    assert_eq!(retx.threat_score, 0.0, "Week 10: one hostile tick alone scores 0");
+    assert!(first.threat.threat_score < 0.05);
     let r = session.tick(TICK).unwrap();
     assert!(r.threat.layer2_active, "30% CPU is under the 70% Layer 2 gate");
     assert!(r.threat.layer3_active, "30% CPU is under the 40% Layer 3 gate");
@@ -244,8 +257,9 @@ fn rising_need_renegotiates_to_1024_after_the_confirm_streak() {
     let (mut session, traffic) = connect(&srv, device.clone());
     let first_sid = session.session_id();
 
-    device.set(high_need_idle_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_idle_cpu());
     // Keys an hour old, so TIME_SINCE_REKEY saturates.
     let mut elapsed = Duration::from_secs(3600);
 
@@ -274,8 +288,9 @@ fn rekey_now_rotates_keys_on_the_same_session_then_cools_down() {
     let (mut session, traffic) = connect(&srv, device.clone());
     let sid = session.session_id();
 
-    device.set(high_need_busy_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_busy_cpu());
     let r = session.tick(Duration::from_secs(3600)).unwrap();
 
     let Outcome::Rekeyed(level) = r.outcome else { panic!("expected a rekey, got {:?}", r.outcome) };
@@ -304,8 +319,9 @@ fn a_failed_handshake_keeps_the_old_algorithm() {
     session.endpoint.addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
     session.endpoint.timeout = Duration::from_secs(1);
 
-    device.set(high_need_idle_cpu());
     traffic.set(hostile_traffic());
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
+    device.set(high_need_idle_cpu());
     let mut elapsed = Duration::from_secs(3600);
     let mut failed = None;
     for _ in 0..CONFIRM_TICKS {
@@ -320,6 +336,185 @@ fn a_failed_handshake_keeps_the_old_algorithm() {
     assert_eq!(in_force, MlKemLevel::MlKem512);
     assert_eq!(session.in_force(), MlKemLevel::MlKem512);
     assert_eq!(session.tunnel().rotations(), 0);
+}
+
+/// What the test tunnel is doing; the test reads and steers it.
+#[derive(Default)]
+struct AgedState {
+    up: bool,
+    /// Time since WireGuard's last handshake, as `wg show` would report.
+    age: Option<Duration>,
+    bring_ups: u32,
+    rotations: u32,
+    /// Make the next bring_up calls fail (a reinstall that doesn't complete).
+    fail_bring_up: bool,
+}
+
+/// A tunnel whose state the test controls: up/down, WireGuard handshake
+/// age, and whether reconfiguring works. Counts full (re)configurations and
+/// PSK hot-swaps separately.
+#[derive(Clone, Default)]
+struct AgedTunnel(Arc<Mutex<AgedState>>);
+
+impl AgedTunnel {
+    fn with<R>(&self, f: impl FnOnce(&mut AgedState) -> R) -> R {
+        f(&mut self.0.lock().unwrap())
+    }
+}
+
+impl TunnelHandle for AgedTunnel {
+    fn bring_up(&self, _: &crate::state::TunnelConfig) -> Result<(), TunnelError> {
+        let mut s = self.0.lock().unwrap();
+        s.bring_ups += 1;
+        if s.fail_bring_up {
+            // Like the Windows race: the old interface is gone, no new one.
+            s.up = false;
+            s.age = None;
+            return Err(TunnelError::Backend("Error: Tunnel already installed and running".into()));
+        }
+        s.up = true;
+        s.age = Some(Duration::ZERO);
+        Ok(())
+    }
+    fn rotate_psk(&self, _: &crate::state::SessionPsk) -> Result<(), TunnelError> {
+        let mut s = self.0.lock().unwrap();
+        if !s.up {
+            return Err(TunnelError::InterfaceUnavailable("rotate_psk while down".into()));
+        }
+        s.rotations += 1;
+        Ok(())
+    }
+    fn tear_down(&self) -> Result<(), TunnelError> {
+        self.0.lock().unwrap().up = false;
+        Ok(())
+    }
+    fn status(&self) -> Result<TunnelStatus, TunnelError> {
+        let s = self.0.lock().unwrap();
+        // Like WgTunnel: a tunnel that is down reports no handshake age.
+        Ok(TunnelStatus { up: s.up, assigned_ip: None, last_handshake_age: if s.up { s.age } else { None } })
+    }
+}
+
+fn connect_aged(srv: &TestServer) -> (VpnSession<SharedDevice, SharedTraffic, AgedTunnel>, AgedTunnel) {
+    let tunnel = AgedTunnel::default();
+    let session = VpnSession::connect(
+        srv.endpoint.clone(),
+        SharedDevice::new(low_need()),
+        SharedTraffic::new(quiet_traffic()),
+        tunnel.clone(),
+        Policy::from_embedded().unwrap(),
+    )
+    .expect("connect");
+    (session, tunnel)
+}
+
+/// Points the session at a closed port, so every handshake fails fast.
+fn break_server(session: &mut VpnSession<SharedDevice, SharedTraffic, AgedTunnel>) {
+    session.endpoint.addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+    session.endpoint.timeout = Duration::from_secs(1);
+}
+
+/// Ticks until the next recovery attempt, asserting nothing happens before
+/// `wait` has passed. Returns that attempt's outcome.
+fn tick_until_attempt(
+    session: &mut VpnSession<SharedDevice, SharedTraffic, AgedTunnel>,
+    wait: Duration,
+) -> Outcome {
+    let mut waited = Duration::ZERO;
+    while waited + TICK < wait {
+        assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "retried before {wait:?}");
+        waited += TICK;
+    }
+    session.tick(TICK).unwrap().outcome
+}
+
+/// Week 9: the server restarts and forgets the peer (it never stores
+/// PSKs), so WireGuard stops handshaking. Once the last handshake is older
+/// than DEAD_TUNNEL_AFTER, the next quiet tick redoes the PQC handshake.
+/// The interface is still up and the server keeps our address, so the new
+/// PSK is hot-swapped like a rekey: no reinstall (Member 2's reboot test,
+/// 2026-11-30, where a reinstall raced the old Windows service).
+#[test]
+fn a_dead_tunnel_is_recovered_by_swapping_the_psk() {
+    let srv = server();
+    let (mut session, tunnel) = connect_aged(&srv);
+    let first_sid = session.session_id();
+    let ip = session.assigned_ip();
+
+    // A recent WireGuard handshake: alive, nothing happens.
+    tunnel.with(|s| s.age = Some(Duration::from_secs(100)));
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged);
+
+    // Server restarts: the peer is gone, and WireGuard has gone quiet.
+    srv.ctx.registry.remove(&srv.endpoint.client_wg_pubkey).expect("peer registered");
+    tunnel.with(|s| s.age = Some(DEAD_TUNNEL_AFTER + Duration::from_secs(1)));
+    let r = session.tick(TICK).unwrap();
+    assert_eq!(r.outcome, Outcome::Recovered(MlKemLevel::MlKem512));
+    assert_ne!(session.session_id(), first_sid, "a fresh session");
+    assert_eq!(session.assigned_ip(), ip, "the server kept our address");
+    assert_eq!(tunnel.with(|s| (s.bring_ups, s.rotations)), (1, 1), "PSK swapped, interface untouched");
+    assert_eq!(r.key_age, Duration::ZERO, "recovery rotates the keys");
+    assert_eq!(srv.server_algo(), MlKemLevel::MlKem512, "the server knows the peer again");
+}
+
+/// Member 2's reboot test, replayed: recovery re-keys on the server, but
+/// the local tunnel ends up down (the Windows service race). A tunnel that
+/// is *down* must count as dead too, so the session keeps retrying, and
+/// reconfigures it from scratch once that works again.
+#[test]
+fn a_tunnel_left_down_by_a_failed_recovery_is_retried() {
+    let srv = server();
+    let (mut session, tunnel) = connect_aged(&srv);
+
+    // The interface went down and reconfiguring it fails for now.
+    tunnel.with(|s| {
+        s.up = false;
+        s.fail_bring_up = true;
+    });
+    let first = session.tick(TICK).unwrap().outcome;
+    assert!(matches!(first, Outcome::RecoveryFailed { .. }), "{first:?}");
+    assert_eq!(tunnel.with(|s| s.bring_ups), 2, "a down tunnel is reconfigured, not PSK-swapped");
+
+    // Reconfiguring works again: the retry after RECOVERY_RETRY brings it back.
+    tunnel.with(|s| s.fail_bring_up = false);
+    let retry = tick_until_attempt(&mut session, RECOVERY_RETRY);
+    assert_eq!(retry, Outcome::Recovered(MlKemLevel::MlKem512));
+    assert!(tunnel.with(|s| s.up));
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "alive again: no more attempts");
+}
+
+/// A backend that cannot tell (`last_handshake_age: None`) is never treated
+/// as dead while it says it is up, and failed recoveries back off: 30 s,
+/// then 60 s, then 120 s, ... capped at MAX_RECOVERY_RETRY.
+#[test]
+fn recovery_backs_off_and_needs_a_known_handshake_age() {
+    let srv = server();
+    let (mut session, tunnel) = connect_aged(&srv);
+
+    tunnel.with(|s| s.age = None);
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged);
+
+    break_server(&mut session);
+    tunnel.with(|s| s.age = Some(Duration::from_secs(600)));
+    assert!(matches!(session.tick(TICK).unwrap().outcome, Outcome::RecoveryFailed { .. }));
+    for wait in [RECOVERY_RETRY, RECOVERY_RETRY * 2, RECOVERY_RETRY * 4] {
+        let outcome = tick_until_attempt(&mut session, wait);
+        assert!(matches!(outcome, Outcome::RecoveryFailed { .. }), "after {wait:?}: {outcome:?}");
+    }
+    assert_eq!(session.in_force(), MlKemLevel::MlKem512);
+    assert!(RECOVERY_RETRY * 16 > MAX_RECOVERY_RETRY, "the cap is reached within a few failures");
+}
+
+/// The fields the dashboard's countdown reads.
+#[test]
+fn the_report_carries_key_age_and_gate_state() {
+    let srv = server();
+    let (mut session, _) = connect(&srv, SharedDevice::new(low_need()));
+    let r = session.tick(TICK).unwrap();
+    assert_eq!(r.key_age, TICK);
+    assert_eq!(r.key_age_cap, Duration::from_secs(3600));
+    assert_eq!(r.rekey_cooldown_ticks, 0);
+    assert!(r.tunnel.as_ref().is_some_and(|t| t.up));
 }
 
 #[test]
