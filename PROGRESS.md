@@ -3144,10 +3144,24 @@ Detector v11 (`35d8601`; `evaluation/PREREGISTRATION_threat_fp_2.md`,
 - exfiltration gains a sustained 256 KB/s path;
 - the port-scan score saturates.
 
-Member 2's benign sessions went from 23.6% and 24.7% of ticks elevated
-to **0.6% and 0.3%, with 0 onsets**, and every detection floor holds.
-This is the tuning set. **The held-out verdict still needs Member 2's v3
-Windows re-recording** (not received as of this write-up).
+**Tuning set:** Member 2's benign sessions went from 23.6% and 24.7% of
+ticks elevated to 0.6% and 0.3%, with 0 onsets.
+
+**Held out: met.** Member 2's v3 re-recording (`1fc6852`), replayed with
+the frozen analysis:
+- 30 min eduroam and 30 min Jazz hotspot: **0 of 720 ticks elevated, 0
+  onsets.** The Week 10 detector replayed on the same ticks: 15.3% and
+  55.3%.
+- The scan was caught on its first tick (`port_scan`), and the upload on
+  its last (`exfiltration`).
+- Rust–Python parity: 360/360 and 356/360 ticks exact.
+- **Weak points:**
+  - the hotspot's MitM score peaked at 0.492, a margin of 0.008, on a poor
+    4G session;
+  - the 20 s upload was flagged only 18 s in;
+  - this is one laptop over one hour.
+
+Details: `evaluation/THREAT_FP_RESULTS_2.md` § Held-out.
 
 ### 2. The ANOMALOUS badge means THREAT is elevated (`06bf89c`)
 
@@ -3242,10 +3256,8 @@ threshold and CUSUM rules.
 - **Member 2:**
   - the MSS clamp (`TCP_MAXSEG` 1200 on the handshake listener);
   - check the WireGuard interface MTU on black-hole networks (unmeasured);
-  - **the v3 Windows held-out re-recording** (30 min Jazz hotspot, 30 min
-    eduroam, then scan and upload), which I replay with
-    `attribute_threat.py` per PREREGISTRATION_threat_fp_2.md section 7,
-    changing nothing.
+  - held-out re-recording received and replayed: it passes. The hotspot's
+    MitM margin is thin (0.492), so a few more 4G sessions would firm it up.
 - **Member 1:**
   - sign-off on D-B, or drop it together with the KEM job;
   - optional client-side MSS clamp in `core/src/protocol/transport.rs`;
