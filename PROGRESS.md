@@ -2334,15 +2334,29 @@ The new rules:
   `Wi-Fi` miss. It doesn't matter on Linux, but it does on any Windows
   capture.
 
-**Open, for Member 2: key `p1me/2qY…`, 760 handshakes with no tunnel.** It
-is not from this track's laptop. The two identities here are `hvTrsQ9p…`
-(`vertical_slice`) and `Tk/Hjx5v…` (the GUI), and nothing on it is running.
-The client code also can't produce that pattern: a failed connect ends the
-session without retrying, and recovery retries are at least 30 s apart
-with backoff, never about 3 s. The `src` field of those `handshake` events
-in the session log will identify the machine. This laptop's public address
-is `111.68.99.90`. One candidate to rule out: a script running
-`test-client --wg-key` in a loop.
+**Answered for Member 2: key `p1me/2qY…`, 760 handshakes with no tunnel.**
+It isn't the app. It is the fixed evaluation peer in Member 3's
+`core/examples/hs_timing.rs` (`--wg-seed` default `0x5157_4b45_5931`,
+which derives exactly `p1me/2qYxaXxpQ5aDOCU0qljA0O6AEtiGHa8iufZTEg=`).
+That tool measures handshakes only, never brings a tunnel up, and paces
+rounds 2.5 s apart by default. `evaluation/scripts/vm_handshake_cells.sh`
+runs it against the production port `51821`. Checks on the client side
+agree:
+- Neither identity on this track's laptop matches. They are `hvTrsQ9p…`
+  (`vertical_slice`) and `Tk/Hjx5v…` (the GUI).
+- A failed connect in the app ends without retrying.
+- Recovery retries are at least 30 s apart, with backoff.
+
+To keep the session log clean for analysis, either filter that peer out in
+`session-report`, or point `hs_timing` at the test server on `51831`. That
+choice is for Members 2 and 3.
+
+**Also fixed, for Member 3:** `hs_timing.rs` called `libc::getrusage`, which
+doesn't exist on Windows. So after the Week 10 merge, `cargo test -p
+vpn_core` failed to compile on Windows. `cpu_times_ns` is now gated to
+`cfg(unix)`, so Linux and macOS behave exactly as before. On Windows the
+tool stops with a clear message rather than reporting fake CPU times.
+`vpn_core`: 101/101.
 
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
