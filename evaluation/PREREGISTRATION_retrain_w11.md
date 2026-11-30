@@ -89,3 +89,7 @@ manifest, with Rust parity.
 ## Deviations log
 
 Frozen at 2026-11-30T12:22:44Z, sha256 `c9d2b713143adba74651e19982a7a183aab251d71ad5be37d26949b24a83b29a` (of this file with "(none yet)" here).
+
+Outcome (not a deviation): no seed passed at 500k; the pre-declared fallback
+F1 (1.5M) was run once and no seed passed either. Nothing promoted. Results:
+`evaluation/RETRAIN_W11_RESULTS.md`.
