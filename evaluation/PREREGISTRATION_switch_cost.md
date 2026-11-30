@@ -151,3 +151,18 @@ Frozen at 2026-11-30T16:31:42Z.
   *against* P1 (no gap). The trials stay in the analysis as
   pre-registered. The results file also reports P1 with them excluded, as
   a sensitivity check only. No other host work runs until the run ends.
+- 2026-11-30T18:06:30Z: **section 6 implementation, frozen before it runs.**
+  The user approved the real-path run. Script:
+  `evaluation/realpath_w11/realpath.py` (sha256 `9aaf8a2446bda17221d72dfe839d8da3bbbd4e844041c4621439fc037daacd04`).
+  - **What it runs:** 20 rekeys at 768, using phase B's procedure (a random
+    point of the WireGuard timer, the product's `wg set` after each), a
+    90 s quiet baseline, and a 100 Hz ping through the tunnel. The pcap is
+    taken on this Mac's side.
+  - **The tunnel:** routes only the tunnel subnet, and leaves DNS alone.
+  - **The droplet:** observed read-only before and after (uptime, docker
+    ps, recently active peers, `tcp_mtu_probing`). The run aborts if the
+    1-min load is > 1.0 or a load or soak container is running.
+  - **Analysis:** the frozen `switch_cost.py`, unchanged, with RTT label
+    "real".
+  - **Pass rule:** section 6's: the P1 and P2 rules of section 5 both hold.
+  - **Not tested here:** P3, and phases A and E.
