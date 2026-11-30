@@ -1,0 +1,2 @@
+{"event":"server_start","idle_timeout_s":0,"max_conns":64,"max_peers":64,"psk_install":"dry-run (no --wg-interface)","rate_burst":20,"rate_per_min":30,"replay_window_s":120,"ts_ms":1795985117311,"v":1,"version":"0.1.0"}
+{"algo":"ML-KEM-512","assigned_ip":"10.8.0.2","event":"handshake","handshake_ms":3.18,"new_peer":true,"peer":"vlxEOEATxOVyMUqoG1Nbh9oSqHF0BpD5nSHl3NAet2Q=","session_id":"c855955c743e218d1cda1d13f6d45ed9","src":"127.0.0.1","ts_ms":1795985136253,"v":1}

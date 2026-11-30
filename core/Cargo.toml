@@ -62,3 +62,13 @@ handshake-server = { path = "../server/handshake-server" }
 # Property-based tests for core::anomaly (Week 8): traversal/combiner
 # invariants across randomized and boundary inputs, not just fixed vectors.
 proptest = "1"
+# Week 10 (Member 3): per-operation crypto cost for evaluation/ (benches/crypto.rs).
+# Default features off: no plotters/rayon, the raw sample.json is what is used.
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+# Week 10: examples/hs_timing.rs (getrusage per handshake, hex verifying key).
+libc = "0.2"
+hex = "0.4"
+
+[[bench]]
+name = "crypto"
+harness = false

@@ -28,7 +28,7 @@ from client.rl_agent import export_onnx  # noqa: E402
 from client.rl_agent import decision_gate  # noqa: E402
 from client.rl_agent import export_forest_trees  # noqa: E402
 from client.rl_agent.anomaly_detector import (  # noqa: E402
-    LAYER2_CPU_GATE, LAYER3_CPU_GATE, AnomalyCombiner,
+    LAYER2_CPU_GATE, LAYER3_CPU_GATE, AnomalyCombiner, layer_scores,
 )
 from client.rl_agent.state_observer import (  # noqa: E402
     CONNECTION_TYPE_SCORE,
@@ -332,6 +332,41 @@ _ANOMALY_SCENARIOS: list[tuple[str, list[dict]]] = [
     ("layer2 gate is strict-less-than: exactly at the threshold is inactive", [
         _tick(LAYER2_CPU_GATE, distinct_ports=20, connection_attempts=20, failed_attempts=16),
     ]),
+    # Week 10 (Member 3): score persistence + adaptive retransmit threshold
+    # (evaluation/PREREGISTRATION_threat_fp.md section 5).
+    ("week10 one retransmit spike alone does not raise the score", [
+        _tick(0.5, retransmit_rate=0.0),
+        _tick(0.5, retransmit_rate=0.9),
+        _tick(0.5, retransmit_rate=0.0),
+        _tick(0.5, retransmit_rate=0.0),
+    ]),
+    ("week10 a sustained retransmit spike raises the score from its second tick", [
+        _tick(0.5, retransmit_rate=0.6),
+        _tick(0.5, retransmit_rate=0.6),
+        _tick(0.5, retransmit_rate=0.0),
+        _tick(0.5, retransmit_rate=0.6),
+    ]),
+    ("week10 a network whose ordinary retransmit rate is high adapts its threshold", [
+        *[_tick(0.5, retransmit_rate=0.20 + 0.10 * (i % 3)) for i in range(20)],
+        _tick(0.5, retransmit_rate=0.30),
+        _tick(0.5, retransmit_rate=0.30),
+        _tick(0.5, retransmit_rate=0.95),
+        _tick(0.5, retransmit_rate=0.95),
+    ]),
+    ("week10 the adaptive threshold never exceeds its 0.50 ceiling", [
+        *[_tick(0.5, retransmit_rate=0.45 + 0.30 * (i % 2)) for i in range(20)],
+        _tick(0.5, retransmit_rate=1.0),
+        _tick(0.5, retransmit_rate=1.0),
+    ]),
+    ("week10 one latency outlier spans the 3-tick jitter window, so 2-of-3 does not suppress it (lost pings are handled upstream in threat.rs)", [
+        _tick(0.5, latency_ms=50.0),
+        _tick(0.5, latency_ms=52.0),
+        _tick(0.5, latency_ms=48.0),
+        _tick(0.5, latency_ms=1000.0),
+        _tick(0.5, latency_ms=50.0),
+        _tick(0.5, latency_ms=51.0),
+        _tick(0.5, latency_ms=49.0),
+    ]),
     ("a not-ready sparse layer3 tick never masks a real layer1 hit", [
         *[_tick(0.1, latency=20.0 + (i % 5), packets=_SPARSE_PACKETS) for i in range(50)],
         _tick(0.1, latency=5000.0, packets=_SPARSE_PACKETS),
@@ -356,6 +391,13 @@ def build_anomaly_vectors() -> dict:
                     "ready": bool(r["ready"]),
                     "layer2_active": bool(r["detail"]["layer2_active"]),
                     "layer3_active": bool(r["detail"]["layer3_active"]),
+                    # Week 10: per-layer attribution. null = gated off or
+                    # not ready (contributed nothing); a number = counted.
+                    "layers": {
+                        k: (None if v is None else round(v, 6))
+                        for k, v in layer_scores(r["detail"]["layers"]).items()
+                    },
+                    "source": r["detail"]["source"],
                 },
             })
         cases.append({"name": name, "ticks": steps})

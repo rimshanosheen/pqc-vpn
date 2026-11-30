@@ -145,3 +145,47 @@ silently disabled the other two promotion gates as well. Recalibrated to
 rejects an actual regression instead of rejecting every run including the
 best one. Provisional like everything else here — raise it once whichever
 option above is implemented and measured.
+
+## Decision 3 (Week 10, Member 3) — which retransmit signal means "this tunnel is under attack"?
+
+**Context.** Teammates saw THREAT = 1.0 on ordinary Wi-Fi and attributed it
+to the retransmission signature. `traffic.rs` feeds that signature a
+**system-wide** OS counter (`/proc/net/snmp` RetransSegs/OutSegs on Linux,
+`GetTcpStatisticsEx` on Windows): every process on the machine, over every
+interface, tunnel or not.
+
+**Measured.**
+- Live system-wide counter on real Wi-Fi: 3–39% (Member 1, Windows, Week 8)
+  and 8–17% (Member 2, Week 8). These are summaries; no raw ticks were kept.
+- Per-flow retransmitted *data* segments from packet captures of real Wi-Fi
+  (Week 8 `idle.pcap`/`browsing.pcap`, Mac en0, `calibrate_layer2.py`):
+  max 3.2%, 90th percentile 0%. No signature's score reached 0.5 on them.
+- Linux VM `threat` traces (system-wide counter, NAT, no Wi-Fi): max 5.3%.
+- Phase 1 attribution (`evaluation/analysis/attribute_threat.py`) found **no**
+  elevated tick in any recorded trace that came from `retransmission`. Every
+  one came from MitM jitter (a lost ping read as 1000 ms), real injected
+  uploads and scans, or Layer 1.
+
+**Not yet measured.** The two signals on the *same* time windows. That needs
+a packet capture (root) running next to a tick recorder on a network where
+the system-wide counter is high. No such pair exists yet.
+
+**Decision.** The signal that means "this tunnel is under attack" is the
+retransmit rate of **the tunnel's own flows** (the WireGuard UDP socket's
+inner TCP, or failing that, the flows routed into the tunnel), not the
+system-wide counter. A system-wide rate measures the machine's whole
+network, including other apps, other interfaces and the Wi-Fi itself; a
+high value is evidence the network is poor, not that this session is being
+interfered with. Until a per-tunnel source exists (it needs capture
+privileges or OS flow tables, Member 1's area, `traffic.rs`):
+1. the system-wide counter stays as the input, but is judged against a
+   per-session adaptive threshold (median + 4 × scaled MAD over 5 min,
+   clipped to [0.25, 0.50]) so a network's ordinary rate isn't an attack;
+2. its score only counts when it persists (2 of the last 3 ticks);
+3. both are pre-registered with targets in
+   `evaluation/PREREGISTRATION_threat_fp.md` and checked on held-out
+   benign recordings.
+
+**Open for Member 1.** A per-tunnel retransmit source in `traffic.rs`.
+`record_detector.rs` shows the shape: on macOS it already reads per-process
+`re-tx` from `nettop`, which could be narrowed to the tunnel's process.
