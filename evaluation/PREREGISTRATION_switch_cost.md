@@ -139,3 +139,9 @@ switches with 0 failures.
 ## Deviations log
 
 Frozen at 2026-11-30T16:31:42Z.
+
+- 2026-11-30T17:49:33Z: **interim look**, at the user's request, while the
+  run was in phase C. The frozen analysis was run on a read-only copy of
+  phases A and B (1,476 switches) in the scratchpad. Nothing in the
+  harness, analysis or design was changed, and no trial was stopped or
+  repeated because of it. The final verdict uses the complete run.
