@@ -2026,6 +2026,286 @@ Build note for Windows: building `desktop` writes a ~1.2 GB static library
 disk, run `cargo clean` first; `CARGO_INCREMENTAL=0` and `--jobs 2` help on
 low-RAM machines.
 
+### Week 8 close-out (2026-11-29)
+
+- **The checkpoint is met.** Member 2 ran this track's `vertical_slice`
+  against the rebuilt droplet (Member 2, Week 8 below). That closes the one
+  open item above.
+- **`ort` is now optional (Member 2's request).** A new `vpn_core` feature,
+  `onnx`, is on by default and gates `rl::policy`, `rl::agent` and
+  `session`. `rl::gate`, crypto, protocol, state and anomaly stay pure Rust.
+  `handshake-server` depends on `vpn_core` with `default-features = false`,
+  so `cargo tree -p handshake-server -i ort` now finds nothing: the server
+  no longer links the prebuilt C++ ONNX Runtime. **For Member 2:** the
+  `g++`/`libstdc++6` additions and the move to trixie in `server/Dockerfile`
+  were only there for ONNX Runtime, so they can now come out. I've left that
+  file alone; your call.
+- Member 3's Week 9 recalibration (retransmit 0.10 → 0.25, MitM jitter
+  80 → 280 ms) was re-run against this track's session tests: 96/96, with
+  their fixture update.
+
+## Week 9 (Member 1 track, 2026-11-29) — the WireGuard tunnel comes up from Rust
+
+`TEAM_TIMELINE_PROPOSAL.md`'s Week 9 task: WireGuard PSK injection
+(`wg set` wrapped from Rust), so the tunnel actually comes up end to end.
+Members 2 and 3 added three requirements in their Week 8/9 notes: persist
+the client's WireGuard key, start the relay from the app, and redo the PQC
+handshake when the tunnel goes quiet after a server reboot. All three are
+covered below.
+
+### Delivered
+
+- **`desktop/src-tauri/src/wg_tunnel.rs`: `WgTunnel`, the real
+  `TunnelHandle`.** It writes a wg-quick config in the same shape as
+  `test-client --out` (`/24` address, `AllowedIPs = 10.8.0.0/24` split
+  tunnel, `PersistentKeepalive = 25`) and drives the official tools:
+  - **Windows:** `wireguard.exe /installtunnelservice` and
+    `/uninstalltunnelservice`. It waits for the interface to appear before
+    returning.
+  - **Linux:** `wg-quick up` / `down`.
+  - **Both:** `wg set qrypt0 peer … preshared-key <file>` hot-swaps the PSK
+    on a rekey, and `wg show qrypt0 latest-handshakes` gives the liveness
+    reading.
+  - **Errors:** a missing WireGuard install, or a run without admin rights,
+    comes back as a clear `TunnelError` (where to install it / run as
+    administrator), never as a tunnel that only looks up.
+- **Key material on disk, stated plainly.** `wg` only reads a PSK from a
+  file, and the Windows tunnel service reads its config from one. So
+  `qrypt0.conf` exists in the per-user app-data directory while the tunnel
+  is up. On a rekey, the new PSK goes to a `.psk` file for the single
+  `wg set` call. Both files are overwritten with zeros and deleted
+  afterwards, and also on tear-down and on drop.
+- **`wg_identity.rs`: a persistent WireGuard identity.** The key is created
+  once, in `wg genkey`'s base64 format, in `%LOCALAPPDATA%\QryptVPN` (the
+  Tauri app-local-data directory in the app). On Unix the file is mode 0600.
+  A corrupt key file is an error, not a silent replacement, because a new
+  key would mean a new peer identity on the server. This fixes "one laptop
+  shows up as many peers" (Member 2, Weeks 8–9).
+- **`relay_client.rs`: Member 2's relay, run in-process.** It binds an
+  ephemeral loopback port, which becomes the WireGuard `Endpoint`, and
+  stops with the session. Making that work needed one additive change to
+  `handshake_server::relay`: `run_client_on(udp, server, delay, stop,
+  connected)`, a stoppable form of the loop. `run_client` now delegates to
+  it, so `wg-relay` behaves as before.
+- **`core::session`: dead-tunnel recovery.** On a quiet tick (the agent
+  chose `Stay`), the session reads `TunnelHandle::status()`. If the last
+  WireGuard handshake is older than `DEAD_TUNNEL_AFTER` (180 s; a live
+  tunnel re-handshakes about every 2 min), it redoes the PQC handshake at
+  the current level and reconfigures the tunnel. The result is reported as
+  `Outcome::Recovered` or `Outcome::RecoveryFailed`, and attempts are at
+  least `RECOVERY_RETRY` (30 s) apart. A backend that can't report handshake
+  ages (dry-run, the mock) is never treated as dead, so earlier behaviour is
+  unchanged. A tunnel that has *never* handshaken counts its age from
+  bring-up, so it is caught too.
+- **`vpn.rs`:** `ClientConfig` gains `tunnel` (`wireguard`, the default, or
+  `dry_run`, which is the Week 8 behaviour) and `relay_addr` (default
+  `168.144.73.113:443`). Both fields are `serde(default)`, so the old config
+  shape still parses. `TickReport`/`TickView` carry tunnel status, the WG
+  handshake age, the relay state, the key age and its cap, the rekey
+  cooldown and the challenger streak; Week 10 shows all of these.
+
+### Verified
+
+- `cargo test -p vpn_core`: 99/99 (3 new: recovery after a simulated server
+  reboot against the real server handler, rate-limited retries plus "no age
+  ⇒ not dead", and the report fields).
+- `cargo test -p handshake-server`: 46 + 14 + 5 + 6 (relay +1: the
+  in-process client carries traffic, stops within 3 s and frees its port).
+- `cargo test -p desktop --lib`: 28/28 (11 new). The exact Windows and Linux
+  command sequences, the config text, the PSK file shredded after `wg set`,
+  the config following a rekey, nothing left on disk after tear-down, the
+  admin-rights and not-installed errors, and `latest-handshakes` parsing are
+  all checked through a fake command runner.
+- **Live, local server (`handshake-server`, dry-run PSK install) on this
+  Windows laptop:**
+  - `vertical_slice` in dry-run mode, twice. Both runs presented the same
+    client key, and the server gave the same tunnel IP, so the identity
+    persisted.
+  - In `wireguard` mode on a machine without WireGuard, the run failed
+    cleanly with the install link and left no key file behind.
+
+### Not verified yet (needs a machine with WireGuard and admin rights)
+
+- **The tunnel actually passing traffic from the app.** This laptop has no
+  WireGuard for Windows. The check is: install it, open an **elevated**
+  terminal, run `cargo run -p desktop --example vertical_slice` (droplet,
+  relay on), then `ping 10.8.0.1`. Every command the app issues is the same
+  one `CONNECTING.md` runs by hand, but until that ping succeeds, "tunnel
+  comes up" is designed and unit-tested, not demonstrated.
+- `wg set` against a service-managed tunnel on Windows, and the interface
+  wait, are untested live for the same reason.
+- **Live attempt on this track's laptop (2026-11-30): blocked by Windows,
+  not by the app.** After installing WireGuard 1.1.1, the run got through
+  the relay, the PQC handshake and the tunnel-service install. WireGuard
+  then read the generated config and failed to create its network adapter:
+  `Could not install driver … Insufficient system resources`. An empty
+  tunnel made in the WireGuard app fails the same way after a reboot.
+  `setupapi.dev.log` shows the cause: `Failed to create driver package
+  object … in DRIVERS database node. Error = 0x000005AA`. The same error has
+  appeared 178 times since at least 2026-11-25, including a Realtek driver
+  from Windows Update, so this laptop can't install any new driver. The
+  repair (Disk Cleanup of old driver packages, more free space on C:,
+  `DISM /RestoreHealth` + `sfc /scannow`) is in progress. Meanwhile, the
+  live test is handed to Member 2, whose Windows laptop already runs
+  WireGuard.
+- That attempt also exposed a bug, now fixed: when the interface didn't
+  appear, `WgTunnel` deleted its config but left the tunnel service
+  installed. It now uninstalls the service, waits 20 s instead of 10, and
+  puts `wg show`'s last error in the message (new test:
+  `an_interface_that_never_appears_is_uninstalled`, desktop now 29/29).
+- The recovery path against a real droplet reboot. (Now done and passing,
+  see below.)
+
+### Live test on Member 2's laptop (2026-11-30)
+
+Member 2 ran the app on their Windows 11 laptop (admin PowerShell, branch
+at `137fec0`), with the server-side checks done on the droplet.
+
+**Test 1, normal session (24 ticks): passed. This is the Week 9 checkpoint.**
+- **Client:** the relay started, the PQC handshake ran at ML-KEM-512,
+  `qrypt0` came up at `10.8.0.3`, all 24 ticks reported `tunnel up`, and
+  the session tore down cleanly.
+- **Ping:** `ping 10.8.0.1` got **60/60 replies, 0% loss, about 140 ms**
+  through the relay.
+- **Server:** `wg show` listed this track's persistent key (`P3XAj…`) at
+  `10.8.0.3`, with endpoint `127.0.0.1` (that is, via the relay), doing
+  real WireGuard handshakes. The session log recorded `handshake` →
+  `tunnel_up` → `tunnel_down`, with 7,540 bytes received through the
+  tunnel.
+- **Correction to my own test instructions:** a tunnel installed with
+  `/installtunnelservice` does **not** appear in the WireGuard app's
+  Tunnels tab. `Get-Service WireGuardTunnel*` shows it instead
+  (`WireGuardTunnel$qrypt0`, Running).
+
+**Test 2, server restart mid-session (90 ticks): failed, for three reasons,
+all fixed since.**
+- **What happened:** `wg-quick@wg0` was restarted on the droplet, which
+  left it with no peers. The app detected the dead tunnel on schedule
+  (tick 36, about 3 min after the last WireGuard handshake), and its
+  recovery handshake worked on the server side (new session, same key,
+  peer reinstalled). Locally, though, reinstalling the tunnel service
+  failed (`Tunnel already installed and running`), the service ended up
+  gone, and ticks 37–90 all showed `tunnel DOWN … unchanged`, with no
+  retry.
+- **Root causes** (Member 2's analysis, confirmed):
+  1. **Recovery reinstalled the tunnel when only the PSK had changed.**
+     The interface was still up and the server kept our address.
+  2. **Uninstall/install race.** `/uninstalltunnelservice` returns before
+     Windows has removed the service, so the install straight after it
+     collided with the old one; then the uninstall completed, leaving
+     nothing.
+  3. **No retry.** After that failure the tunnel reported down with no
+     handshake age. `recovery_due` only counted "handshake too old" as
+     dead, so a tunnel that was missing entirely was never retried.
+- **Fixes:**
+  1. `core::session::recover` hot-swaps the PSK (`rotate_psk`, exactly
+     like a rekey) when the tunnel is still up and the address is
+     unchanged. It reconfigures from scratch only for a down tunnel or a
+     new address.
+  2. `WgTunnel` on Windows now waits until `sc query
+     WireGuardTunnel$qrypt0` says the service is gone (up to 15 s) after
+     every uninstall, including tear-down, so a quick reconnect can't
+     collide either. If an install still reports "already installed", it
+     waits and tries once more.
+  3. A tunnel that is **down** counts as dead. Failed recoveries are
+     retried with backoff (30 s, 60 s, 120 s, …, capped at 5 min), and
+     the backoff resets after a success.
+- **New tests:**
+  - `a_tunnel_left_down_by_a_failed_recovery_is_retried` replays Member
+    2's failure through the real server handler.
+  - `a_dead_tunnel_is_recovered_by_swapping_the_psk` checks that no
+    reinstall happens and the address is kept.
+  - `recovery_backs_off_and_needs_a_known_handshake_age` checks the
+    30/60/120 s backoff.
+  - `reconfiguring_waits_for_the_old_service_to_go`: the fake runner now
+    models the Windows service lingering after an uninstall and rejecting
+    an install while it does.
+- **Results:** `vpn_core` 100/100.
+
+**Test 2 rerun with the fixes (`main` at `4a45c47`, 90 ticks): passed.
+Week 9 is verified end to end.** Times are server clock.
+- **07:16:19** The tunnel comes up.
+- **07:17:21** `wg-quick@wg0` restarts and wipes every peer, as a reboot
+  would.
+- **07:19:21 (tick 36)** The app reports `tunnel was dead; re-keyed from
+  scratch` at ML-KEM-512. The fresh PQC handshake with the persistent key
+  reaches the server as a reconnect (`new_peer=false`, same address
+  `10.8.0.3`, new session).
+- **07:19:26** The first WireGuard handshake on the new key, 123 s after the
+  restart. Tick 37 shows `wg handshake 2s ago`, and the tunnel stays up to
+  tick 90, through WireGuard's routine re-handshakes at ticks 61 and 85.
+- **Ping:** 320/344 replies. All 24 losses fall inside the outage (about
+  100 s; Windows waits 4 s per timeout), and **none after recovery**.
+- **No reinstall:** recovery took the PSK-swap path, as fix 1 intended.
+- `Get-Service WireGuardTunnel*` showed `qrypt0` Running.
+- **Possible improvement (not a bug, left for after the MVP):** the outage
+  lasts about 2 min because detection waits 180 s after the last WireGuard
+  handshake. Member 2 suggests acting earlier on a failed WireGuard
+  re-handshake: a handshake age above about 125 s while traffic is flowing
+  (WireGuard's `REKEY_AFTER_TIME` plus one retry) is already a strong
+  signal.
+
+**For Member 3, also seen in these runs:** on ordinary Wi-Fi, the threat
+score repeatedly hit 1.000 ANOMALOUS from system-wide TCP retransmits, and
+the policy stayed on ML-KEM-512 with p = 1.00 throughout (again in the
+rerun). This is the same
+behaviour as Week 8, and matches the retransmit "measurement-surface gap"
+in your Week 9 notes.
+
+## Week 10 (Member 1 track, 2026-11-29) — React dashboard
+
+`TEAM_TIMELINE_PROPOSAL.md`'s Week 10 task: live connection status, chosen
+algorithm, active threat layers and the rekey countdown, read directly from
+`core/` in-process through Tauri commands and events.
+
+### Delivered (`desktop/src/App.tsx`, `App.css`, `types.ts`)
+
+All of the data comes from the per-tick `vpn-event`. The UI doesn't poll
+anything.
+
+- **Header:** connection status (Disconnected / Connecting / Protected,
+  with the tunnel IP) and Connect/Disconnect.
+- **Server settings** (while disconnected): address, pinned key, the
+  WireGuard-tunnel toggle (off = dry run) and the relay toggle and address.
+- **Connection:** tunnel IP, WireGuard up/down, WG handshake age (green, then
+  amber past 150 s, then red with "re-keying" past 180 s, matching
+  `DEAD_TUNNEL_AFTER`), relay connected/reconnecting, session id, uptime and
+  the client's public key.
+- **Key exchange:** the ML-KEM level in force, a 512/768/1024 ladder that
+  shows the level in force and, outlined, the level the policy is asking
+  for, the policy's four probabilities, the gate's reason, and the
+  confirm-streak dots (x/3).
+- **Threat:** the score coloured by band, an "anomalous" badge, a 5-minute
+  sparkline with the 0.7 line and markers where the keys changed, the three
+  layers with their CPU gates (L1 always on / warming up, L2 below 70%,
+  L3 below 40%), and Layer 2's live inputs.
+- **Key rotation (the "rekey countdown"):** the policy decides when to
+  rekey, so there is no fixed timer. The card shows the inputs to that
+  decision instead, and they update live between ticks: key age against
+  the 60-minute cap (the `TIME_SINCE_REKEY` input), the rekey cooldown in
+  seconds, the time to the next 5-second decision, PSK rotations, the last
+  action, and the 7-dim state vector.
+- An event log (connects, key changes, failures, anomalies) and the
+  on-demand device panel.
+- Light and dark themes. Window titled "QryptVPN", 1100×820.
+- **`demo.ts`:** a dev-only scripted backend built on `@tauri-apps/api/mocks`.
+  Run `npm run dev`, open `http://localhost:1420/?demo`, and it plays a
+  session (threat rises, renegotiate to 768, rekey, cooldown), so the UI can
+  be checked without a server. It is imported only when
+  `import.meta.env.DEV` is true; the production bundle contains none of it
+  (checked by grepping `dist/`).
+
+### Verified
+
+- `npm run build`: the TypeScript type-checks and builds.
+- The demo session was driven in a browser at 1100×800. Disconnected
+  settings, a live session, the 512 → 768 renegotiation, the threat spike
+  and recovery, and a rekey with its cooldown counting down all rendered as
+  intended. A misplaced relay field and the sparkline's width were fixed
+  after that check.
+- Not yet seen inside the real Tauri window against the droplet; that check
+  goes with the Week 9 WireGuard check above.
+
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
 Assigned task (`TEAM_TIMELINE_PROPOSAL.md`): replay protection and basic
@@ -2672,6 +2952,129 @@ because total loss on a path is itself the finding, not an error.)
   SYN/ACK RTT is a reasonable but not exact proxy for it).
 - A genuine labelled MitM/on-path-interference real capture (none of the
   five scenarios captured are shaped like an actual interception).
+
+## Week 10 (Member 2 track, 2026-11-30) — load and soak testing
+
+Assigned task (`TEAM_TIMELINE_PROPOSAL.md`): load/soak testing. That means
+repeated connect/disconnect/rekey cycles, confirming that no state leaks and
+no sessions crash. Member 1's Week 9 (the app's own tunnel) isn't needed for
+this. It is server-side, driven by the server crate's own client code, with
+real WireGuard tunnels in network namespaces on the droplet.
+
+**Result in one line:** the protocol logic held perfectly under load. That
+means 0 unexpected outcomes in ~178,000 operations including ~11,000 abusive
+ones, 0 ping loss through 171 live PSK changes, and no leaked threads, file
+descriptors, connections or peers. But the testing found **four real bugs**,
+all now fixed and covered by regression tests. Two of them affected the
+production server.
+
+### Tooling (new)
+
+- **`load-test`** (`src/loadgen.rs` + binary, shipped in the server image).
+  It runs N concurrent PQC clients doing full handshakes, live rekeys
+  (equal-or-stronger), and reconnects of known WireGuard keys, each worker
+  over a small key pool so the peer table stays bounded. With `--chaos P` it
+  adds the abuse a public server sees:
+  - downgrade attempts;
+  - rekeys for the wrong session;
+  - byte-for-byte replayed hellos;
+  - clients that hang up after `ServerHello`;
+  - garbage bytes.
+
+  **Every operation has an expected outcome** (success, or the specific
+  `PROTOCOL.md` §4.7 code). Anything else counts as *unexpected*, and the run
+  fails unless that count is 0. `0x07` is tallied separately. A dropped
+  connection is a failure after a 10 s connect timeout, not a minute of
+  hidden latency.
+- **An isolated test instance** (`server/loadtest/instance.sh`): the same
+  image with its own `wgtest` interface (`10.9.0.0/24`), a handshake port on
+  `127.0.0.1:51831` only, and its own identity, registry and session log.
+  The production server and users were never loaded.
+- **`monitor.sh`** samples the server process every 10 s: threads, RSS,
+  file descriptors, TCP connections, `wgtest` and registry peers, memory and
+  load.
+- **`netns-soak.sh`** runs **real WireGuard tunnels**, one per network
+  namespace. Each does a real PQC handshake, then pings through its tunnel
+  5×/s while being rekeyed every 30 s (512 → 768 → 1024 → reconnect), with
+  every new PSK hot-swapped into the running interface (`wg set …
+  preshared-key`, never `wg-quick down`).
+- **`soak.sh`** runs all of the above together, followed by a drain.
+- `test-client` gained `--psk-out` / `--session-out` for scripting, and
+  `tests/loadgen.rs` runs a short chaos load in the normal test suite.
+
+### Results (droplet: 1 vCPU / 1 GB, load generator on the same box)
+
+| phase | result |
+|---|---|
+| A1: 1 worker, 30 s | **201 PQC handshakes+rekeys/s; full handshake p50 4.7 ms, p95 7.4 ms** (both sides' crypto + framing, loopback). ML-KEM-512 / 768 / 1024: 4.4 / 4.7 / 4.9 ms p50, so the level costs <0.5 ms |
+| A2: 4 workers, 60 s (after fix 2) | 190 /s, p50 19.8 ms (4 clients sharing one core), max 86 ms, 0 unexpected, **0 SYN retransmits, 0 conntrack drops** |
+| **B: 30-min soak** (4 workers, 20% chaos, 100 ms think, + 3 real tunnels) | **177,572 ops, 0 unexpected**. That's 55,498 handshakes, 110,996 rekeys, and 2,096–2,287 of each abuse type, each answered with exactly the right code. Handshake p50 7.4 ms, p95 21.7 ms, max 150 ms |
+| B: real tunnels | **26,276 pings through 3 tunnels, 0 lost**, across **171 live key changes** (114 rekeys + 57 reconnects, PSK hot-swapped), 0 failed |
+| B: resources | idle 5 threads / 5 fds / 0 TCP. Under load 5–9 threads, 5–15 fds, RSS 6.1 → 7.8 MB in the first 6 min, then **flat** (7.6–8.0 MB) for the last 6. **After the drain: 5 threads, 5 fds, 0 connections, 0 peers** (all evicted), RSS steady. No leak |
+| **C: production guard limits** (20 burst + 30/min, 64 conns; 4 workers, 20% chaos, 60 s) | **119,209 attempts at ~2,000/s: 119,160 refused with a clean `0x07`, 0 unexpected**. Exactly the configured budget got through: 49 PQC operations ≈ 20 + 30, each answered correctly. The server did <1 PQC handshake/s, so the flood never reached the crypto. No conntrack drops at 28× the old breaking rate (table peak ~14k / 131k) |
+| confirmation soak (fixed build, 10 min + 6 min drain) | 59,246 ops, 0 unexpected; **8,731 pings, 0 lost, through 57 live key changes**. The log now has `server_start`, 3 × `tunnel_up` and 3 × `tunnel_down` (`reason: peer_removed`, `up_s` 601). After the drain: 5 threads, 5 fds, 0 connections, 0 peers |
+
+### Bugs found and fixed
+
+1. **A refused client got "connection reset" instead of `Error 0x07`.** This
+   was in Week 7 code. A client sends its `ClientHello` right after
+   connecting, so when the accept loop refused it the hello was still unread.
+   Closing a socket with unread data sends a TCP RST, which can destroy the
+   error frame. The fix is a single background `Lingerer`: the refused socket
+   is half-closed (FIN) and drained for up to 500 ms, at most 1024 at once,
+   without ever blocking `accept`. Found by `tests/loadgen.rs`'s tight-guard
+   case, which failed deterministically on Windows. A mutation test (reverting
+   to an immediate close) brings the failure back. `PROTOCOL.md` §7's client
+   note is updated.
+2. **The droplet dropped all new connections above ~70/s.** This is a host
+   setting that affects production too. ufw's netfilter conntrack table holds
+   8192 entries on a 1 GB droplet and keeps closed TCP connections for 120 s.
+   At ~200 connections/s it filled ("`nf_conntrack: table full, dropping
+   packet`", logged 52 times). The kernel then silently dropped new packets
+   machine-wide, before any application rate limit, and one rekey stalled
+   **68 s** (six SYN retries). The new **`server/deploy/host-tuning.sh`**,
+   run by `provision.sh` and persisted across reboots, sets the table to
+   131,072 entries (~40 MB), the conntrack TIME_WAIT to 30 s, and the
+   TIME_WAIT buckets to 65,536. A retest gave 0 drops and 0 SYN
+   retransmits. Normal use is far below 70 new connections/s, but a public
+   server must survive a modest flood.
+3. **Session-log rotation lost data.** With a single backup, the soak's
+   ~50 MB of events rotated twice and the second rotation discarded the first
+   20 MB, including `server_start` and every early `tunnel_up`. Rotation now
+   keeps **5** files (`.1` … `.5`, `--session-log-keep N`). There is a unit
+   test for shift order and for dropping only the oldest.
+4. **A tunnel evicted while up never got `tunnel_down`.** With an idle
+   timeout shorter than the 180 s rule (120 s on the test instance), eviction
+   removed the peer first and the liveness monitor silently forgot it. It now
+   remembers each live tunnel's session and address and logs `tunnel_down`
+   with **`reason: "peer_removed"`** when the peer disappears. This is a
+   regression test, mutation-checked. Production (3600 s idle) wasn't
+   exposed, but the rule no longer depends on that ordering.
+
+### Tests
+
+`cargo test -p handshake-server`:
+
+| suite | tests |
+|---|---|
+| unit | 47 (+1 rotation) |
+| handshake | 14 |
+| relay | 4 |
+| session-log | 7 (+1 `peer_removed`) |
+| loadgen (new) | 2: a chaos run with 0 unexpected, bounded peers and every connection slot released; a tight guard refusing cleanly with `0x07` only |
+
+All pass twice in a row. `vpn_core` 96/96 after pulling Member 3's Week 9.
+
+### Not done / limits
+
+- Load and server share one vCPU, so the throughput figures are a floor for
+  this droplet, not the server's capacity. A separate load box would show
+  more.
+- The namespace tunnels are on the same host, so they exercise WireGuard,
+  rekey and PSK hot-swap, but not internet paths. The eduroam relay soak in
+  Week 8 covers that side.
+- An end-to-end soak of the real app (Member 1's tunnel, persistent key,
+  automatic re-handshake) waits for her Week 9.
 
 ## How to reproduce
 

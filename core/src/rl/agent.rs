@@ -84,6 +84,11 @@ impl Agent {
         self.gate.in_force()
     }
 
+    /// The decision gate, read-only (cooldown and streak for the dashboard).
+    pub fn gate(&self) -> &DecisionGate {
+        &self.gate
+    }
+
     /// One tick: run the policy on `state` and debounce it through the gate.
     pub fn step(&mut self, state: &[f32; STATE_DIM]) -> Result<AgentStep, PolicyError> {
         let logits = self.policy.logits(state)?;

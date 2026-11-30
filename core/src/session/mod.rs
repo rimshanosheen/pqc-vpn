@@ -29,9 +29,30 @@ use crate::protocol::{self, Established, ProtocolError};
 use crate::rl::{Action, Agent, AgentStep, Policy, PolicyError};
 use crate::state::{
     DeviceState, StatePipeline, TrafficSample, TrafficSignals, TunnelError, TunnelHandle,
+    TunnelStatus,
 };
 
 pub use threat::ThreatMonitor;
+
+/// A tunnel whose WireGuard handshake is older than this is treated as dead
+/// and the PQC handshake is redone (Week 9).
+///
+/// A live tunnel re-handshakes about every 2 minutes (WireGuard's
+/// `REKEY_AFTER_TIME`, kept alive by `PersistentKeepalive = 25`), so 180 s
+/// only trips when something is really wrong. The case that motivated it:
+/// after a server reboot `wg0` comes back with no peers, because the server
+/// deliberately never writes derived PSKs to disk (`PROGRESS.md`, Member 2
+/// Week 8), so no tunnel recovers until its client handshakes again.
+pub const DEAD_TUNNEL_AFTER: Duration = Duration::from_secs(180);
+
+/// Wait after the first failed recovery before trying again. It doubles
+/// with each further failure, up to [`MAX_RECOVERY_RETRY`], so a server
+/// that is down is not sent a handshake every tick, and resets once a
+/// recovery succeeds.
+pub const RECOVERY_RETRY: Duration = Duration::from_secs(30);
+
+/// The longest wait between recovery attempts.
+pub const MAX_RECOVERY_RETRY: Duration = Duration::from_secs(300);
 
 /// Where the handshake server is and how to trust it.
 #[derive(Clone)]
@@ -128,6 +149,13 @@ pub enum Outcome {
     /// The handshake or the tunnel update failed. The session stays on its
     /// previous keys and algorithm.
     Failed { attempted: Action, error: String },
+    /// The tunnel looked dead (no WireGuard handshake for
+    /// [`DEAD_TUNNEL_AFTER`]); a fresh PQC handshake at this level brought
+    /// it back.
+    Recovered(MlKemLevel),
+    /// The tunnel looked dead and the recovery handshake failed; retried
+    /// after [`RECOVERY_RETRY`].
+    RecoveryFailed { error: String },
 }
 
 /// One tick's full record, for the session log and the dashboard.
@@ -147,6 +175,16 @@ pub struct TickReport {
     pub outcome: Outcome,
     /// The algorithm actually in use after this tick.
     pub in_force: MlKemLevel,
+    /// The tunnel's state after this tick, if the backend could report it.
+    pub tunnel: Option<TunnelStatus>,
+    /// Time since the last key rotation, after this tick.
+    pub key_age: Duration,
+    /// The cap `key_age` is normalized against for `TIME_SINCE_REKEY`.
+    pub key_age_cap: Duration,
+    /// Ticks until the gate would accept a rekey again (0 = clear).
+    pub rekey_cooldown_ticks: u32,
+    /// Ticks the current challenger algorithm has led (0 = none).
+    pub challenger_streak: u32,
 }
 
 /// A connected client session driven by the RL agent.
@@ -160,6 +198,10 @@ pub struct VpnSession<D: DeviceState, S: TrafficSignals, T: TunnelHandle> {
     session_id: [u8; 16],
     in_force: MlKemLevel,
     assigned_ip: std::net::Ipv4Addr,
+    /// Time since the last recovery attempt; `None` if there was none.
+    since_recovery: Option<Duration>,
+    /// Failed recovery attempts in a row (sets the backoff).
+    recovery_failures: u32,
 }
 
 impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
@@ -193,6 +235,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
             session_id: established.session_id,
             in_force: established.algo,
             assigned_ip: established.tunnel.assigned_ip,
+            since_recovery: None,
+            recovery_failures: 0,
         })
     }
 
@@ -224,18 +268,123 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
     /// layers, builds the state vector with that score as `THREAT`, runs
     /// the agent, and carries out its action.
     ///
+    /// If the agent chose to stay, the tunnel's liveness is checked too: no
+    /// WireGuard handshake for [`DEAD_TUNNEL_AFTER`] triggers a fresh PQC
+    /// handshake at the current level ([`Outcome::Recovered`]).
+    ///
     /// Only a policy failure is an `Err`: a network or tunnel failure is
     /// reported in the returned [`TickReport::outcome`].
     pub fn tick(&mut self, elapsed: Duration) -> Result<TickReport, SessionError> {
         self.pipeline.advance(elapsed);
+        if let Some(t) = self.since_recovery.as_mut() {
+            *t = t.saturating_add(elapsed);
+        }
         let readings = self.pipeline.read();
         let traffic = self.traffic.sample();
         let threat = self.threat.update(&readings, &traffic);
         let state = self.pipeline.vector(&readings, threat.threat_score as f32);
         let step = self.agent.step(&state)?;
-        let outcome = self.carry_out(step.action);
+        let mut outcome = self.carry_out(step.action);
+
+        let mut tunnel = self.tunnel.status().ok();
+        // A handshake this tick already renewed the keys; only a quiet tick
+        // checks whether the tunnel is still alive.
+        if outcome == Outcome::Unchanged && self.recovery_due(tunnel.as_ref()) {
+            let still_up = tunnel.as_ref().is_some_and(|t| t.up);
+            outcome = self.recover(still_up);
+            tunnel = self.tunnel.status().ok();
+        }
+
+        let (key_age, key_age_cap) = self.pipeline.key_age();
         let latency_ms = readings.latency.map(|d| d.as_secs_f64() * 1000.0);
-        Ok(TickReport { step, threat, traffic, latency_ms, outcome, in_force: self.in_force })
+        Ok(TickReport {
+            step,
+            threat,
+            traffic,
+            latency_ms,
+            outcome,
+            in_force: self.in_force,
+            tunnel,
+            key_age,
+            key_age_cap,
+            rekey_cooldown_ticks: self.agent.gate().rekey_cooldown_remaining(),
+            challenger_streak: self.agent.gate().challenger_streak(),
+        })
+    }
+
+    /// Whether the tunnel is dead and a recovery attempt is allowed now.
+    ///
+    /// Dead means: the interface is down (it was brought up at connect, so
+    /// this is a failure, e.g. a reconfiguration that didn't complete), or
+    /// its last WireGuard handshake is older than [`DEAD_TUNNEL_AFTER`]. A
+    /// backend that cannot report handshake times (`None`) is never
+    /// treated as dead while it says it is up.
+    ///
+    /// Live finding (Member 2's reboot test, 2026-11-30): only the second
+    /// case used to count, so after one failed recovery left the interface
+    /// down with no handshake age, the session never tried again.
+    fn recovery_due(&self, status: Option<&TunnelStatus>) -> bool {
+        let dead = match status {
+            Some(s) if !s.up => true,
+            Some(TunnelStatus { last_handshake_age: Some(age), .. }) => *age > DEAD_TUNNEL_AFTER,
+            _ => false,
+        };
+        dead && self.since_recovery.is_none_or(|t| t >= self.recovery_wait())
+    }
+
+    /// How long to wait after the last failed attempt:
+    /// RECOVERY_RETRY, then doubling, capped at MAX_RECOVERY_RETRY.
+    fn recovery_wait(&self) -> Duration {
+        if self.recovery_failures == 0 {
+            return Duration::ZERO;
+        }
+        let doublings = (self.recovery_failures - 1).min(16);
+        RECOVERY_RETRY.saturating_mul(1 << doublings).min(MAX_RECOVERY_RETRY)
+    }
+
+    /// Redoes the PQC handshake at the current level and gets the local
+    /// tunnel onto the new keys.
+    ///
+    /// If the interface is still up and the server kept our address (the
+    /// usual case: a server restart forgets the peer, not the address
+    /// plan), only the PSK changes, so it is hot-swapped exactly like a
+    /// rekey and the interface never goes down. Only a tunnel that is down,
+    /// or a new address, gets reconfigured from scratch. (Member 2's reboot
+    /// test: reinstalling the Windows tunnel service here raced the old one
+    /// and left no tunnel at all.)
+    fn recover(&mut self, tunnel_up: bool) -> Outcome {
+        self.since_recovery = Some(Duration::ZERO);
+        let established = match self.endpoint.handshake(self.in_force) {
+            Ok(e) => e,
+            Err(e) => {
+                self.recovery_failures += 1;
+                return Outcome::RecoveryFailed { error: e.to_string() };
+            }
+        };
+        self.session_id = established.session_id;
+        self.in_force = established.algo;
+        self.pipeline.mark_rekey();
+        if self.agent.in_force() != established.algo {
+            self.agent.action_failed(established.algo);
+        }
+        let result = if tunnel_up && established.tunnel.assigned_ip == self.assigned_ip {
+            self.tunnel.rotate_psk(&established.tunnel.psk)
+        } else {
+            self.tunnel.bring_up(&established.tunnel)
+        };
+        self.assigned_ip = established.tunnel.assigned_ip;
+        match result {
+            Ok(()) => {
+                self.recovery_failures = 0;
+                Outcome::Recovered(established.algo)
+            }
+            Err(e) => {
+                self.recovery_failures += 1;
+                Outcome::RecoveryFailed {
+                    error: format!("server re-keyed but the local tunnel was not updated: {e}"),
+                }
+            }
+        }
     }
 
     fn carry_out(&mut self, action: Action) -> Outcome {

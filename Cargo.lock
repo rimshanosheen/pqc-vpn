@@ -1018,6 +1018,8 @@ dependencies = [
 name = "desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "handshake-server",
  "hex",
  "rand 0.8.8",
  "serde",
@@ -1029,6 +1031,7 @@ dependencies = [
  "vpn_core",
  "windows-sys 0.59.0",
  "x25519-dalek",
+ "zeroize",
 ]
 
 [[package]]

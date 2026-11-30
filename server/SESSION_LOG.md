@@ -6,8 +6,10 @@ WireGuard tunnel coming up and going down, and evictions. It exists for
 Member 3's baseline evaluation (session-level data) and Member 1's dashboard.
 Member 2, Week 9.
 
-- **On the droplet:** `/var/lib/pqc-vpn/sessions.jsonl`. It rotates to
-  `sessions.jsonl.1` at 20 MB, and both survive redeploys.
+- **On the droplet:** `/var/lib/pqc-vpn/sessions.jsonl`. At 20 MB it rotates
+  to `sessions.jsonl.1`, with older files shifting up to `.5`; only the oldest
+  past `.5` is deleted (`--session-log-keep N`). All of them survive
+  redeploys. Read them oldest first: `.5` … `.1`, then the live file.
 - **Local dry-run server:** next to the identity file, or `--session-log PATH`.
   Turn it off with `--no-session-log`.
 - **Never logged:** PSKs, keys other than public WireGuard keys, and any other
@@ -103,6 +105,11 @@ server polls `wg show` every 15 s:
   WireGuard handshake); `up_s` (from tunnel up to that last handshake, i.e.
   the session length); `rx_bytes` / `tx_bytes` (WireGuard's counters for the
   peer).
+  It also fires, with **`reason: "peer_removed"`** and no byte counters, when
+  a peer whose tunnel was up is removed from the registry before the 180 s
+  rule triggers, e.g. by idle eviction with a short `--idle-timeout-secs`.
+  `reason` is absent in the normal case. (Added in Week 10, after the soak
+  test found such tunnels were never logged as down.)
 
 Every client config sets `PersistentKeepalive = 25`, so a live tunnel
 re-handshakes about every 2 minutes. `tunnel_down` therefore means the client

@@ -236,6 +236,12 @@ impl<D: DeviceState> StatePipeline<D> {
         &self.device
     }
 
+    /// Wall-clock time since the last key rotation (the raw value behind
+    /// `TIME_SINCE_REKEY`), and the cap it is normalized against.
+    pub fn key_age(&self) -> (Duration, Duration) {
+        (self.time_since_rekey, self.caps.rekey_interval_cap)
+    }
+
     /// Resets the rekey timer. Call this when a key rotation completes.
     pub fn mark_rekey(&mut self) {
         self.time_since_rekey = Duration::ZERO;

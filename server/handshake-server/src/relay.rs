@@ -311,24 +311,48 @@ pub struct ClientConfig {
 pub fn run_client(cfg: ClientConfig) -> io::Result<()> {
     let udp = UdpSocket::bind(cfg.listen)?;
     println!("relay client: WireGuard Endpoint = {}  ->  tcp {}", cfg.listen, cfg.server);
+    run_client_on(udp, &cfg.server, cfg.reconnect_delay, &AtomicBool::new(false), &AtomicBool::new(false));
+    Ok(())
+}
+
+/// The relay client loop on an already-bound UDP socket, until `stop` is
+/// set (Week 9, Member 1: the desktop app runs the relay in-process and
+/// must be able to end it on disconnect, freeing the port). `connected`
+/// tracks whether a TCP connection to the server is currently open.
+///
+/// Returns within about half a second of `stop` being set while connected, or
+/// within `reconnect_delay` plus one connect attempt otherwise.
+pub fn run_client_on(
+    udp: UdpSocket,
+    server: &str,
+    reconnect_delay: Duration,
+    stop: &AtomicBool,
+    connected: &AtomicBool,
+) {
     // The local WireGuard's source address, learned from its datagrams.
     let wg_src: Arc<Mutex<Option<SocketAddr>>> = Arc::new(Mutex::new(None));
-    loop {
-        match TcpStream::connect(&cfg.server) {
+    while !stop.load(Ordering::Relaxed) {
+        match TcpStream::connect(server) {
             Ok(tcp) => {
-                println!("relay client: connected to {}", cfg.server);
+                println!("relay client: connected to {server}");
+                connected.store(true, Ordering::Relaxed);
                 let started = Instant::now();
-                match client_session(&udp, tcp, &wg_src) {
+                match client_session(&udp, tcp, &wg_src, stop) {
                     Err(e) => eprintln!(
                         "relay client: connection lost after {:.1}s: {e}",
                         started.elapsed().as_secs_f32()
                     ),
-                    Ok(()) => eprintln!("relay client: server closed the connection"),
+                    Ok(()) => eprintln!("relay client: connection closed"),
                 }
+                connected.store(false, Ordering::Relaxed);
             }
-            Err(e) => eprintln!("relay client: connect {} failed: {e}", cfg.server),
+            Err(e) => eprintln!("relay client: connect {server} failed: {e}"),
         }
-        std::thread::sleep(cfg.reconnect_delay);
+        // Sleep in slices so a stop is noticed quickly.
+        let until = Instant::now() + reconnect_delay;
+        while Instant::now() < until && !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(POLL.min(until.saturating_duration_since(Instant::now())));
+        }
     }
 }
 
@@ -336,6 +360,7 @@ fn client_session(
     udp: &UdpSocket,
     mut tcp: TcpStream,
     wg_src: &Arc<Mutex<Option<SocketAddr>>>,
+    stop: &AtomicBool,
 ) -> io::Result<()> {
     tcp.set_nodelay(true)?;
     tcp.set_read_timeout(Some(OPEN_TIMEOUT))?;
@@ -374,7 +399,7 @@ fn client_session(
     let mut tcp_w = tcp;
     let mut buf = vec![0u8; MAX_DATAGRAM];
     let up: io::Result<()> = loop {
-        if done.load(Ordering::Acquire) {
+        if done.load(Ordering::Acquire) || stop.load(Ordering::Relaxed) {
             break Ok(());
         }
         match udp.recv_from(&mut buf) {

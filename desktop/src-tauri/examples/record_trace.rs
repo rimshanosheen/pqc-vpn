@@ -20,6 +20,9 @@
 //!     --server HOST:PORT --vk @server-vk.hex --minutes 30 \
 //!     --scenario idle --session 1 --out evaluation/raw/traces/idle-1.jsonl
 //! ```
+//!
+//! `--data-dir DIR` holds the client's WireGuard identity (`vpn::start`);
+//! default: `$TMPDIR/pqc-record-trace`.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -36,6 +39,7 @@ fn main() {
     let mut config = ClientConfig::default();
     let (mut minutes, mut scenario, mut session, mut out) =
         (30.0f64, String::from("unlabelled"), 1u32, String::from("trace.jsonl"));
+    let mut data_dir = std::env::temp_dir().join("pqc-record-trace");
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut val = || args.next().unwrap_or_else(|| panic!("{a} needs a value"));
@@ -52,6 +56,7 @@ fn main() {
             "--scenario" => scenario = val(),
             "--session" => session = val().parse().expect("--session"),
             "--out" => out = val(),
+            "--data-dir" => data_dir = val().into(),
             other => panic!("unknown argument {other}"),
         }
     }
@@ -65,7 +70,8 @@ fn main() {
     writeln!(w, "{header}").unwrap();
 
     let (tx, rx) = mpsc::channel();
-    let running = vpn::start(config, move |e| {
+    std::fs::create_dir_all(&data_dir).expect("create --data-dir");
+    let running = vpn::start(config, data_dir, move |e| {
         let _ = tx.send((unix_ms(), e));
     })
     .unwrap_or_else(|e| panic!("bad config: {e}"));

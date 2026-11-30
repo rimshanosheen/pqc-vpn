@@ -83,6 +83,9 @@ if ! swapon --show | grep -q '/swapfile'; then
     grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
+echo "==> Kernel network limits (conntrack table etc. — host-tuning.sh, Week 10)"
+bash "$(dirname "$0")/host-tuning.sh"
+
 echo
 echo "Provision complete."
 echo "Open a NEW terminal and verify:  ssh $NEW_USER@<this-host>"
