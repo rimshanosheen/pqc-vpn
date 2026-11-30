@@ -28,7 +28,7 @@ from client.rl_agent import export_onnx  # noqa: E402
 from client.rl_agent import decision_gate  # noqa: E402
 from client.rl_agent import export_forest_trees  # noqa: E402
 from client.rl_agent.anomaly_detector import (  # noqa: E402
-    LAYER2_CPU_GATE, LAYER3_CPU_GATE, AnomalyCombiner, layer_scores,
+    LAYER2_CPU_GATE, LAYER3_CPU_GATE, AnomalyCombiner, layer_scores, PathThreat, PATH_HOLD_TICKS,
 )
 from client.rl_agent.state_observer import (  # noqa: E402
     CONNECTION_TYPE_SCORE,
@@ -131,11 +131,14 @@ def build_state_vector() -> dict:
         (TIME_SINCE_REKEY, "TIME_SINCE_REKEY", "0=just rekeyed, 1=at or beyond cap",
          "Wall-clock since last key rotation; reset via mark_rekey()",
          "StateObserver", {"rekey_interval_cap_sec": REKEY_INTERVAL_CAP_SEC}),
-        (THREAT, "THREAT", "0=none, 1=confirmed anomaly",
-         "Combined anomaly score across whichever detection layers the CPU gate "
-         "allows; the consumer never needs to know which are active",
-         "anomaly_detector.py (Layers 1-3 combined under their respective CPU "
-         "gates: Layer 2 below 70%, Layer 3 below 40%)", None),
+        (THREAT, "THREAT", "0=no path evidence, >=0.5=path evidence",
+         "Path threat (Week 11, decision D-B in contracts/RESPONSE_SPEC.md): "
+         "the MitM jitter score, held at its peak for PATH_HOLD_TICKS ticks, "
+         "updated only on ticks Layer 2 runs (CPU below 70%). Scans, uploads, "
+         "retransmission, DNS changes and Layers 1/3 are in the combined "
+         "anomaly score, which drives the UI, not this dimension",
+         "anomaly_detector.PathThreat (Rust: anomaly::PathThreat via "
+         "ThreatMonitor::path_threat)", {"path_hold_ticks": PATH_HOLD_TICKS}),
     ]
 
     return {
@@ -422,11 +425,18 @@ def build_anomaly_vectors() -> dict:
     cases = []
     for name, ticks in _ANOMALY_SCENARIOS:
         combiner = AnomalyCombiner()
+        path = PathThreat()
         steps = []
         for tick in ticks:
             packets = {k: tick[k] for k in ("packet_sizes", "arrival_times", "outbound")}
             metrics = {k: v for k, v in tick.items() if k not in packets and k != "cpu_load"}
             r = combiner.update(tick["cpu_load"], **metrics, **packets)
+            # Week 11, D-B: the policy's THREAT. MitM's score when Layer 2
+            # ran (0 while its window isn't ready), None when gated.
+            mitm = r["detail"]["layers"].get("mitm_latency")
+            path_threat = path.update(
+                None if not r["detail"]["layer2_active"]
+                else (float(mitm["threat_score"]) if mitm["ready"] else 0.0))
             steps.append({
                 "input": tick,
                 "expect": {
@@ -442,6 +452,7 @@ def build_anomaly_vectors() -> dict:
                         for k, v in layer_scores(r["detail"]["layers"]).items()
                     },
                     "source": r["detail"]["source"],
+                    "path_threat": round(float(path_threat), 6),
                 },
             })
         cases.append({"name": name, "ticks": steps})
@@ -451,7 +462,9 @@ def build_anomaly_vectors() -> dict:
         "generated_by": GENERATOR,
         "source_of_truth": "client/rl_agent/anomaly_detector.py",
         "purpose": (
-            "Verify a port of AnomalyCombiner tick-for-tick, Layer 3 included. "
+            "Verify a port of AnomalyCombiner tick-for-tick, Layer 3 included, "
+            "and of PathThreat (Week 11, D-B: `path_threat` is the policy's THREAT, "
+            "fed the MitM score when Layer 2 ran, nothing when gated). "
             "Feed each case's ticks to a fresh combiner in order and assert "
             "`expect` after every tick. `threat_score` ties this file to "
             "whichever isolation_forest.joblib/calibration generated it -- "

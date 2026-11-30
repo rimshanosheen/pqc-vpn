@@ -76,23 +76,31 @@ def build_sample_states(n_random: int = 24, seed: int = 7) -> np.ndarray:
     rng = np.random.default_rng(seed)
     states = [rng.uniform(0.0, 1.0, size=(n_random, STATE_DIM)).astype(np.float32)]
 
-    # Hand-picked edges: all-zero, all-one, and the ML-KEM-768 boundary the
-    # Week 1 analysis found flips under a ~0.05 CPU perturbation.
+    # Hand-picked edges: all-zero, all-one.
     edges = [
         np.zeros(STATE_DIM, dtype=np.float32),
         np.ones(STATE_DIM, dtype=np.float32),
     ]
-    for cpu in (0.30, 0.32, 0.38, 0.46, 0.48):
-        s = np.array([cpu, 0.7, 0.2, 0.2, 1.0, 0.5, 0.5], dtype=np.float32)
-        edges.append(s)
     states.append(np.stack(edges))
 
-    # A uniform sample is ~90% ML-KEM-512 states, so on its own it produces a
-    # fixture that never exercises the rare actions — precisely the ones most
-    # likely to expose an indexing bug in a reimplementation. Add states drawn
-    # so each action is the optimal one, to cover every output index.
-    from client.rl_agent.evaluate import balanced_states
-    states.append(balanced_states(per_class=8, seed=seed))
+    # Week 11: the boundaries of contracts/RESPONSE_SPEC.md, where a port's
+    # rounding difference is most likely to flip an action. Path threat at
+    # Member 2's hotspot plateau (0.463) and either side of 0.5; key age
+    # just under and at the cap; every other dimension at a middle value.
+    for path, age in [(0.0, 0.1), (0.463, 0.1), (0.49, 0.1), (0.51, 0.1), (1.0, 0.1),
+                      (0.0, 0.99), (0.0, 1.0), (0.8, 0.99), (0.8, 1.0)]:
+        s = np.array([0.3, 0.6, 0.2, 0.05, 0.5, age, path], dtype=np.float32)
+        states.append(s[None, :])
+
+    # States drawn so each action the Week 11 spec uses is the right one
+    # (768 / 1024 / rekey; 512 is never right, D-A), covering those indices.
+    from client.rl_agent import world_w11
+    for path, age in [(0.1, None), (0.8, None), (None, 1.0)]:
+        s = rng.uniform(0.0, 1.0, size=(8, STATE_DIM)).astype(np.float32)
+        s[:, 6] = path if path is not None else rng.uniform(0.0, 1.0, 8)
+        s[:, 5] = age if age is not None else rng.uniform(0.0, 0.95, 8)
+        states.append(s)
+    assert world_w11.STATE_DIM == STATE_DIM
 
     # Round HERE, before anything is computed from these states. The fixture
     # serialises states at 6dp for readability; if the logits were computed

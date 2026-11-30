@@ -8,7 +8,7 @@
 //! units the Python reference and `contracts/anomaly_vectors.json` use
 //! (latency in ms, packet rate in packets/s, sizes in bytes).
 
-use crate::anomaly::{AnomalyCombiner, CombinedReading, CombinerInput};
+use crate::anomaly::{AnomalyCombiner, CombinedReading, CombinerInput, PathThreat};
 use crate::state::{DeviceReadings, TrafficSample};
 
 /// Layer 1's rolling window, in ticks: the Python default
@@ -41,6 +41,9 @@ pub struct ThreatMonitor {
     last_dns: Option<String>,
     /// Last reachable probe latency in ms; stands in for a lost probe.
     last_latency_ms: Option<f64>,
+    /// Week 11 (D-B): what the policy sees as `THREAT`.
+    path: PathThreat,
+    path_threat: f64,
 }
 
 impl Default for ThreatMonitor {
@@ -51,7 +54,20 @@ impl Default for ThreatMonitor {
 
 impl ThreatMonitor {
     pub fn new() -> Self {
-        Self { combiner: AnomalyCombiner::new(LAYER1_WINDOW), last_dns: None, last_latency_ms: None }
+        Self {
+            combiner: AnomalyCombiner::new(LAYER1_WINDOW),
+            last_dns: None,
+            last_latency_ms: None,
+            path: PathThreat::new(),
+            path_threat: 0.0,
+        }
+    }
+
+    /// The policy's `THREAT` after the last [`update`](Self::update): path
+    /// evidence only (Week 11, D-B). The combined score [`update`] returns
+    /// drives the UI's badge and log, not the policy.
+    pub fn path_threat(&self) -> f64 {
+        self.path_threat
     }
 
     /// One tick of anomaly detection.
@@ -70,7 +86,7 @@ impl ThreatMonitor {
         let times: Vec<f64> = sample.packets.iter().map(|p| p.time).collect();
         let outbound: Vec<bool> = sample.packets.iter().map(|p| p.outbound).collect();
 
-        self.combiner.update(CombinerInput {
+        let reading = self.combiner.update(CombinerInput {
             cpu_load: readings.cpu_load as f64,
             latency: latency_ms,
             packet_rate: sample.packet_rate,
@@ -87,7 +103,14 @@ impl ThreatMonitor {
             packet_sizes: &sizes,
             arrival_times: &times,
             outbound: &outbound,
-        })
+        });
+        // An unready MitM window is 0.0 path evidence, the same as Python's
+        // `MitMLatencySignature` (its persistent score over no windows).
+        let mitm = reading
+            .layer2_active
+            .then(|| reading.layers.mitm_latency.map_or(0.0, |r| r.threat_score));
+        self.path_threat = self.path.update(mitm);
+        reading
     }
 }
 
@@ -135,6 +158,50 @@ mod tests {
             assert!(r.threat_score < 0.05, "{}", r.threat_score);
             assert!(!r.anomalous);
         }
+    }
+
+    fn at_latency(cpu: f32, ms: u64) -> DeviceReadings {
+        DeviceReadings { latency: Some(Duration::from_millis(ms)), ..readings(cpu) }
+    }
+
+    /// Week 11 (D-B): a scan is shown to the user, but it is not path
+    /// evidence, so the policy's THREAT stays at zero.
+    #[test]
+    fn a_port_scan_raises_the_ui_threat_but_not_the_policys() {
+        let mut m = ThreatMonitor::new();
+        for _ in 0..6 {
+            m.update(&readings(0.2), &quiet());
+        }
+        let scan = TrafficSample { distinct_dest_ports: 50, connection_attempts: 50, failed_attempts: 50, ..quiet() };
+        let r = m.update(&readings(0.2), &scan);
+        assert!(r.threat_score >= 0.99 && r.anomalous);
+        assert_eq!(m.path_threat(), 0.0);
+    }
+
+    /// Week 11 (D-B): sustained relay-like jitter reaches the policy, and
+    /// holds through a gated tick and after the jitter stops (spec R3).
+    #[test]
+    fn sustained_jitter_is_path_evidence_and_is_held() {
+        let mut m = ThreatMonitor::new();
+        for i in 0..20u64 {
+            m.update(&at_latency(0.2, 60 + i % 3), &quiet());
+        }
+        assert!(m.path_threat() < 0.05);
+        for i in 0..14u64 {
+            m.update(&at_latency(0.2, 60 + 400 * (i % 2)), &quiet());
+        }
+        let peak = m.path_threat();
+        assert!(peak >= 0.5, "{peak}");
+        m.update(&at_latency(0.95, 60), &quiet()); // Layer 2 gated off
+        assert_eq!(m.path_threat(), peak);
+        for _ in 0..30 {
+            m.update(&at_latency(0.2, 60), &quiet());
+        }
+        assert_eq!(m.path_threat(), peak, "held for PATH_HOLD_TICKS");
+        for _ in 0..crate::anomaly::PATH_HOLD_TICKS {
+            m.update(&at_latency(0.2, 60), &quiet());
+        }
+        assert!(m.path_threat() < 0.05, "released after the hold");
     }
 
     #[test]

@@ -196,6 +196,36 @@ fn persistent_score(recent: &VecDeque<f64>) -> f64 {
     persistent_score_k(recent, SCORE_PERSIST_K)
 }
 
+/// Week 11, decision D-B (`contracts/RESPONSE_SPEC.md`): the policy's
+/// `THREAT` input is path evidence only, today the MitM jitter score, held
+/// for 10 minutes (120 ticks) so an intermittent relay can't make the agent
+/// flap between 768 and 1024 (spec R3). Scans, uploads, retransmission, DNS
+/// changes and Layer 1 stay in the combined score, which drives the UI.
+/// Mirrors `anomaly_detector.PathThreat`.
+pub const PATH_HOLD_TICKS: usize = 120;
+
+/// Policy-facing path threat: the max MitM score over the last
+/// [`PATH_HOLD_TICKS`] ticks on which Layer 2 ran.
+#[derive(Debug, Clone, Default)]
+pub struct PathThreat {
+    recent: VecDeque<f64>,
+}
+
+impl PathThreat {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `None` = Layer 2 gated off this tick: nothing is added or aged, so
+    /// high CPU neither wipes out evidence already seen nor adds any.
+    pub fn update(&mut self, mitm_score: Option<f64>) -> f64 {
+        if let Some(score) = mitm_score {
+            push_bounded(&mut self.recent, PATH_HOLD_TICKS, score);
+        }
+        self.recent.iter().copied().fold(0.0, f64::max)
+    }
+}
+
 /// Push onto a bounded window, dropping the oldest at `cap`.
 fn push_bounded(q: &mut VecDeque<f64>, cap: usize, v: f64) {
     if q.len() == cap {
@@ -661,6 +691,7 @@ mod tests {
         for case in cases {
             let name = case["name"].as_str().unwrap();
             let mut combiner = AnomalyCombiner::new(50);
+            let mut path = PathThreat::new();
 
             for (i, tick) in case["ticks"].as_array().unwrap().iter().enumerate() {
                 let input = &tick["input"];
@@ -693,6 +724,11 @@ mod tests {
                 assert_eq!(r.layer2_active, want["layer2_active"].as_bool().unwrap(), "{at}: layer2_active");
                 assert_eq!(r.layer3_active, want["layer3_active"].as_bool().unwrap(), "{at}: layer3_active");
                 assert_eq!(r.anomalous, want["anomalous"].as_bool().unwrap(), "{at}: anomalous");
+                // Week 11, D-B: the policy's THREAT, derived the way ThreatMonitor does.
+                let mitm = r.layer2_active.then(|| r.layers.mitm_latency.map_or(0.0, |m| m.threat_score));
+                let got_path = path.update(mitm);
+                let want_path = want["path_threat"].as_f64().expect("path_threat in vector");
+                assert!((got_path - want_path).abs() <= 1e-5, "{at}: path_threat {got_path} vs {want_path}");
                 let want_score = want["threat_score"].as_f64().unwrap();
                 assert!(
                     (r.threat_score - want_score).abs() <= 1e-5,
