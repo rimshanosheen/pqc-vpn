@@ -61,3 +61,7 @@ reaches the client.
 ## Deviations log
 
 Frozen at 2026-11-30T12:49:27Z, sha256 `cff58a07dfe667fbccf2c705676659eab382464990525fa2ff5a8ab9037bfdf2` (of this file with "(none yet)" here).
+
+Outcome (not a deviation): no seed passed at 500k; F1 (1.5M) was run once
+and no seed passed either. Nothing promoted. Results:
+`evaluation/RETRAIN_W11B_RESULTS.md`.

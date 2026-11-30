@@ -1,0 +1,281 @@
+{
+  "runs": [
+    {
+      "run": "w11b_s0",
+      "seed": 0,
+      "timesteps": 500000,
+      "train_seconds": 105.5,
+      "model_path": "client/rl_agent/models/runs/w11b_s0/final.zip",
+      "G1_on_distribution_agreement": 1.0,
+      "G2_stress_grid_agreement": 0.9841653247450349,
+      "G3_escalation_region_1024": 0.9996141975308642,
+      "G4_near_boundary_benign_768": 0.9484126984126984,
+      "G4b_hotspot_plateau_768": 1.0,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 0.0,
+      "G8_mean_probability_margin": 0.9988229274749756,
+      "G7_return_ratio_vs_solved": 0.9999999999999837,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.9999999999999674
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": true,
+        "G4_near_boundary_benign_768": false,
+        "G4b_hotspot_plateau_768": true,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.48": 21,
+        "0.49": 213,
+        "0.51": 2
+      }
+    },
+    {
+      "run": "w11b_s1",
+      "seed": 1,
+      "timesteps": 500000,
+      "train_seconds": 94.4,
+      "model_path": "client/rl_agent/models/runs/w11b_s1/final.zip",
+      "G1_on_distribution_agreement": 1.0,
+      "G2_stress_grid_agreement": 0.981682769726248,
+      "G3_escalation_region_1024": 0.9473379629629629,
+      "G4_near_boundary_benign_768": 1.0,
+      "G4b_hotspot_plateau_768": 1.0,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 0.0,
+      "G8_mean_probability_margin": 0.9986619353294373,
+      "G7_return_ratio_vs_solved": 0.9999999999999837,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.9999999999999674
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": false,
+        "G4_near_boundary_benign_768": true,
+        "G4b_hotspot_plateau_768": true,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.51": 228,
+        "0.52": 45
+      }
+    },
+    {
+      "run": "w11b_s2",
+      "seed": 2,
+      "timesteps": 500000,
+      "train_seconds": 107.4,
+      "model_path": "client/rl_agent/models/runs/w11b_s2/final.zip",
+      "G1_on_distribution_agreement": 1.0,
+      "G2_stress_grid_agreement": 0.9677938808373591,
+      "G3_escalation_region_1024": 0.9880401234567902,
+      "G4_near_boundary_benign_768": 0.9078483245149912,
+      "G4b_hotspot_plateau_768": 1.0,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 0.0,
+      "G8_mean_probability_margin": 0.9987257719039917,
+      "G7_return_ratio_vs_solved": 0.9999999999999837,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.9999999999999674
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": false,
+        "G4_near_boundary_benign_768": false,
+        "G4b_hotspot_plateau_768": true,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.47": 9,
+        "0.48": 108,
+        "0.49": 301,
+        "0.51": 52,
+        "0.52": 10
+      }
+    },
+    {
+      "run": "w11b_s0_1500k",
+      "seed": 0,
+      "timesteps": 1500000,
+      "train_seconds": 326.5,
+      "model_path": "client/rl_agent/models/runs/w11b_s0_1500k/final.zip",
+      "G1_on_distribution_agreement": 0.99805,
+      "G2_stress_grid_agreement": 0.9551798174986581,
+      "G3_escalation_region_1024": 0.9619984567901234,
+      "G4_near_boundary_benign_768": 0.8961640211640212,
+      "G4b_hotspot_plateau_768": 0.9675925925925926,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 0.0,
+      "G8_mean_probability_margin": 0.9985544085502625,
+      "G7_return_ratio_vs_solved": 0.9999985351562495,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.999997070312499
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": false,
+        "G4_near_boundary_benign_768": false,
+        "G4b_hotspot_plateau_768": false,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.46": 9,
+        "0.463": 21,
+        "0.47": 54,
+        "0.48": 132,
+        "0.49": 255,
+        "0.51": 138,
+        "0.52": 59
+      }
+    },
+    {
+      "run": "w11b_s1_1500k",
+      "seed": 1,
+      "timesteps": 1500000,
+      "train_seconds": 296.3,
+      "model_path": "client/rl_agent/models/runs/w11b_s1_1500k/final.zip",
+      "G1_on_distribution_agreement": 0.99645,
+      "G2_stress_grid_agreement": 0.923443370907139,
+      "G3_escalation_region_1024": 0.9373070987654321,
+      "G4_near_boundary_benign_768": 0.8201058201058201,
+      "G4b_hotspot_plateau_768": 0.8734567901234568,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 5.730002292000917e-05,
+      "G8_mean_probability_margin": 0.9973563551902771,
+      "G7_return_ratio_vs_solved": 0.996226718914707,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.992453437829414
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": false,
+        "G4_near_boundary_benign_768": false,
+        "G4b_hotspot_plateau_768": false,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.45": 18,
+        "0.46": 64,
+        "0.463": 82,
+        "0.47": 136,
+        "0.48": 218,
+        "0.49": 298,
+        "0.51": 201,
+        "0.52": 124
+      }
+    },
+    {
+      "run": "w11b_s2_1500k",
+      "seed": 2,
+      "timesteps": 1500000,
+      "train_seconds": 278.3,
+      "model_path": "client/rl_agent/models/runs/w11b_s2_1500k/final.zip",
+      "G1_on_distribution_agreement": 0.99995,
+      "G2_stress_grid_agreement": 0.9673242082662372,
+      "G3_escalation_region_1024": 0.9951774691358025,
+      "G4_near_boundary_benign_768": 0.8981481481481481,
+      "G4b_hotspot_plateau_768": 1.0,
+      "G5_max_512_share": 0.0,
+      "G6_max_rekey_share": 0.0,
+      "G8_mean_probability_margin": 0.9999734163284302,
+      "G7_return_ratio_vs_solved": 0.9999999999999837,
+      "returns": {
+        "solved": 2.0,
+        "trained": 1.9999999999999674
+      },
+      "sizes": {
+        "E1": 20000,
+        "E2": 14904,
+        "escalation": 5184,
+        "near_boundary": 4536,
+        "plateau": 648
+      },
+      "gates": {
+        "G1_on_distribution_agreement": true,
+        "G2_stress_grid_agreement": false,
+        "G3_escalation_region_1024": true,
+        "G4_near_boundary_benign_768": false,
+        "G4b_hotspot_plateau_768": true,
+        "G5_max_512_share": true,
+        "G6_max_rekey_share": true,
+        "G7_return_ratio_vs_solved": true,
+        "G8_mean_probability_margin": true
+      },
+      "gates_pass": false,
+      "stress_grid_errors_by_path_level": {
+        "0.47": 13,
+        "0.48": 124,
+        "0.49": 325,
+        "0.51": 24,
+        "0.52": 1
+      }
+    }
+  ],
+  "promotion_batch": 1500000
+}
