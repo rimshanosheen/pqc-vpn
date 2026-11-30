@@ -21,9 +21,32 @@ deploy/
 
 ## Deploying the handshake server (Week 4+): Docker
 
+```powershell
+scripts\deploy.ps1          # Windows, one command (runs the script below in WSL)
+scripts\status.ps1          # read-only health check afterwards (server/deploy/status.sh)
+scripts\acceptance.ps1      # end-to-end MVP check (admin PowerShell for the tunnel steps)
+```
 ```bash
 bash server/deploy/deploy-docker.sh          # from the repo root, in WSL
+bash server/deploy/status.sh                 # health check from WSL/Linux
 ```
+
+Since Week 11, `scripts\deploy.ps1`:
+- refuses uncommitted changes (pass `-AllowDirty` to override; the commit is
+  then recorded as `<sha>-dirty`);
+- records the deployed commit in the image (`docker inspect`, the status page);
+- touches every uploaded file, so cargo's build cache can never ship a stale
+  binary;
+- checks afterwards that both ports listen, the running image is this commit,
+  and a fresh `server_start` was logged.
+
+A redeploy recreates the containers only. It never restarts `wg0`, so
+connected tunnels keep working.
+
+**Status page:** `http://10.8.0.1:8080/` from inside the tunnel (spec in
+`PROTOCOL.md` Appendix C). New droplets get its firewall rule from
+`provision.sh`. On an existing droplet, run once:
+`sudo ufw allow in on wg0 to 10.8.0.1 port 8080 proto tcp`.
 
 Installs Docker on the droplet if needed, ships the working tree as the build
 context, `docker compose up -d --build`. The container uses `network_mode: host`

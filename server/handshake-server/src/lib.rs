@@ -13,6 +13,7 @@
 //! - [`events`]          — session event log (JSON Lines) + tunnel liveness (Week 9)
 //! - [`loadgen`]         — load / soak generator with expected outcomes (`load-test` binary, Week 10)
 //! - [`report`]          — summaries of the session log (`session-report` binary)
+//! - [`status`]          — read-only status page on the tunnel address (Week 11)
 //! - [`guard`]           — replay cache + per-IP rate limit + connection cap (§7, Week 7)
 //!
 //! The cryptographic primitives are all `vpn_core::crypto` (Member 1's port).
@@ -30,6 +31,7 @@ pub mod registry;
 pub mod relay;
 pub mod report;
 pub mod server;
+pub mod status;
 pub mod transcript;
 pub mod tunnel;
 pub mod wire;

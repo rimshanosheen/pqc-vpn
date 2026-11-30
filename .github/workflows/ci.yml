@@ -1,0 +1,75 @@
+# CI: every push and pull request runs the Rust and Python test suites.
+#
+# No secrets are used and nothing is deployed: deploying to the droplet stays a
+# manual step (scripts/deploy.ps1), so CI can never touch production.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # vpn_core + the server crate on Linux (the server's real platform).
+  rust-linux:
+    name: Rust (Linux) - vpn_core, handshake-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: vpn_core
+        run: cargo test -p vpn_core
+      # Same feature set as the Docker image: the server never loads the
+      # RL policy, so it builds vpn_core without ONNX Runtime.
+      - name: handshake-server
+        run: cargo test -p handshake-server
+
+  # The desktop crate is Windows-first (WireGuard service, sysinfo adapter
+  # names); its Linux build would also need GTK/WebKit.
+  rust-windows:
+    name: Rust (Windows) - desktop, vpn_core
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: desktop
+        run: cargo test -p desktop
+      - name: vpn_core (Windows)
+        run: cargo test -p vpn_core
+
+  python:
+    name: Python - RL agent and anomaly detector
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies (CPU-only torch)
+        run: |
+          python -m pip install --upgrade pip
+          # The CPU wheel is ~200 MB instead of ~2.5 GB with CUDA.
+          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      # test_phase1.py needs liboqs-python, which is not on PyPI (it is built
+      # from source; see requirements.txt). The Rust suites cover the PQC
+      # primitives that vpn_core actually ships.
+      - name: pytest
+        run: python -m pytest tests -q --ignore=tests/test_phase1.py

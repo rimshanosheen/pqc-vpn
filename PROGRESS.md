@@ -3235,6 +3235,220 @@ All pass twice in a row. `vpn_core` 96/96 after pulling Member 3's Week 9.
 - An end-to-end soak of the real app (Member 1's tunnel, persistent key,
   automatic re-handshake) waits for her Week 9.
 
+## Week 11 (Member 2 track, 2026-11-30): deployment automation, versioned spec, integration
+
+Member 2 is also the **integration lead** this week. Member 2's Windows
+laptop is the reference machine where the MVP is built, run and accepted:
+Member 1's laptop can't install the WireGuard driver, and Member 3 is on
+macOS.
+
+### Held-out detector check first (Member 3's Week 11 fix)
+
+The pre-registered held-out runs (`evaluation/PREREGISTRATION_threat_fp_2.md`
+§4.1) were recorded on this laptop with the v3 recorder after the freeze
+(`evaluation/raw/member2/`, commit `1fc6852`).
+
+| Run | Week 10 detector | Week 11 detector |
+|---|---|---|
+| eduroam, 30 min benign | 22.6% elevated | 0/360 elevated, 0 onsets |
+| Jazz hotspot, 30 min benign | 23.6% elevated | 0/360 elevated, 0 onsets |
+
+- **Port scan:** caught on its first tick, credited to `port_scan` (0.95).
+- **20 s upload at 0.45 MB/s:** caught by the new sustained exfiltration
+  rule (1.00).
+- **Margin:** thin on a bad 4G session. `mitm_latency` peaked at 0.492 during
+  a 50 s outage.
+- **Member 1's Wi-Fi fix,** checked directly: `connection_type()` returns
+  `WifiOrUnknown` on this laptop.
+
+### 1. `scripts/acceptance.ps1`: the MVP acceptance run
+
+One command builds, tests and checks the MVP end to end against the team
+server, then prints a PASS / FAIL / WARN / SKIP table. Logs go to
+`target/acceptance/<timestamp>/`.
+
+| Step | What it checks | Needs |
+|---|---|---|
+| preflight | admin rights, WireGuard installed, TCP 51821 and 443 reachable, SSH can read the session log | |
+| build | `vertical_slice` (the app's own connect loop) and `test-client` | |
+| tests | `cargo test` for `vpn_core`, `desktop`, `handshake-server` | (`-SkipTests`) |
+| server rekey | `test-client` handshake (ML-KEM-768), then a `RekeyRequest` escalating to 1024 | |
+| app session | connects **through the relay**, `qrypt0` service Running, `ping 10.8.0.1` through the tunnel, every tick `tunnel up`, clean teardown (service removed) | **admin** |
+| server log | over SSH: `handshake` + `rekey` for the test-client session; `handshake` + `tunnel_up` for this laptop's key | |
+| recovery | restarts `wg-quick@wg0` mid-session; the app must recover on its own | **`-RecoveryTest`, asks YES first**: drops every tunnel |
+
+- **App rekeys:** these are chosen by the RL policy, so a short run may have
+  none. That shows as WARN "not observed", and the server-side rekey path is
+  still proven by the `test-client` step.
+- **No secrets in the output:** `test-client`'s throwaway private key and PSK
+  stay in memory and are never printed or saved. The log folder was checked
+  for this.
+- **Bug found while writing it:** `Start-Process -Wait` never returned after
+  `cargo build`. It waits for every descendant process, and MSVC's linker
+  leaves `mspdbsrv.exe` running. Fixed by waiting on cargo itself.
+
+Non-elevated run: every step that can run passes (tests 102 / 39 / 75 at the
+time).
+
+**Elevated run on the reference laptop (2026-11-30 23:47 local, eduroam):
+Verdict PASS** (0 fail, 2 warn, 2 skip):
+- the app connected through the relay at ML-KEM-512;
+- `WireGuardTunnel$qrypt0` was Running, and all 36 ticks reported `tunnel up`;
+- **`ping 10.8.0.1`: 108/108 replies, 0% loss, average 148 ms**;
+- teardown was clean (service removed);
+- the server log has `handshake` + `tunnel_up` for this laptop's persistent
+  key (`P3XAj3Qy…`) and `handshake` + `rekey` for the `test-client`
+  session.
+
+The warnings are the RL policy not choosing to rekey within 3 minutes. The
+skips are `-SkipTests` and the optional recovery step. During the run, the
+status page (http://10.8.0.1:8080/) showed the same peer `up` with live
+rx/tx and the events in order.
+
+### 2. Deployment automation and CI
+
+**`scripts/deploy.ps1`** is a one-command redeploy from Windows. It wraps
+`server/deploy/deploy-docker.sh`, which now:
+- refuses a dirty tree unless `-AllowDirty` is given;
+- bakes the commit into the image as the OCI `revision` label and
+  `QRYPT_BUILD_COMMIT`;
+- prunes superseded images;
+- runs a post-deploy check: both ports listening, the running image is this
+  commit, and a fresh `server_start` in the log (or the image is byte-identical
+  and the container was left running).
+
+A redeploy never restarts `wg0`, so connected tunnels survive it.
+
+**Incident during this week's deploys.** A second deploy shipped a **stale
+binary** with a **new** `CMD`:
+- **What happened:** the old binary didn't know `--status-bind`, so the
+  handshake server crash-looped for about 5 minutes. New handshakes were
+  refused from about 17:00 to 17:04:55 UTC. The relay and existing tunnels were
+  unaffected.
+- **Cause:** `tar` keeps the Windows file times, and the Dockerfile's cargo
+  cache mount compares times. A file edited shortly before the previous build
+  looked older than the cached artifact, so cargo didn't recompile.
+- **Fixes:**
+  - the deploy now touches every uploaded file, so the workspace crates always
+    rebuild;
+  - the post-deploy check caught the failure. Its "image unchanged" branch,
+    which had been fooled by the identical `-dirty` label, now compares image
+    IDs.
+
+**`.github/workflows/ci.yml`** runs on every push and PR, with read-only
+permissions, no secrets and no deploy step:
+- Linux: `vpn_core` and `handshake-server`;
+- Windows: `desktop` and `vpn_core`;
+- Python 3.12: `pytest`, with CPU-only torch, skipping `test_phase1.py`
+  because liboqs-python is not on PyPI.
+
+Deploying stays a manual `scripts\deploy.ps1`.
+
+### 3. ONNX workaround removed from the Docker image
+
+The server builds `vpn_core` with `default-features = false`, and
+`cargo tree -p handshake-server` now has **no `ort` and no C/C++ crate at
+all**. So `g++` was dropped from the builder and `libstdc++6` from the runtime.
+Debian trixie stays as the current stable, not as a requirement.
+
+Verified with real deploys:
+- `test-client` handshake plus a 768 → 1024 rekey against the new image;
+- `cargo test -p handshake-server` passes.
+
+### 4. Read-only status page (`status.rs`, new)
+
+`handshake-server --status-bind 10.8.0.1:8080` (now in the image's `CMD`)
+serves:
+- `GET /status.json`: health, server info and commit, per-peer tunnel state,
+  algorithm, WireGuard handshake age, rx/tx, rekeys, and the last 50 session
+  events;
+- `GET /healthz`;
+- `GET /`: a small HTML page that refreshes every 5 s, which doubles as a
+  demo screen.
+
+The schema is `PROTOCOL.md` Appendix C. Member 1's dashboard builds to it.
+
+How it stays private:
+- It is bound to the tunnel address and allowed by ufw **on wg0 only**.
+  Verified: port 8080 on the public IP is unreachable.
+- It runs on its own thread and retries the bind until wg0 exists, so it can
+  never take the handshake server down.
+- `--status-bind 0.0.0.0:…` is refused.
+- Every connection has a 3 s timeout.
+
+It **never shows `session_id`**. With the public key (which it does show), a
+session id is what a `RekeyRequest` is matched on, so publishing both would let
+any reader replace another client's PSK.
+
+`EventLog` gained a 100-record in-memory buffer for this.
+
+Tests: `tests/status.rs` (6) covers:
+- peers up / never;
+- the escalated algorithm after a rekey;
+- rx/tx counters;
+- event order;
+- **no session id anywhere in the output**;
+- `degraded` when `wg show` fails;
+- the bounded event buffer;
+- HTTP 200 / 404 / 405;
+- a silent client not blocking the page.
+
+### 5. `PROTOCOL.md` v1.1: a versioned spec
+
+The versioning rule:
+- **major** = wire `VER`, so every v1.x document describes byte-identical
+  handshakes;
+- **minor** = documentation or companion interfaces.
+
+v1.1 adds:
+- **Appendix A**, `wg-relay` transport v1: opening, keystream, frame format,
+  behaviour, and a **test vector**. The vector was computed independently in
+  Python and pinned by `relay::tests::keystream_matches_the_spec_vector`.
+- **Appendix B**, a session-log summary (`SESSION_LOG.md` stays normative).
+- **Appendix C**, the status page API.
+- **Appendix D**, a 9-step checklist for an independent (e.g. mobile)
+  client.
+
+The handshake bytes and `handshake-vectors.json` are unchanged.
+
+### 6. `server/deploy/status.sh` (+ `scripts/status.ps1`)
+
+A one-command, read-only server check with PASS/WARN/FAIL per item, which
+exits 1 on any FAIL. It covers:
+- **Containers:** running state, restart count, deployed commit.
+- **Listeners:** TCP 51821 and 443, UDP 51820, and the status page answering.
+- **WireGuard:** peers, with tunnels live in the last 180 s.
+- **Full-tunnel readiness:** `ip_forward` and NAT.
+- **ufw:** each required port, 8080 on wg0 only, and that 8080 is not open
+  more widely.
+- **Host:** disk, memory, and conntrack tuning.
+- **Session log, last 24 h:** event counts, distinct clients, last
+  `server_start`.
+
+Peers are shown by 8-character key prefixes only.
+
+### Tests
+
+| Suite | Count |
+|---|---|
+| `handshake-server` unit | 48 (+1 relay spec vector) |
+| handshake | 14 |
+| loadgen | 2 |
+| relay | 5 |
+| session_log | 7 |
+| status (new) | 6 |
+| `vpn_core` | 102 |
+| `desktop` | 39 |
+
+### Pending
+
+- **The `-RecoveryTest` variant.** It drops every live tunnel, so it needs
+  a time agreed with the team.
+- **Member 1's Week 11 tests** (installer, full tunnel). Deferred by Member 2
+  to after this work. The installer is blocked by Windows (unsigned): check
+  its SHA-256 with Member 1 before allowing it.
+- **First CI run on GitHub** after push.
+
 ## How to reproduce
 
 ```bash

@@ -90,6 +90,11 @@ campus Wi-Fi, ~300–500 ms ping and a few Mbit/s are normal.
 The config only routes `10.8.0.0/24` into the tunnel, so the rest of your
 internet is unaffected.
 
+While the tunnel is up, the server's status page is at
+**http://10.8.0.1:8080/**. It shows connected peers, which algorithm each one is
+using, and recent session events. The raw JSON is at `/status.json`
+(`PROTOCOL.md` Appendix C). It can't be reached from outside the tunnel.
+
 ## When you're done
 
 Deactivate the tunnel and stop the relay (Ctrl+C). Peers that stay idle for
