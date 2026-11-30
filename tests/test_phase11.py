@@ -132,3 +132,56 @@ def test_the_solved_policy_is_the_specification(library):
     assert r["disagree_with_spec"] == 0
     assert r["action_share"]["ML-KEM-512"] == 0.0
     assert r["min_q_margin"] >= 0.15 - 1e-9
+
+
+# ------------------------------------------- attempt 2: the key-age timer
+
+def test_a_due_key_is_rotated_by_the_gate_at_the_algorithm_in_force():
+    """RESPONSE_SPEC R4 as a client rule (retrain attempt 2): whatever the
+    policy says, a due key is rekeyed at the level in force."""
+    from client.rl_agent.decision_gate import DecisionGate, REASON_KEY_AGE
+    gate = DecisionGate(in_force=ACTION_NAMES.index("ML-KEM-768"))
+    wants_1024 = [0.0, 0.05, 0.95, 0.0]
+    d = gate.update(wants_1024, key_due=True)
+    assert d.rekey and not d.change_algorithm and d.reason == REASON_KEY_AGE
+    assert d.in_force == ACTION_NAMES.index("ML-KEM-768"), "the timer never escalates"
+
+
+def test_a_failing_timer_rekey_is_not_retried_every_tick():
+    from client.rl_agent.decision_gate import DecisionGate, REKEY_COOLDOWN_TICKS
+    gate = DecisionGate(in_force=1)
+    probs = [0.0, 1.0, 0.0, 0.0]
+    fired = [gate.update(probs, key_due=True).rekey for _ in range(REKEY_COOLDOWN_TICKS + 1)]
+    assert fired[0] and not any(fired[1:-1]) and fired[-1]
+
+
+def test_without_key_due_the_gate_is_unchanged():
+    from client.rl_agent.decision_gate import DecisionGate
+    a, b = DecisionGate(in_force=0), DecisionGate(in_force=0)
+    seq = [[0.1, 0.2, 0.7, 0.0]] * 4 + [[0.0, 0.0, 0.0, 1.0]] + [[0.9, 0.1, 0.0, 0.0]]
+    assert [a.update(p) for p in seq] == [b.update(p, key_due=False) for p in seq]
+
+
+def test_attempt_b_reward_ignores_key_age_and_never_wants_a_rekey():
+    s = _grid()
+    t = s.copy()
+    t[:, TIME_SINCE_REKEY] = np.random.default_rng(2).uniform(0, 1, len(t))
+    assert np.array_equal(W.action_rewards_w11b(s), W.action_rewards_w11b(t))
+    best = W.action_rewards_w11b(s).argmax(axis=1)
+    assert np.array_equal(best, [W.spec_action_b(x[THREAT]) for x in s])
+    assert REKEY_ACTION_IDX not in set(best)
+
+
+def test_attempt_b_world_rotates_the_key_at_the_cap_by_itself(library):
+    env = W.VPNEnvW11(episode_len=800, seed=4, library=library, attempt="b")
+    env.reset(seed=4)
+    env._ticks_since_rekey = 719
+    obs, *_ = env.step(ACTION_NAMES.index("ML-KEM-768"))
+    assert obs[TIME_SINCE_REKEY] == pytest.approx(1.0)
+    obs, *_ = env.step(ACTION_NAMES.index("ML-KEM-768"))
+    assert obs[TIME_SINCE_REKEY] == 0.0, "the timer rotated the due key"
+
+
+def test_boundary_episodes_stay_near_the_line():
+    seq = W.boundary_sequence(500, np.random.default_rng(0))
+    assert len(seq) == 500 and seq.min() >= 0.35 and seq.max() <= 0.65

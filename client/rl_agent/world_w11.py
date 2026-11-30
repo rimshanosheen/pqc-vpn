@@ -97,6 +97,47 @@ def spec_action(path_threat: float, age: float) -> int:
     return ACTION_NAMES.index("ML-KEM-1024" if path_threat >= PATH_EVIDENCE else "ML-KEM-768")
 
 
+# ------------------------------------------------- attempt 2 ("b") reward
+
+# Retrain attempt 1 failed (evaluation/RETRAIN_W11_RESULTS.md): the policy
+# couldn't learn "rekey exactly at the cap" (due states are 0.12% of
+# training). In attempt 2 the key-age rotation is a rule the client enforces
+# (decision gate, `key_due`), as WireGuard's own rekey timer is, and the
+# policy chooses only the KEM. Its reward therefore ignores key age, and
+# rekey-now is never the right answer: the timer rekeys, the policy doesn't.
+
+
+def action_rewards_w11b(states: np.ndarray) -> np.ndarray:
+    states = np.atleast_2d(np.asarray(states, dtype=np.float64))
+    need = required_security(states[:, THREAT])
+    cols = []
+    for a in range(N_ACTIONS):
+        if a == REKEY_ACTION_IDX:
+            cols.append(np.full(len(states), 1.0 - REKEY_COST - EARLY_REKEY_PENALTY))
+        else:
+            sec = ACTION_SECURITY[a]
+            cols.append(1.0
+                        - SHORTFALL_WEIGHT * np.maximum(0.0, need - sec)
+                        - OVERSHOOT_WEIGHT * np.maximum(0.0, sec - need))
+    return np.stack(cols, axis=1)
+
+
+def spec_action_b(path_threat: float) -> int:
+    """RESPONSE_SPEC R1/R2 for the policy; R4 is the client's timer."""
+    return ACTION_NAMES.index("ML-KEM-1024" if path_threat >= PATH_EVIDENCE else "ML-KEM-768")
+
+
+def boundary_sequence(length: int, rng, lo: float = 0.35, hi: float = 0.65) -> np.ndarray:
+    """Attempt 2 training aid: piecewise-constant path threat at levels
+    U(lo, hi), held 5-60 ticks each, the shape the held MitM score has.
+    Attempt 1 saw only 9.6% of ticks within 0.05 of the line and blurred it
+    by +/-0.02."""
+    out = []
+    while len(out) < length:
+        out += [rng.uniform(lo, hi)] * int(rng.integers(5, 61))
+    return np.array(out[:length])
+
+
 # ------------------------------------------------- trace-driven path threat
 
 # The Week 11 tuning set (evaluation/PREREGISTRATION_threat_fp_2.md section 3)
@@ -175,10 +216,19 @@ class VPNEnvW11(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, episode_len: int = 200, seed: int | None = None, *,
-                 library=None, attack_share: float = 0.5):
+                 library=None, attack_share: float = 0.5, attempt: str = "a",
+                 boundary_share: float = 0.0):
+        """`attempt="a"` is retrain attempt 1, unchanged. `"b"` (attempt 2):
+        reward `action_rewards_w11b`, and the key is rotated by the client's
+        timer when it reaches the cap (as the decision gate does live), not
+        by the policy. `boundary_share` of episodes use `boundary_sequence`."""
         super().__init__()
+        if attempt not in ("a", "b"):
+            raise ValueError(f"attempt must be 'a' or 'b', got {attempt!r}")
         self.episode_len = episode_len
         self.attack_share = attack_share
+        self.attempt = attempt
+        self.boundary_share = boundary_share
         self.observation_space = spaces.Box(0.0, 1.0, shape=(STATE_DIM,), dtype=np.float32)
         self.action_space = spaces.Discrete(N_ACTIONS)
         self._rng = np.random.default_rng(seed)
@@ -191,6 +241,8 @@ class VPNEnvW11(gym.Env):
     def _threat_sequence(self) -> np.ndarray:
         """Whole recorded runs, chained from a random offset, until the
         episode is covered. Never splices inside a run except at its start."""
+        if self.boundary_share > 0.0 and self._rng.random() < self.boundary_share:
+            return boundary_sequence(self.episode_len + 1, self._rng)
         pool = self._injected if self._rng.random() < self.attack_share else self._benign
         seq, need = [], self.episode_len + 1
         first = pool[self._rng.integers(len(pool))]
@@ -221,8 +273,13 @@ class VPNEnvW11(gym.Env):
     def step(self, action_idx: int):
         assert self.action_space.contains(action_idx)
         obs = self._observe()
-        reward = float(action_rewards_w11(obs[None, :])[0, action_idx])
-        self._ticks_since_rekey = 0 if action_idx == REKEY_ACTION_IDX else self._ticks_since_rekey + 1
+        if self.attempt == "a":
+            reward = float(action_rewards_w11(obs[None, :])[0, action_idx])
+            rotated = action_idx == REKEY_ACTION_IDX
+        else:
+            reward = float(action_rewards_w11b(obs[None, :])[0, action_idx])
+            rotated = action_idx == REKEY_ACTION_IDX or obs[TIME_SINCE_REKEY] >= AGE_DUE
+        self._ticks_since_rekey = 0 if rotated else self._ticks_since_rekey + 1
         # The dimensions the reward ignores wander, so nothing is learned from them.
         for d in (CPU_LOAD, RAM_AVAIL, LATENCY, UPLOAD):
             self._state[d] = np.clip(self._state[d] + self._rng.normal(0.0, 0.05), 0.0, 1.0)
