@@ -121,9 +121,14 @@ impl DeviceState for SysinfoDeviceState {
             .lock()
             .expect("sysinfo Networks mutex poisoned");
 
-        let names: Vec<&str> = networks.keys().map(String::as_str).collect();
+        let interfaces: Vec<(&str, u64)> = networks
+            .iter()
+            .map(|(name, data)| {
+                (name.as_str(), data.total_received() + data.total_transmitted())
+            })
+            .collect();
 
-        classify_connection_type(&names)
+        classify_connection_type(&interfaces)
     }
 }
 
@@ -152,95 +157,180 @@ fn ping_once(target: &str) -> Option<Duration> {
     }
 }
 
-/// Best-effort classification from active interface names — same
-/// substring heuristics as `state_observer.py::_connection_type`, adapted
-/// to the collapsed `ConnectionType` (core treats Wi-Fi and "unknown" as
-/// the same score, so both map to [`ConnectionType::WifiOrUnknown`]).
+/// Best-effort classification from `(interface name, total bytes)` pairs,
+/// adapted to the collapsed `ConnectionType` (core treats Wi-Fi and
+/// "unknown" as the same score, so both map to
+/// [`ConnectionType::WifiOrUnknown`]).
 ///
-/// A pure function of the interface name list so it is testable without
-/// touching real hardware. `sysinfo`'s `Networks` does not expose a
-/// reliable "is this interface up" flag the way `psutil.net_if_stats`
-/// does, so unlike the Python original this checks every interface
-/// `sysinfo` reports rather than only the active ones — a known,
-/// documented simplification, not a silent behavior change.
-fn classify_connection_type(interface_names: &[&str]) -> ConnectionType {
-    let lowered: Vec<String> = interface_names.iter().map(|n| n.to_lowercase()).collect();
-
-    if lowered
+/// The name patterns follow `state_observer.py::_connection_type`, with
+/// two fixes for Windows found in Member 2's live runs:
+/// - Names are compared with punctuation and spaces removed, so Windows'
+///   `Wi-Fi` matches `wifi` (before, it matched nothing and only fell
+///   through to the default).
+/// - Instead of "any interface name matches", the **busiest** recognised,
+///   non-virtual interface decides. `sysinfo` has no "is up" flag, and
+///   Windows lists idle adapters such as VirtualBox's host-only
+///   `Ethernet 2` or WSL's `vEthernet (WSL)`. Under the old rule those made
+///   a Wi-Fi laptop "wired".
+///
+/// When traffic ties (for example, no traffic yet), the Python check order
+/// decides: Wi-Fi, then wired, then cellular. With nothing recognised the
+/// answer is `WifiOrUnknown`, as before.
+fn classify_connection_type(interfaces: &[(&str, u64)]) -> ConnectionType {
+    interfaces
         .iter()
-        .any(|n| n.contains("wl") || n.contains("wifi") || n.contains("wlan"))
-    {
-        return ConnectionType::WifiOrUnknown;
-    }
+        .filter(|(name, _)| !is_virtual_interface(name))
+        .filter_map(|(name, bytes)| interface_kind(name).map(|kind| (kind, *bytes)))
+        .max_by_key(|&(kind, bytes)| (bytes, tie_priority(kind)))
+        .map_or(ConnectionType::WifiOrUnknown, |(kind, _)| kind)
+}
 
-    if lowered
-        .iter()
-        .any(|n| (n.starts_with("en") || n.starts_with("eth")) && !n.contains("wl"))
-    {
-        return ConnectionType::Wired;
+fn tie_priority(kind: ConnectionType) -> u8 {
+    match kind {
+        ConnectionType::WifiOrUnknown => 2,
+        ConnectionType::Wired => 1,
+        ConnectionType::Cellular => 0,
     }
+}
 
-    if lowered.iter().any(|n| n.contains("cellular") || n.contains("wwan")) {
-        return ConnectionType::Cellular;
+/// The physical medium a name suggests, or `None` if it doesn't say.
+fn interface_kind(name: &str) -> Option<ConnectionType> {
+    let n: String = name
+        .to_lowercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+
+    if n.starts_with("wl") || n.contains("wifi") || n.contains("wlan") || n.contains("wireless") {
+        Some(ConnectionType::WifiOrUnknown)
+    } else if n.contains("cellular") || n.contains("wwan") || n.contains("mobilebroadband") {
+        Some(ConnectionType::Cellular)
+    } else if n.starts_with("en") || n.starts_with("eth") {
+        Some(ConnectionType::Wired)
+    } else {
+        None
     }
+}
 
-    ConnectionType::WifiOrUnknown
+/// Adapters that never carry the uplink: hypervisor/container bridges,
+/// loopback, Bluetooth PAN, VPN tunnels (including our own `qrypt0`), and
+/// Windows' WAN miniports and transition pseudo-interfaces.
+fn is_virtual_interface(name: &str) -> bool {
+    const CONTAINS: &[&str] = &[
+        "vethernet", "virtualbox", "vbox", "vmware", "vmnet", "hyper-v", "wsl", "docker",
+        "virbr", "loopback", "bluetooth", "tailscale", "zerotier", "wireguard", "qrypt",
+        "kernel debug", "miniport", "teredo", "isatap", "6to4", "pseudo",
+    ];
+    const STARTS: &[&str] = &["veth", "br-", "tun", "tap", "utun", "local area connection*"];
+
+    let n = name.to_lowercase();
+    // `lo`, `lo0`, ... (Linux/macOS loopback), but not e.g. `local ...`
+    let loopback = n.strip_prefix("lo").is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()));
+    loopback
+        || CONTAINS.iter().any(|p| n.contains(p))
+        || STARTS.iter().any(|p| n.starts_with(p))
 }
 
 #[cfg(test)]
 mod tests {
     use super::{classify_connection_type, ping_once};
 
+    use super::{interface_kind, is_virtual_interface, ConnectionType};
+
+    /// Names only, no traffic: the tie-break order decides.
+    fn idle(names: &[&'static str]) -> Vec<(&'static str, u64)> {
+        names.iter().map(|n| (*n, 0)).collect()
+    }
+
     #[test]
     fn wifi_interface_name_is_detected() {
-        assert_eq!(
-            classify_connection_type(&["wlan0"]),
-            super::ConnectionType::WifiOrUnknown
-        );
-        assert_eq!(
-            classify_connection_type(&["Wi-Fi"]),
-            super::ConnectionType::WifiOrUnknown
-        );
+        for name in ["wlan0", "wlp2s0", "Wi-Fi", "Wi-Fi 2", "WiFi", "Wireless Network Connection"] {
+            assert_eq!(interface_kind(name), Some(ConnectionType::WifiOrUnknown), "{name}");
+        }
+        assert_eq!(classify_connection_type(&idle(&["Wi-Fi"])), ConnectionType::WifiOrUnknown);
     }
 
     #[test]
     fn wired_interface_name_is_detected() {
-        assert_eq!(
-            classify_connection_type(&["eth0"]),
-            super::ConnectionType::Wired
-        );
-        assert_eq!(
-            classify_connection_type(&["Ethernet"]),
-            super::ConnectionType::Wired
-        );
+        for name in ["eth0", "enp0s31f6", "en0", "Ethernet", "Ethernet 2"] {
+            assert_eq!(interface_kind(name), Some(ConnectionType::Wired), "{name}");
+        }
+        assert_eq!(classify_connection_type(&idle(&["Ethernet"])), ConnectionType::Wired);
     }
 
     #[test]
     fn cellular_interface_name_is_detected() {
+        assert_eq!(classify_connection_type(&idle(&["wwan0"])), ConnectionType::Cellular);
         assert_eq!(
-            classify_connection_type(&["wwan0"]),
-            super::ConnectionType::Cellular
+            classify_connection_type(&idle(&["Cellular"])),
+            ConnectionType::Cellular
         );
     }
 
     #[test]
-    fn wifi_takes_priority_over_wired_when_both_present() {
+    fn wifi_takes_priority_over_wired_when_traffic_ties() {
         // Matches state_observer.py's check order: Wi-Fi is checked first.
         assert_eq!(
-            classify_connection_type(&["eth0", "wlan0"]),
-            super::ConnectionType::WifiOrUnknown
+            classify_connection_type(&idle(&["eth0", "wlan0"])),
+            ConnectionType::WifiOrUnknown
         );
+    }
+
+    #[test]
+    fn a_wifi_laptop_with_hypervisor_adapters_is_not_wired() {
+        // Member 2's report: VirtualBox/WSL adapters named "...Ethernet..."
+        // made every such Windows laptop read CONN_TYPE = 0.00 on Wi-Fi.
+        let laptop = [
+            ("Wi-Fi", 900_000_000),
+            ("Ethernet 2", 40_000), // VirtualBox host-only, by its default name
+            ("vEthernet (WSL)", 2_000_000),
+            ("VirtualBox Host-Only Network", 30_000),
+            ("Ethernet (Kernel Debugger)", 0),
+            ("Bluetooth Network Connection", 0),
+            ("Local Area Connection* 1", 0),
+            ("qrypt0", 5_000_000),
+        ];
+        assert_eq!(classify_connection_type(&laptop), ConnectionType::WifiOrUnknown);
+    }
+
+    #[test]
+    fn the_busiest_real_interface_decides() {
+        // A docked laptop: Wi-Fi associated but idle, the cable carries traffic.
+        assert_eq!(
+            classify_connection_type(&[("Wi-Fi", 3_000), ("Ethernet", 800_000_000)]),
+            ConnectionType::Wired
+        );
+        assert_eq!(
+            classify_connection_type(&[("eth0", 10), ("wwan0", 50_000)]),
+            ConnectionType::Cellular
+        );
+    }
+
+    #[test]
+    fn virtual_and_tunnel_adapters_are_ignored() {
+        for name in [
+            "lo", "lo0", "docker0", "veth12ab", "br-3f2a", "virbr0", "vEthernet (WSL)",
+            "vEthernet (Default Switch)", "VMware Network Adapter VMnet8", "tun0", "utun3",
+            "qrypt0", "Teredo Tunneling Pseudo-Interface", "Local Area Connection* 8",
+        ] {
+            assert!(is_virtual_interface(name), "{name}");
+        }
+        for name in ["Wi-Fi", "Ethernet", "eth0", "wlan0", "Local Area Connection"] {
+            assert!(!is_virtual_interface(name), "{name}");
+        }
     }
 
     #[test]
     fn unrecognized_or_empty_interface_list_defaults_to_wifi_or_unknown() {
         assert_eq!(
-            classify_connection_type(&["lo", "docker0"]),
-            super::ConnectionType::WifiOrUnknown
+            classify_connection_type(&idle(&["lo", "docker0"])),
+            ConnectionType::WifiOrUnknown
         );
+        assert_eq!(classify_connection_type(&[]), ConnectionType::WifiOrUnknown);
+        // Only virtual "Ethernet"s present: still not wired.
         assert_eq!(
-            classify_connection_type(&[]),
-            super::ConnectionType::WifiOrUnknown
+            classify_connection_type(&[("vEthernet (WSL)", 1_000_000)]),
+            ConnectionType::WifiOrUnknown
         );
     }
 

@@ -2304,7 +2304,45 @@ anything.
   intended. A misplaced relay field and the sparkline's width were fixed
   after that check.
 - Not yet seen inside the real Tauri window against the droplet; that check
-  goes with the Week 9 WireGuard check above.
+  goes with the Week 9 WireGuard check above. (Now done, see below.)
+
+### Live GUI test on Member 2's laptop (2026-11-30): passed
+
+- **Connect** (app run as administrator) brought `qrypt0` up through the
+  relay, and `ping` worked. **Disconnect** removed the tunnel service and
+  cut traffic.
+- **Server:** the GUI's own persistent key (`YxB/xr94…`) was at `10.8.0.5`,
+  logging `handshake` → `tunnel_up`, with about 11 KiB each way.
+- **Without admin rights**, Connect fails with the intended message
+  ("not permitted … run the app as administrator"). An installer build
+  should request elevation through the Windows manifest. Doing that now
+  would break `npm run tauri dev` from an ordinary terminal.
+
+**Fixed: Wi-Fi laptops classified as wired (reported by Member 2).**
+`device_state::classify_connection_type` didn't recognise Windows' `Wi-Fi`
+(because of the hyphen), and it returned "wired" if *any* interface name
+began with `en`/`eth`. On a Windows laptop with VirtualBox or WSL adapters
+(`Ethernet 2`, `vEthernet (WSL)`), that gave `CONN_TYPE = 0.00` on Wi-Fi.
+The new rules:
+- Names are compared with punctuation removed.
+- Virtual adapters are ignored: hypervisors, containers, loopback,
+  Bluetooth, VPN tunnels including `qrypt0`, and WAN miniports.
+- The **busiest** remaining interface (total bytes) decides. When traffic
+  ties, the order is Wi-Fi, then wired, then cellular, as in Python.
+- Desktop tests: 33/33 (3 new).
+- **For Member 3:** `state_observer.py::_connection_type` has the same
+  `Wi-Fi` miss. It doesn't matter on Linux, but it does on any Windows
+  capture.
+
+**Open, for Member 2: key `p1me/2qY…`, 760 handshakes with no tunnel.** It
+is not from this track's laptop. The two identities here are `hvTrsQ9p…`
+(`vertical_slice`) and `Tk/Hjx5v…` (the GUI), and nothing on it is running.
+The client code also can't produce that pattern: a failed connect ends the
+session without retrying, and recovery retries are at least 30 s apart
+with backoff, never about 3 s. The `src` field of those `handshake` events
+in the session log will identify the machine. This laptop's public address
+is `111.68.99.90`. One candidate to rule out: a script running
+`test-client --wg-key` in a loop.
 
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
