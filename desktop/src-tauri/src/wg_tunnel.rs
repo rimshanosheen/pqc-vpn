@@ -195,13 +195,58 @@ impl WgTunnel {
         p.to_string_lossy().into_owned()
     }
 
+    /// The Windows service name WireGuard gives a tunnel.
+    fn service_name(&self) -> String {
+        format!("WireGuardTunnel${}", self.name)
+    }
+
+    /// Whether Windows still has the tunnel service (`sc query` succeeds
+    /// only for an existing service).
+    fn service_exists(&self) -> bool {
+        self.runner
+            .run(Path::new("sc.exe"), &["query".into(), self.service_name()])
+            .is_ok_and(|o| o.success)
+    }
+
+    /// `/uninstalltunnelservice`, then wait until the service is really gone.
+    ///
+    /// Live finding (Member 2's reboot test, 2026-11-30): the uninstall
+    /// returns before Windows has stopped and deleted the service, so an
+    /// install straight after it failed with "Tunnel already installed and
+    /// running", and then the uninstall finished, leaving no tunnel at all.
+    fn uninstall_and_wait(&self, wireguard: &Path) -> Result<(), TunnelError> {
+        let result = self.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]).map(|_| ());
+        for _ in 0..60 {
+            if !self.service_exists() {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        result.and(Err(TunnelError::Backend(format!(
+            "the {} service was still present 15 s after uninstalling it",
+            self.service_name()
+        ))))
+    }
+
     fn interface_up(&self) -> Result<(), TunnelError> {
         let conf = Self::arg(&self.conf_path());
         match &self.tools {
             Tools::Windows { wireguard, wg } => {
-                // A tunnel service left over from a crash would block the install.
-                let _ = self.runner.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]);
-                self.run(wireguard, &["/installtunnelservice".into(), conf])?;
+                // A tunnel service left over from a crash, or from the
+                // session we're replacing, would block the install.
+                if self.service_exists() {
+                    let _ = self.uninstall_and_wait(wireguard);
+                }
+                let install = || self.run(wireguard, &["/installtunnelservice".into(), conf.clone()]);
+                if let Err(e) = install() {
+                    // Still racing a service that is on its way out: wait
+                    // for it to go, then try once more.
+                    if !e.to_string().to_lowercase().contains("already installed") {
+                        return Err(e);
+                    }
+                    let _ = self.uninstall_and_wait(wireguard);
+                    install()?;
+                }
                 // The service starts asynchronously; `wg set` fails until
                 // the interface exists, so wait for it.
                 let mut last = String::new();
@@ -215,7 +260,7 @@ impl WgTunnel {
                 }
                 // Don't leave a service behind that points at a config we
                 // are about to delete.
-                let _ = self.runner.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]);
+                let _ = self.uninstall_and_wait(wireguard);
                 Err(TunnelError::InterfaceUnavailable(format!(
                     "the {} tunnel service was installed but the interface did not appear within 20 s \
                      (last `wg show`: {last}); the WireGuard app's Log tab says why the service stopped",
@@ -231,9 +276,9 @@ impl WgTunnel {
 
     fn interface_down(&self) -> Result<(), TunnelError> {
         match &self.tools {
-            Tools::Windows { wireguard, .. } => {
-                self.run(wireguard, &["/uninstalltunnelservice".into(), self.name.clone()]).map(|_| ())
-            }
+            // Wait for the service to be gone, so a reconnect right after
+            // a disconnect doesn't collide with it.
+            Tools::Windows { wireguard, .. } => self.uninstall_and_wait(wireguard),
             Tools::Unix { wg_quick, .. } => {
                 self.run(wg_quick, &["down".into(), Self::arg(&self.conf_path())]).map(|_| ())
             }
@@ -392,12 +437,17 @@ mod tests {
 
     /// Records every command, answers from a script, and snapshots the
     /// config / PSK file each command could see.
+    /// Also models the Windows service manager: after an uninstall the
+    /// service lingers for `linger` more `sc query` calls, and an install
+    /// while it exists fails the way WireGuard does.
     #[derive(Clone, Default)]
     struct FakeRunner {
         calls: Arc<Mutex<Vec<(String, Vec<String>)>>>,
         seen_files: Arc<Mutex<Vec<String>>>,
         deny: bool,
         handshake_line: Arc<Mutex<String>>,
+        linger: u32,
+        service: Arc<Mutex<(bool, u32)>>,
     }
 
     impl FakeRunner {
@@ -417,6 +467,21 @@ mod tests {
             }
             if self.deny {
                 return Ok(CmdOutput { success: false, stdout: String::new(), stderr: "Access is denied.".into() });
+            }
+            let fail = |msg: &str| Ok(CmdOutput { success: false, stdout: String::new(), stderr: msg.into() });
+            {
+                let mut svc = self.service.lock().unwrap();
+                match args.first().map(String::as_str) {
+                    Some("/installtunnelservice") if svc.0 || svc.1 > 0 => {
+                        return fail("Error: Tunnel already installed and running");
+                    }
+                    Some("/installtunnelservice") => svc.0 = true,
+                    Some("/uninstalltunnelservice") if svc.0 => *svc = (false, self.linger),
+                    Some("query") if svc.0 => {}
+                    Some("query") if svc.1 > 0 => svc.1 -= 1,
+                    Some("query") => return fail("The specified service does not exist as an installed service."),
+                    _ => {}
+                }
             }
             let stdout = if args.last().is_some_and(|a| a == "latest-handshakes") {
                 self.handshake_line.lock().unwrap().clone()
@@ -487,12 +552,42 @@ mod tests {
         let calls = runner.calls();
         let server = B64.encode([0x5a; 32]);
         let conf_s = conf.to_string_lossy();
-        assert_eq!(calls[0], "wireguard.exe /uninstalltunnelservice qrypt0");
+        assert_eq!(calls[0], "sc.exe query WireGuardTunnel$qrypt0", "nothing left over, so no uninstall");
         assert_eq!(calls[1], format!("wireguard.exe /installtunnelservice {conf_s}"));
         assert_eq!(calls[2], "wg.exe show qrypt0");
         assert!(calls[3].starts_with(&format!("wg.exe set qrypt0 peer {server} preshared-key ")));
         assert_eq!(calls[4], "wireguard.exe /uninstalltunnelservice qrypt0");
+        assert_eq!(calls[5], "sc.exe query WireGuardTunnel$qrypt0", "teardown waits for the service to go");
+        assert_eq!(calls.len(), 6);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Member 2's reboot test (2026-11-30): reinstalling right after an
+    /// uninstall hit "Tunnel already installed and running", because the
+    /// old service was still being removed. Reconfiguring must wait for it
+    /// and end with the tunnel installed.
+    #[test]
+    fn reconfiguring_waits_for_the_old_service_to_go() {
+        let dir = temp_dir("race");
+        let runner = FakeRunner { linger: 3, ..FakeRunner::default() };
+        let t = tunnel(&dir, windows_tools(), &runner, None);
+        t.bring_up(&config(1)).unwrap();
+        t.bring_up(&config(2)).expect("second bring_up survives the lingering service");
+        assert!(runner.service.lock().unwrap().0, "the tunnel service is installed at the end");
+        assert!(t.status().unwrap().up);
+        let installs = runner.calls().iter().filter(|c| c.contains("/installtunnelservice")).count();
+        assert_eq!(installs, 2, "no failed install attempt in between");
+
+        // A stray service from a crash that is still being removed: the
+        // first bring_up waits it out instead of failing.
+        let dir2 = temp_dir("race2");
+        let stray = FakeRunner { linger: 2, ..FakeRunner::default() };
+        *stray.service.lock().unwrap() = (false, 2);
+        let t2 = tunnel(&dir2, windows_tools(), &stray, None);
+        t2.bring_up(&config(1)).expect("installs once the stray service is gone");
+        assert!(stray.service.lock().unwrap().0);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir2);
     }
 
     #[test]
@@ -535,7 +630,8 @@ mod tests {
         impl Runner for NoInterface {
             fn run(&self, _: &Path, args: &[String]) -> io::Result<CmdOutput> {
                 self.0.lock().unwrap().push(args.join(" "));
-                let missing = args.first().is_some_and(|a| a == "show");
+                // No interface ever appears, and `sc query` finds no service.
+                let missing = args.first().is_some_and(|a| a == "show" || a == "query");
                 Ok(CmdOutput {
                     success: !missing,
                     stdout: String::new(),
@@ -548,7 +644,12 @@ mod tests {
         let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), Box::new(runner.clone()));
         let err = t.bring_up(&config(1)).unwrap_err().to_string();
         assert!(err.contains("Unable to access interface"), "{err}");
-        assert_eq!(runner.0.lock().unwrap().last().unwrap(), "/uninstalltunnelservice qrypt0");
+        let calls = runner.0.lock().unwrap().clone();
+        let last_show = calls.iter().rposition(|c| c.starts_with("show")).unwrap();
+        assert!(
+            calls[last_show..].iter().any(|c| c == "/uninstalltunnelservice qrypt0"),
+            "the half-installed service is removed: {calls:?}"
+        );
         assert!(!dir.join("qrypt0.conf").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

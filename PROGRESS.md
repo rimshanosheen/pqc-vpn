@@ -2153,7 +2153,80 @@ covered below.
   installed. It now uninstalls the service, waits 20 s instead of 10, and
   puts `wg show`'s last error in the message (new test:
   `an_interface_that_never_appears_is_uninstalled`, desktop now 29/29).
-- The recovery path against a real droplet reboot.
+- The recovery path against a real droplet reboot. (Now done, see below.)
+
+### Live test on Member 2's laptop (2026-11-30)
+
+Member 2 ran the app on their Windows 11 laptop (admin PowerShell, branch
+at `137fec0`), with the server-side checks done on the droplet.
+
+**Test 1, normal session (24 ticks): passed. This is the Week 9 checkpoint.**
+- **Client:** the relay started, the PQC handshake ran at ML-KEM-512,
+  `qrypt0` came up at `10.8.0.3`, all 24 ticks reported `tunnel up`, and
+  the session tore down cleanly.
+- **Ping:** `ping 10.8.0.1` got **60/60 replies, 0% loss, about 140 ms**
+  through the relay.
+- **Server:** `wg show` listed this track's persistent key (`P3XAj…`) at
+  `10.8.0.3`, with endpoint `127.0.0.1` (that is, via the relay), doing
+  real WireGuard handshakes. The session log recorded `handshake` →
+  `tunnel_up` → `tunnel_down`, with 7,540 bytes received through the
+  tunnel.
+- **Correction to my own test instructions:** a tunnel installed with
+  `/installtunnelservice` does **not** appear in the WireGuard app's
+  Tunnels tab. `Get-Service WireGuardTunnel*` shows it instead
+  (`WireGuardTunnel$qrypt0`, Running).
+
+**Test 2, server restart mid-session (90 ticks): failed, for three reasons,
+all fixed since.**
+- **What happened:** `wg-quick@wg0` was restarted on the droplet, which
+  left it with no peers. The app detected the dead tunnel on schedule
+  (tick 36, about 3 min after the last WireGuard handshake), and its
+  recovery handshake worked on the server side (new session, same key,
+  peer reinstalled). Locally, though, reinstalling the tunnel service
+  failed (`Tunnel already installed and running`), the service ended up
+  gone, and ticks 37–90 all showed `tunnel DOWN … unchanged`, with no
+  retry.
+- **Root causes** (Member 2's analysis, confirmed):
+  1. **Recovery reinstalled the tunnel when only the PSK had changed.**
+     The interface was still up and the server kept our address.
+  2. **Uninstall/install race.** `/uninstalltunnelservice` returns before
+     Windows has removed the service, so the install straight after it
+     collided with the old one; then the uninstall completed, leaving
+     nothing.
+  3. **No retry.** After that failure the tunnel reported down with no
+     handshake age. `recovery_due` only counted "handshake too old" as
+     dead, so a tunnel that was missing entirely was never retried.
+- **Fixes:**
+  1. `core::session::recover` hot-swaps the PSK (`rotate_psk`, exactly
+     like a rekey) when the tunnel is still up and the address is
+     unchanged. It reconfigures from scratch only for a down tunnel or a
+     new address.
+  2. `WgTunnel` on Windows now waits until `sc query
+     WireGuardTunnel$qrypt0` says the service is gone (up to 15 s) after
+     every uninstall, including tear-down, so a quick reconnect can't
+     collide either. If an install still reports "already installed", it
+     waits and tries once more.
+  3. A tunnel that is **down** counts as dead. Failed recoveries are
+     retried with backoff (30 s, 60 s, 120 s, …, capped at 5 min), and
+     the backoff resets after a success.
+- **New tests:**
+  - `a_tunnel_left_down_by_a_failed_recovery_is_retried` replays Member
+    2's failure through the real server handler.
+  - `a_dead_tunnel_is_recovered_by_swapping_the_psk` checks that no
+    reinstall happens and the address is kept.
+  - `recovery_backs_off_and_needs_a_known_handshake_age` checks the
+    30/60/120 s backoff.
+  - `reconfiguring_waits_for_the_old_service_to_go`: the fake runner now
+    models the Windows service lingering after an uninstall and rejecting
+    an install while it does.
+- **Results:** `vpn_core` 100/100. The reboot test is to be re-run on
+  Member 2's laptop.
+
+**For Member 3, also seen in these runs:** on ordinary Wi-Fi, the threat
+score repeatedly hit 1.000 ANOMALOUS from system-wide TCP retransmits, and
+the policy stayed on ML-KEM-512 with p = 1.00 throughout. This is the same
+behaviour as Week 8, and matches the retransmit "measurement-surface gap"
+in your Week 9 notes.
 
 ## Week 10 (Member 1 track, 2026-11-29) — React dashboard
 
