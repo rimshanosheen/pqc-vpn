@@ -121,10 +121,13 @@ impl DeviceState for SysinfoDeviceState {
             .lock()
             .expect("sysinfo Networks mutex poisoned");
 
-        let interfaces: Vec<(&str, u64)> = networks
+        let mut os = adapter_info();
+        let interfaces: Vec<Iface> = networks
             .iter()
-            .map(|(name, data)| {
-                (name.as_str(), data.total_received() + data.total_transmitted())
+            .map(|(name, data)| Iface {
+                name: name.clone(),
+                bytes: data.total_received() + data.total_transmitted(),
+                os: os.remove(name),
             })
             .collect();
 
@@ -157,32 +160,165 @@ fn ping_once(target: &str) -> Option<Duration> {
     }
 }
 
-/// Best-effort classification from `(interface name, total bytes)` pairs,
-/// adapted to the collapsed `ConnectionType` (core treats Wi-Fi and
-/// "unknown" as the same score, so both map to
+/// One network interface as the classifier sees it.
+#[derive(Debug, Clone, Default)]
+struct Iface {
+    /// `sysinfo`'s name; on Windows, the adapter's friendly name (`Wi-Fi`).
+    name: String,
+    /// Total bytes received + sent; the busiest real interface decides.
+    bytes: u64,
+    /// What the OS says about the adapter, where it says anything
+    /// (Windows only; `None` elsewhere).
+    os: Option<AdapterInfo>,
+}
+
+/// From Windows' `GetAdaptersAddresses`.
+#[derive(Debug, Clone, Default)]
+struct AdapterInfo {
+    /// The driver's description, e.g. `VirtualBox Host-Only Ethernet Adapter`.
+    description: String,
+    /// IANA ifType: 6 Ethernet, 71 IEEE 802.11, 243/244 WWAN, 24 loopback,
+    /// 131 tunnel.
+    if_type: u32,
+    up: bool,
+}
+
+const IF_TYPE_ETHERNET: u32 = 6;
+const IF_TYPE_IEEE80211: u32 = 71;
+const IF_TYPE_SOFTWARE_LOOPBACK: u32 = 24;
+const IF_TYPE_TUNNEL: u32 = 131;
+const IF_TYPE_WWANPP: u32 = 243;
+const IF_TYPE_WWANPP2: u32 = 244;
+
+/// Best-effort classification, adapted to the collapsed `ConnectionType`
+/// (core treats Wi-Fi and "unknown" as the same score, so both map to
 /// [`ConnectionType::WifiOrUnknown`]).
 ///
 /// The name patterns follow `state_observer.py::_connection_type`, with
-/// two fixes for Windows found in Member 2's live runs:
+/// fixes for Windows found in Member 2's live runs:
 /// - Names are compared with punctuation and spaces removed, so Windows'
 ///   `Wi-Fi` matches `wifi` (before, it matched nothing and only fell
 ///   through to the default).
 /// - Instead of "any interface name matches", the **busiest** recognised,
-///   non-virtual interface decides. `sysinfo` has no "is up" flag, and
-///   Windows lists idle adapters such as VirtualBox's host-only
-///   `Ethernet 2` or WSL's `vEthernet (WSL)`. Under the old rule those made
+///   non-virtual interface decides. Under the old rule, idle adapters such
+///   as VirtualBox's host-only `Ethernet 2` or WSL's `vEthernet (WSL)` made
 ///   a Wi-Fi laptop "wired".
+/// - Where Windows says more than the name, that wins. A down adapter is
+///   skipped. An adapter is virtual if its *description* says so (a
+///   VirtualBox adapter can be named plain `Ethernet`), and its type comes
+///   from the interface type (802.11 = Wi-Fi, WWAN = cellular) before the
+///   name.
 ///
 /// When traffic ties (for example, no traffic yet), the Python check order
 /// decides: Wi-Fi, then wired, then cellular. With nothing recognised the
 /// answer is `WifiOrUnknown`, as before.
-fn classify_connection_type(interfaces: &[(&str, u64)]) -> ConnectionType {
+fn classify_connection_type(interfaces: &[Iface]) -> ConnectionType {
     interfaces
         .iter()
-        .filter(|(name, _)| !is_virtual_interface(name))
-        .filter_map(|(name, bytes)| interface_kind(name).map(|kind| (kind, *bytes)))
+        .filter(|i| i.os.as_ref().is_none_or(|os| os.up))
+        .filter(|i| !is_virtual(i))
+        .filter_map(|i| kind_of(i).map(|kind| (kind, i.bytes)))
         .max_by_key(|&(kind, bytes)| (bytes, tie_priority(kind)))
         .map_or(ConnectionType::WifiOrUnknown, |(kind, _)| kind)
+}
+
+fn is_virtual(i: &Iface) -> bool {
+    is_virtual_interface(&i.name)
+        || i.os.as_ref().is_some_and(|os| {
+            matches!(os.if_type, IF_TYPE_SOFTWARE_LOOPBACK | IF_TYPE_TUNNEL)
+                || is_virtual_description(&os.description)
+        })
+}
+
+fn kind_of(i: &Iface) -> Option<ConnectionType> {
+    let by_type = i.os.as_ref().and_then(|os| match os.if_type {
+        IF_TYPE_IEEE80211 => Some(ConnectionType::WifiOrUnknown),
+        IF_TYPE_WWANPP | IF_TYPE_WWANPP2 => Some(ConnectionType::Cellular),
+        _ => None,
+    });
+    by_type.or_else(|| interface_kind(&i.name)).or_else(|| {
+        let os = i.os.as_ref()?;
+        interface_kind(&os.description)
+            .or((os.if_type == IF_TYPE_ETHERNET).then_some(ConnectionType::Wired))
+    })
+}
+
+/// Adapter descriptions of virtual NICs. Physical adapters' descriptions
+/// name the chip ("Intel(R) Wi-Fi 6 AX201", "Realtek PCIe GbE Family
+/// Controller"); virtual ones say what they are.
+fn is_virtual_description(description: &str) -> bool {
+    const CONTAINS: &[&str] =
+        &["virtual", "host-only", "tap-windows", "wintun", "npcap", "loopback", "vpn"];
+    let d = description.to_lowercase();
+    is_virtual_interface(description) || CONTAINS.iter().any(|p| d.contains(p))
+}
+
+/// Friendly name → adapter facts, from `GetAdaptersAddresses`.
+#[cfg(windows)]
+fn adapter_info() -> std::collections::HashMap<String, AdapterInfo> {
+    use std::collections::HashMap;
+    use windows_sys::core::PWSTR;
+    use windows_sys::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, NO_ERROR};
+    use windows_sys::Win32::NetworkManagement::IpHelper::{
+        GetAdaptersAddresses, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER,
+        GAA_FLAG_SKIP_MULTICAST, GAA_FLAG_SKIP_UNICAST, IP_ADAPTER_ADDRESSES_LH,
+    };
+    use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+    use windows_sys::Win32::Networking::WinSock::AF_UNSPEC;
+
+    /// SAFETY: `p` is null or a NUL-terminated UTF-16 string that outlives
+    /// the call (it points into the adapter buffer).
+    unsafe fn wide(p: PWSTR) -> String {
+        if p.is_null() {
+            return String::new();
+        }
+        let mut len = 0;
+        while unsafe { *p.add(len) } != 0 {
+            len += 1;
+        }
+        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, len) })
+    }
+
+    let flags = GAA_FLAG_SKIP_UNICAST
+        | GAA_FLAG_SKIP_ANYCAST
+        | GAA_FLAG_SKIP_MULTICAST
+        | GAA_FLAG_SKIP_DNS_SERVER;
+    let mut size: u32 = 16 * 1024;
+    for _ in 0..3 {
+        // u64-aligned, as the list is read as C structs.
+        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+        let first = buf.as_mut_ptr().cast::<IP_ADAPTER_ADDRESSES_LH>();
+        // SAFETY: `first` points to `size` writable bytes.
+        let rc = unsafe {
+            GetAdaptersAddresses(u32::from(AF_UNSPEC), flags, std::ptr::null(), first, &mut size)
+        };
+        if rc == ERROR_BUFFER_OVERFLOW {
+            continue;
+        }
+        if rc != NO_ERROR {
+            return HashMap::new();
+        }
+        let mut out = HashMap::new();
+        let mut p = first;
+        while !p.is_null() {
+            // SAFETY: a linked list inside `buf`, which is still alive.
+            let a = unsafe { &*p };
+            let info = AdapterInfo {
+                description: unsafe { wide(a.Description) },
+                if_type: a.IfType,
+                up: a.OperStatus == IfOperStatusUp,
+            };
+            out.insert(unsafe { wide(a.FriendlyName) }, info);
+            p = a.Next;
+        }
+        return out;
+    }
+    HashMap::new()
+}
+
+#[cfg(not(windows))]
+fn adapter_info() -> std::collections::HashMap<String, AdapterInfo> {
+    std::collections::HashMap::new()
 }
 
 fn tie_priority(kind: ConnectionType) -> u8 {
@@ -235,11 +371,82 @@ fn is_virtual_interface(name: &str) -> bool {
 mod tests {
     use super::{classify_connection_type, ping_once};
 
-    use super::{interface_kind, is_virtual_interface, ConnectionType};
+    use super::{
+        interface_kind, is_virtual_interface, AdapterInfo, ConnectionType, Iface, IF_TYPE_ETHERNET,
+        IF_TYPE_IEEE80211, IF_TYPE_WWANPP,
+    };
+
+    /// `(name, bytes)` pairs with nothing known from the OS (as on Linux).
+    fn ifs(list: &[(&str, u64)]) -> Vec<Iface> {
+        list.iter()
+            .map(|(name, bytes)| Iface { name: (*name).into(), bytes: *bytes, os: None })
+            .collect()
+    }
 
     /// Names only, no traffic: the tie-break order decides.
-    fn idle(names: &[&'static str]) -> Vec<(&'static str, u64)> {
-        names.iter().map(|n| (*n, 0)).collect()
+    fn idle(names: &[&str]) -> Vec<Iface> {
+        ifs(&names.iter().map(|n| (*n, 0)).collect::<Vec<_>>())
+    }
+
+    /// An adapter as Windows describes it.
+    fn win(name: &str, bytes: u64, description: &str, if_type: u32, up: bool) -> Iface {
+        Iface {
+            name: name.into(),
+            bytes,
+            os: Some(AdapterInfo { description: description.into(), if_type, up }),
+        }
+    }
+
+    #[test]
+    fn a_virtualbox_adapter_named_plain_ethernet_is_skipped_by_its_description() {
+        // Member 2's laptop: VirtualBox's host-only adapter is named just
+        // "Ethernet". Even when it has carried more bytes than the Wi-Fi,
+        // the laptop is not wired.
+        let laptop = [
+            win("Wi-Fi", 50_000_000, "Intel(R) Wi-Fi 6 AX201 160MHz", IF_TYPE_IEEE80211, true),
+            win("Ethernet", 900_000_000, "VirtualBox Host-Only Ethernet Adapter", IF_TYPE_ETHERNET, true),
+            win("vEthernet (WSL)", 70_000_000, "Hyper-V Virtual Ethernet Adapter", IF_TYPE_ETHERNET, true),
+        ];
+        assert_eq!(classify_connection_type(&laptop), ConnectionType::WifiOrUnknown);
+    }
+
+    #[test]
+    fn windows_interface_type_and_status_beat_the_name() {
+        // A renamed Wi-Fi adapter is still Wi-Fi (802.11), and a real NIC
+        // with an unhelpful name is wired (Ethernet type, physical chip).
+        assert_eq!(
+            classify_connection_type(&[win("Home", 10, "Intel(R) Wi-Fi 6E AX211", IF_TYPE_IEEE80211, true)]),
+            ConnectionType::WifiOrUnknown
+        );
+        assert_eq!(
+            classify_connection_type(&[
+                win("Wi-Fi", 10, "Intel(R) Wi-Fi 6 AX201", IF_TYPE_IEEE80211, true),
+                win("Dock", 9_000, "Realtek USB GbE Family Controller", IF_TYPE_ETHERNET, true),
+            ]),
+            ConnectionType::Wired
+        );
+        assert_eq!(
+            classify_connection_type(&[win("Mobile", 10, "Generic Mobile Broadband Adapter", IF_TYPE_WWANPP, true)]),
+            ConnectionType::Cellular
+        );
+        // A real Ethernet port that is unplugged (down) doesn't count.
+        assert_eq!(
+            classify_connection_type(&[
+                win("Wi-Fi", 10, "Intel(R) Wi-Fi 6 AX201", IF_TYPE_IEEE80211, true),
+                win("Ethernet", 9_000_000, "Realtek PCIe GbE Family Controller", IF_TYPE_ETHERNET, false),
+            ]),
+            ConnectionType::WifiOrUnknown
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn this_machine_reports_adapters_with_descriptions() {
+        // Smoke test against the real API: at least one adapter, and every
+        // entry has a non-empty friendly name.
+        let map = super::adapter_info();
+        assert!(!map.is_empty());
+        assert!(map.keys().all(|k| !k.is_empty()));
     }
 
     #[test]
@@ -290,18 +497,18 @@ mod tests {
             ("Local Area Connection* 1", 0),
             ("qrypt0", 5_000_000),
         ];
-        assert_eq!(classify_connection_type(&laptop), ConnectionType::WifiOrUnknown);
+        assert_eq!(classify_connection_type(&ifs(&laptop)), ConnectionType::WifiOrUnknown);
     }
 
     #[test]
     fn the_busiest_real_interface_decides() {
         // A docked laptop: Wi-Fi associated but idle, the cable carries traffic.
         assert_eq!(
-            classify_connection_type(&[("Wi-Fi", 3_000), ("Ethernet", 800_000_000)]),
+            classify_connection_type(&ifs(&[("Wi-Fi", 3_000), ("Ethernet", 800_000_000)])),
             ConnectionType::Wired
         );
         assert_eq!(
-            classify_connection_type(&[("eth0", 10), ("wwan0", 50_000)]),
+            classify_connection_type(&ifs(&[("eth0", 10), ("wwan0", 50_000)])),
             ConnectionType::Cellular
         );
     }
@@ -329,7 +536,7 @@ mod tests {
         assert_eq!(classify_connection_type(&[]), ConnectionType::WifiOrUnknown);
         // Only virtual "Ethernet"s present: still not wired.
         assert_eq!(
-            classify_connection_type(&[("vEthernet (WSL)", 1_000_000)]),
+            classify_connection_type(&ifs(&[("vEthernet (WSL)", 1_000_000)])),
             ConnectionType::WifiOrUnknown
         );
     }

@@ -2430,6 +2430,29 @@ This track's tasks in the Week 11 MVP plan were:
   into the binary.
 - **Prerequisite on the target PC:** WireGuard for Windows. Without it the
   app says where to get it.
+
+### Connection type: no longer depends on adapter names (Member 2's follow-up)
+
+Member 2 confirmed the Week 10 fix: his laptop now reads `WifiOrUnknown` on
+Wi-Fi. He also found it was luck. His VirtualBox host-only adapter is named
+plain `Ethernet`, so the name filter can't skip it, and Wi-Fi only won on
+traffic. On Windows, `device_state` now asks `GetAdaptersAddresses` about
+each adapter:
+- **Virtual by description:** an adapter is skipped when its description
+  names it as virtual (`VirtualBox Host-Only …`, `Hyper-V Virtual …`,
+  `virtual`, `host-only`, TAP/Wintun/Npcap), whatever its name.
+- **Interface type before name:** 802.11 is Wi-Fi and WWAN is cellular,
+  even for a renamed adapter. A physical Ethernet-type adapter with an
+  unhelpful name counts as wired.
+- **Status:** adapters that are not up (an unplugged port) are ignored.
+- **Elsewhere:** Linux and macOS keep the name rules.
+- **Tests:** desktop 42/42 (3 new):
+  - Member 2's exact case, with VirtualBox `Ethernet` carrying more bytes
+    than the Wi-Fi;
+  - type and status beating the name;
+  - a smoke test of the real Windows API.
+
+### Installer build
 - **Built on this laptop (2026-11-30):** `QryptVPN_0.1.0_x64-setup.exe`,
   16.6 MB. The generated NSIS script installs `DirectML.dll` and the four
   VC++ DLLs next to the exe, with `RequestExecutionLevel admin`, and the

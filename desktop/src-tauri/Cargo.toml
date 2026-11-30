@@ -51,6 +51,9 @@ handshake-server = { path = "../../server/handshake-server" }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_IpHelper",
+    # Week 11: IP_ADAPTER_ADDRESSES_LH (adapter description, type, status)
+    # for device_state's connection-type check.
+    "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
 ] }
 
