@@ -16,6 +16,12 @@
 //! sockets, not Windows'/Linux's segment ratio; the record says so in
 //! `retransmit_source`.
 //!
+//! Week 11: every tick also logs `tcp_segments_sent`, the rate's denominator
+//! (Windows/Linux: the OS segment counter delta; macOS `--macos-retx`:
+//! delta(bytes_out) / 1448, an MSS-sized estimate), because the
+//! retransmission signature ignores a rate built on fewer than
+//! `RETRANS_MIN_SEGMENTS` segments. Header `v` is 3.
+//!
 //!   cargo run -p desktop --example record_detector -- \
 //!       --minutes 30 --label home-wifi --out trace.jsonl [--macos-retx]
 
@@ -77,7 +83,7 @@ fn main() {
 
     let mut w = BufWriter::new(File::create(&out).expect("create --out"));
     let header = serde_json::json!({
-        "kind": "header", "v": 2, "scenario": "benign-detector-only", "label": label,
+        "kind": "header", "v": 3, "scenario": "benign-detector-only", "label": label,
         "minutes": minutes, "t_unix_ms": unix_ms().to_string(),
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "retransmit_source": if macos_retx { "nettop re-tx bytes / bytes_out (macOS)" } else { "traffic.rs (OS segment counters; zero on macOS)" },
@@ -85,26 +91,30 @@ fn main() {
     });
     writeln!(w, "{header}").unwrap();
 
-    let mut next_retx = |sample_rate: f64| -> f64 {
+    /// macOS stand-in: (rate, MSS-sized segments) from nettop; elsewhere the
+    /// sample's own reading, unchanged.
+    const MSS: u64 = 1448;
+    let mut next_retx = |sample_rate: f64, sample_segments: Option<u64>| -> (f64, Option<u64>) {
         if !macos_retx {
-            return sample_rate;
+            return (sample_rate, sample_segments);
         }
         let now = nettop_totals();
-        let rate = match (nettop_prev, now) {
+        let reading = match (nettop_prev, now) {
             (Some((s0, r0)), Some((s1, r1))) if s1 > s0 && r1 >= r0 => {
-                ((r1 - r0) as f64 / (s1 - s0) as f64).clamp(0.0, 1.0)
+                (((r1 - r0) as f64 / (s1 - s0) as f64).clamp(0.0, 1.0), Some((s1 - s0).div_ceil(MSS)))
             }
-            _ => 0.0, // a socket closed and took its counters with it, or nothing sent
+            // a socket closed and took its counters with it, or nothing sent
+            _ => (0.0, None),
         };
         nettop_prev = now;
-        rate
+        reading
     };
 
     // Warm-up sample, as `VpnSession::connect` takes one before tick 1.
     {
         let readings = DeviceReadings::read(&device);
         let mut s = traffic.sample();
-        s.retransmit_rate = next_retx(s.retransmit_rate);
+        (s.retransmit_rate, s.tcp_segments_sent) = next_retx(s.retransmit_rate, s.tcp_segments_sent);
         monitor.update(&readings, &s);
     }
 
@@ -118,7 +128,7 @@ fn main() {
 
         let readings = DeviceReadings::read(&device);
         let mut s = traffic.sample();
-        s.retransmit_rate = next_retx(s.retransmit_rate);
+        (s.retransmit_rate, s.tcp_segments_sent) = next_retx(s.retransmit_rate, s.tcp_segments_sent);
         let r = monitor.update(&readings, &s);
 
         let layers: serde_json::Map<String, serde_json::Value> = r
@@ -137,7 +147,8 @@ fn main() {
             // Same field names record_trace.rs writes, so one analysis reads both.
             "state": [readings.cpu_load, 0.0,
                       latency_ms.map_or(1.0, |l| (l / 300.0).min(1.0)), 0.0, 0.0, 0.0, r.threat_score],
-            "retransmit_rate": s.retransmit_rate, "distinct_ports": s.distinct_dest_ports,
+            "retransmit_rate": s.retransmit_rate, "tcp_segments_sent": s.tcp_segments_sent,
+            "distinct_ports": s.distinct_dest_ports,
             "new_connections": s.connection_attempts, "failed_connections": s.failed_attempts,
             "upload_bytes_per_sec": s.upload_bytes_per_sec, "download_bytes_per_sec": s.download_bytes_per_sec,
             "packet_rate": s.packet_rate, "mean_packet_size": s.mean_packet_size, "dns_server": s.dns_server,

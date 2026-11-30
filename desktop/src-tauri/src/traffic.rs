@@ -124,15 +124,24 @@ impl ConnTracker {
 /// Retransmitted / sent segments between two counter readings, in `[0, 1]`.
 /// `None` on either side, a counter reset, or nothing sent gives 0.
 pub fn retransmit_rate(prev: Option<(u64, u64)>, now: Option<(u64, u64)>) -> f64 {
-    let (Some((out0, re0)), Some((out1, re1))) = (prev, now) else { return 0.0 };
+    retransmit_reading(prev, now).0
+}
+
+/// `(rate, segments sent)` between two counter readings. Segments sent is
+/// `None` when there is no counter (or it reset): the rate's denominator is
+/// unknown, not zero. The anomaly layer ignores a rate built on fewer than
+/// `RETRANS_MIN_SEGMENTS` segments (Week 11: on an idle laptop one
+/// retransmit out of 2 segments read as 50%).
+pub fn retransmit_reading(prev: Option<(u64, u64)>, now: Option<(u64, u64)>) -> (f64, Option<u64>) {
+    let (Some((out0, re0)), Some((out1, re1))) = (prev, now) else { return (0.0, None) };
     if out1 < out0 || re1 < re0 {
-        return 0.0; // counters wrapped or reset
+        return (0.0, None); // counters wrapped or reset
     }
     let sent = out1 - out0;
     if sent == 0 {
-        return 0.0;
+        return (0.0, Some(0));
     }
-    ((re1 - re0) as f64 / sent as f64).clamp(0.0, 1.0)
+    (((re1 - re0) as f64 / sent as f64).clamp(0.0, 1.0), Some(sent))
 }
 
 /// Desktop's [`TrafficSignals`].
@@ -190,7 +199,7 @@ impl TrafficSignals for SystemTrafficSignals {
 
         let conn = inner.conns.update(&os::tcp_connections());
         let counters = os::tcp_segment_counters();
-        let retransmit = retransmit_rate(inner.tcp_counters, counters);
+        let (retransmit, segments_sent) = retransmit_reading(inner.tcp_counters, counters);
         inner.tcp_counters = counters;
 
         TrafficSample {
@@ -202,6 +211,7 @@ impl TrafficSignals for SystemTrafficSignals {
             connection_attempts: conn.attempts,
             failed_attempts: conn.failed,
             retransmit_rate: retransmit,
+            tcp_segments_sent: segments_sent,
             dns_server: os::dns_server(),
             packets: Vec::new(),
         }
@@ -501,6 +511,15 @@ mod tests {
         assert_eq!(retransmit_rate(None, Some((200, 11))), 0.0);
         assert_eq!(retransmit_rate(Some((100, 1)), Some((100, 1))), 0.0, "nothing sent");
         assert_eq!(retransmit_rate(Some((100, 50)), Some((10, 1))), 0.0, "counter reset");
+    }
+
+    #[test]
+    fn retransmit_reading_reports_its_denominator() {
+        assert_eq!(retransmit_reading(Some((100, 1)), Some((102, 2))), (0.5, Some(2)));
+        assert_eq!(retransmit_reading(Some((100, 1)), Some((300, 21))), (0.1, Some(200)));
+        assert_eq!(retransmit_reading(Some((100, 1)), Some((100, 1))), (0.0, Some(0)));
+        assert_eq!(retransmit_reading(None, Some((100, 1))), (0.0, None), "no counter: unknown, not zero");
+        assert_eq!(retransmit_reading(Some((100, 50)), Some((10, 1))), (0.0, None), "reset");
     }
 
     #[test]

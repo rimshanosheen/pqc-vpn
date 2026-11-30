@@ -275,6 +275,8 @@ _QUIET_METRICS = dict(
     retransmit_rate=0.0, latency_ms=20.0,
     upload_bytes_per_sec=1000.0, download_bytes_per_sec=5000.0,
     dns_server="1.1.1.1",
+    # Week 11: busy enough that the retransmit rate is a reading.
+    tcp_segments_sent=200,
 )
 _QUIET_PACKETS = dict(
     packet_sizes=[500, 520, 480, 510], arrival_times=[0.0, 1.0, 2.0, 3.0],
@@ -307,12 +309,11 @@ _ANOMALY_SCENARIOS: list[tuple[str, list[dict]]] = [
         _tick(0.5, retransmit_rate=0.5),
     ]),
     ("layer2 mitm jitter needs a full window then two elevated ticks", [
-        _tick(0.5, latency_ms=20.0),
-        _tick(0.5, latency_ms=20.0),
-        _tick(0.5, latency_ms=200.0),
-        _tick(0.5, latency_ms=20.0),
+        *[_tick(0.5, latency_ms=20.0 + 400.0 * (i % 2)) for i in range(7)],
     ]),
     ("layer2 exfiltration needs two consecutive upload-heavy ticks", [
+        _tick(0.5, upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0),
+        _tick(0.5, upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0),
         _tick(0.5, upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0),
         _tick(0.5, upload_bytes_per_sec=3_000_000.0, download_bytes_per_sec=100_000.0),
     ]),
@@ -370,6 +371,49 @@ _ANOMALY_SCENARIOS: list[tuple[str, list[dict]]] = [
     ("a not-ready sparse layer3 tick never masks a real layer1 hit", [
         *[_tick(0.1, latency=20.0 + (i % 5), packets=_SPARSE_PACKETS) for i in range(50)],
         _tick(0.1, latency=5000.0, packets=_SPARSE_PACKETS),
+    ]),
+    # Week 11 (Member 3): Member 2's Windows false alarms
+    # (evaluation/PREREGISTRATION_threat_fp_2.md).
+    ("week11 a retransmit rate over a handful of segments is no reading", [
+        *[_tick(0.5, retransmit_rate=r, tcp_segments_sent=n)
+          for r, n in [(1.0, 1), (0.5, 2), (0.3333333333333333, 3), (1.0, 2), (0.25, 4), (0.5, 49)]],
+        _tick(0.5, retransmit_rate=0.6, tcp_segments_sent=50),
+        _tick(0.5, retransmit_rate=0.6, tcp_segments_sent=50),
+    ]),
+    ("week11 an unknown segment count takes the rate at face value", [
+        _tick(0.5, retransmit_rate=0.6, tcp_segments_sent=None),
+        _tick(0.5, retransmit_rate=0.6, tcp_segments_sent=None),
+    ]),
+    ("week11 a fully failed scan scores 1.0 and is credited to port_scan", [
+        _tick(0.5),
+        _tick(0.5, distinct_ports=50, connection_attempts=50, failed_attempts=50,
+              retransmit_rate=1.0, tcp_segments_sent=120),
+    ]),
+    ("week11 one slow ping is not mitm jitter; ten seconds of it is not either", [
+        *[_tick(0.5, latency_ms=60.0 + (i % 3)) for i in range(6)],
+        _tick(0.5, latency_ms=740.0),
+        *[_tick(0.5, latency_ms=60.0 + (i % 3)) for i in range(5)],
+        _tick(0.5, latency_ms=713.0), _tick(0.5, latency_ms=636.0),
+        *[_tick(0.5, latency_ms=70.0 + (i % 3)) for i in range(8)],
+    ]),
+    ("week11 a relay's sustained jitter reaches the score after 6 of 9 windows", [
+        *[_tick(0.5, latency_ms=60.0 + (i % 3)) for i in range(5)],
+        *[_tick(0.5, latency_ms=60.0 + 400.0 * (i % 2)) for i in range(14)],
+    ]),
+    ("week11 exfiltration on a slow uplink: 500 KB/s one-way for 4 ticks", [
+        _tick(0.5, upload_bytes_per_sec=2_000.0, download_bytes_per_sec=9_000.0),
+        *[_tick(0.5, upload_bytes_per_sec=500_000.0, download_bytes_per_sec=30_000.0) for _ in range(4)],
+    ]),
+    ("week11 a two-tick upload burst is not exfiltration", [
+        _tick(0.5, upload_bytes_per_sec=598_000.0, download_bytes_per_sec=60_000.0),
+        _tick(0.5, upload_bytes_per_sec=993_000.0, download_bytes_per_sec=84_000.0),
+        _tick(0.5, upload_bytes_per_sec=2_000.0, download_bytes_per_sec=9_000.0),
+        _tick(0.5, upload_bytes_per_sec=1_500.0, download_bytes_per_sec=7_000.0),
+    ]),
+    ("week11 layer1 alone stays below the elevated line", [
+        *[_tick(0.9, latency=20.0 + (i % 5), packet_rate=50.0 + (i % 7)) for i in range(50)],
+        _tick(0.9, latency=5000.0, packet_rate=50_000.0),
+        _tick(0.9, latency=9000.0, packet_rate=90_000.0),
     ]),
 ]
 

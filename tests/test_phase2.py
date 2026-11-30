@@ -79,7 +79,10 @@ def test_anomaly_detector_flags_injected_outlier():
 
     spike = detector.update(latency=50.0, packet_rate=0.1, packet_size=0.1)
     assert spike["anomalous"]
-    assert spike["threat_score"] > 0.5
+    # Week 11: Layer 1 alone tops out at LAYER1_MAX_SCORE (0.4), below the
+    # 0.5 "elevated" line -- see the constant's comment in anomaly_detector.py.
+    from client.rl_agent.anomaly_detector import LAYER1_MAX_SCORE
+    assert spike["threat_score"] == pytest.approx(LAYER1_MAX_SCORE)
 
 
 def test_trained_ppo_agent_loads_and_predicts_valid_action():

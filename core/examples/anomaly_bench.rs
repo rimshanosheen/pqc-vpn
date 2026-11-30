@@ -63,6 +63,7 @@ fn main() {
             connection_attempts: 5,
             failed_attempts: 0,
             retransmit_rate: 0.0,
+            tcp_segments_sent: None,
             latency_ms: 20.0,
             upload_bytes_per_sec: 1000.0,
             download_bytes_per_sec: 5000.0,
