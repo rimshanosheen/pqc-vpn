@@ -199,3 +199,20 @@ signature takes no reading below 50 segments
 (`RETRANS_MIN_SEGMENTS`, `evaluation/PREREGISTRATION_threat_fp_2.md`). This
 does not settle the decision above: a busy machine's system-wide rate is
 still not the tunnel's own. The per-tunnel source stays open for Member 1.
+
+---
+
+## Contract note (Week 11, Member 3): what the combined `anomalous` flag means
+
+`CombinedReading.anomalous` / the combiner's `"anomalous"` is
+`threat_score >= ANOMALOUS_THREAT_THRESHOLD` (0.5), the same "elevated" line
+the evaluation's targets use. It was "any ready layer flagged". The two
+agreed while every layer's score reached 0.5 exactly at its trigger point,
+but Week 10's persistent scores and Week 11's Layer 1 cap and MitM
+persistence broke that, in both directions. On Member 2's benign Windows
+traces the old rule lit the dashboard's red "anomalous" badge on 35 and 28 of
+360 ticks while THREAT stayed below 0.5. It also stayed dark on ticks where
+THREAT was 0.6-1.0 and the policy was acting on it. The flag drives only the
+UI (badge, event log); the policy reads THREAT. Per-layer flags are
+unchanged, in `layers`/`detail`, as diagnostics. `anomaly_vectors.json`
+was regenerated: 28 `anomalous` expectations changed, no score changed.

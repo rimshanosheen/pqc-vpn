@@ -2646,7 +2646,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.4,
             "ready": true,
             "layer2_active": false,
@@ -3129,7 +3129,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -3181,7 +3181,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -3238,7 +3238,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.75,
             "ready": false,
             "layer2_active": true,
@@ -5453,7 +5453,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 1.0,
             "ready": false,
             "layer2_active": true,
@@ -5505,7 +5505,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 1.0,
             "ready": false,
             "layer2_active": true,
@@ -5718,7 +5718,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -5770,7 +5770,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -5874,7 +5874,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -5926,7 +5926,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -6030,7 +6030,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -6082,7 +6082,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -6186,7 +6186,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.6,
             "ready": false,
             "layer2_active": true,
@@ -7439,7 +7439,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.9,
             "ready": false,
             "layer2_active": true,
@@ -7491,7 +7491,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.833333,
             "ready": false,
             "layer2_active": true,
@@ -7595,7 +7595,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.833333,
             "ready": false,
             "layer2_active": true,
@@ -7699,7 +7699,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.833333,
             "ready": false,
             "layer2_active": true,
@@ -7803,7 +7803,7 @@
             ]
           },
           "expect": {
-            "anomalous": false,
+            "anomalous": true,
             "threat_score": 0.833333,
             "ready": false,
             "layer2_active": true,
@@ -10627,7 +10627,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.4,
             "ready": true,
             "layer2_active": true,
@@ -12051,7 +12051,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -12103,7 +12103,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -12155,7 +12155,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -12940,7 +12940,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -12992,7 +12992,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -13044,7 +13044,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.001953,
             "ready": false,
             "layer2_active": true,
@@ -13096,7 +13096,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.003571,
             "ready": false,
             "layer2_active": true,
@@ -16543,7 +16543,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.4,
             "ready": true,
             "layer2_active": false,
@@ -16595,7 +16595,7 @@
             ]
           },
           "expect": {
-            "anomalous": true,
+            "anomalous": false,
             "threat_score": 0.4,
             "ready": true,
             "layer2_active": false,

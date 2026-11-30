@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from client.rl_agent.anomaly_detector import (  # noqa: E402
-    AnomalyCombiner, LAYER2_CPU_GATE, ZScoreBaseline,
+    ANOMALOUS_THREAT_THRESHOLD, AnomalyCombiner, LAYER2_CPU_GATE, ZScoreBaseline,
 )
 
 # A benign tick for every metric the combiner's update() needs, so each test
@@ -93,8 +93,14 @@ def test_regression_parity_with_bare_zscore_baseline_when_layer2_is_quiet():
     direct = baseline.update(latency=0.1, packet_rate=0.1, packet_size=50.0)
 
     assert combined["threat_score"] == direct["threat_score"]
-    assert combined["anomalous"] == direct["anomalous"]
     assert combined["ready"] == direct["ready"]
+    # Week 11: the combined flag is THREAT >= 0.5. Layer 1 still flags its own
+    # outlier (kept in `detail`), but its score is capped below the line, so a
+    # Layer 1-only hit no longer lights the dashboard's "anomalous" badge.
+    assert direct["anomalous"]
+    assert combined["detail"]["layers"]["layer1"]["anomalous"]
+    assert combined["anomalous"] is (combined["threat_score"] >= ANOMALOUS_THREAT_THRESHOLD)
+    assert combined["anomalous"] is False
 
 
 # ------------------------------------------------ gating vs. streak state
@@ -134,8 +140,11 @@ def test_not_ready_layer2_signature_does_not_suppress_a_real_layer1_hit():
     result = tick(c, 0.1, packet_size=50.0)  # Layer 1 outlier, MitM's first tick
     mitm = result["detail"]["layers"]["mitm_latency"]
     assert not mitm["ready"]
-    assert result["anomalous"]  # Layer 1's hit still comes through
+    # Layer 1's hit still comes through: in THREAT and in its own flag
+    # (Week 11: below the combined "anomalous" line on its own).
     assert result["threat_score"] > 0.0
+    assert result["detail"]["layers"]["layer1"]["anomalous"]
+    assert result["anomalous"] is False
 
 
 # --------------------------------------------------------------- shape

@@ -119,7 +119,7 @@ def test_layer3_score_participates_in_the_combiner_max():
 def test_unready_layer3_tick_does_not_mask_a_real_layer1_hit():
     """A sparse tick (fewer than LAYER3_MIN_PACKETS packets) makes Layer 3
     not-ready; it must contribute nothing, not a masking 0.0, so a real
-    Layer 1 hit still surfaces in the combined `anomalous`/`threat_score`."""
+    Layer 1 hit still surfaces in the combined `threat_score`."""
     combiner, layer3 = _combiner(_FIRES)  # would fire if it got a real tick
     # Build a non-degenerate (nonzero-variance) Layer 1 baseline: a
     # perfectly constant history gives ZScoreBaseline a std of 0, which its
@@ -130,7 +130,9 @@ def test_unready_layer3_tick_does_not_mask_a_real_layer1_hit():
         combiner.update(cpu_load=0.0, **quiet, **_SPARSE)
     r = combiner.update(cpu_load=0.0, **{**_QUIET, "latency": 5000.0}, **_SPARSE)
     assert r["detail"]["layers"]["layer3"]["ready"] is False
-    assert r["anomalous"] is True
+    assert r["detail"]["layers"]["layer1"]["anomalous"]
+    # Week 11: a Layer 1-only hit is below the combined "anomalous" line.
+    assert r["anomalous"] is False
     # Layer 1 saturates at >=2x threshold, scaled to LAYER1_MAX_SCORE (Week 11)
     from client.rl_agent.anomaly_detector import LAYER1_MAX_SCORE
     assert r["threat_score"] == pytest.approx(LAYER1_MAX_SCORE)

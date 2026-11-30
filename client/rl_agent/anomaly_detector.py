@@ -499,6 +499,18 @@ LAYER2_CPU_GATE = 0.70
 # the gate compares directly against it instead of a second, raw-percent
 # convention living only in this module.
 
+ANOMALOUS_THREAT_THRESHOLD = 0.5
+# Week 11 (Member 3): the combined `anomalous` flag is THREAT >= this line,
+# the same "elevated" line the evaluation's targets use. Every layer's score
+# was designed to reach 0.5 exactly at its trigger point, so "any ready layer
+# flagged" and "THREAT >= 0.5" used to agree. Two Week 11 changes broke that:
+# Layer 1 is capped at LAYER1_MAX_SCORE (< 0.5) but still flags at z > 3, and
+# MitM flags after 2 jittery windows while its score needs 6 of 9. Replayed on
+# Member 2's benign Windows traces, the old rule raised the dashboard's
+# "anomalous" badge on 35 and 28 of 360 ticks (Layer 1 49, MitM 16, none of
+# them elevated); this rule raises it on 2 and 1. Per-layer flags are kept
+# unchanged as diagnostics in `detail`.
+
 
 class AnomalyCombiner:
     """Owns one ZScoreBaseline (Layer 1), the five Layer 2 signatures, and
@@ -610,7 +622,7 @@ class AnomalyCombiner:
         # 0.0 that would mask a real hit from a layer that IS ready.
         contributing = [r for r in layer_results.values() if r["ready"]]
         threat_score = max((r["threat_score"] for r in contributing), default=0.0)
-        anomalous = any(r["anomalous"] for r in contributing)
+        anomalous = bool(threat_score >= ANOMALOUS_THREAT_THRESHOLD)
 
         return {
             "anomalous": anomalous,

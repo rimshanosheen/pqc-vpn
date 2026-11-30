@@ -149,3 +149,12 @@ Frozen at 2026-11-30T11:30:54Z, sha256
    checks that the live v3 client runs as designed; it is too short for the
    per-hour onset target and gives Layer 1 only 12 ready ticks. No constant
    was changed.
+
+2. **2026-11-30, combined `anomalous` flag redefined (no effect on any
+   outcome measure).** The combiner's flag, which drives only the
+   dashboard badge and event log, is now `THREAT >= 0.5` instead of "any
+   ready layer flagged" (`ANOMALOUS_THREAT_THRESHOLD`,
+   `contracts/DECISIONS.md`). B1-B3 and the detection floors are defined on
+   THREAT, which is unchanged tick for tick; no constant in section 5 changed.
+   Prompted by the tuning-set replay: 35 / 28 badge ticks on Member 2's
+   benign traces, none of them elevated.

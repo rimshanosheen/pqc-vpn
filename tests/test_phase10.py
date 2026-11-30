@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT / "evaluation" / "analysis"))
 
 import client.rl_agent.anomaly_detector as ad  # noqa: E402
 from client.rl_agent.anomaly_detector import (  # noqa: E402
-    AnomalyCombiner, BandwidthExfiltrationSignature, LAYER1_MAX_SCORE,
+    ANOMALOUS_THREAT_THRESHOLD, AnomalyCombiner, BandwidthExfiltrationSignature, LAYER1_MAX_SCORE,
     MitMLatencySignature, PortScanSignature, RETRANS_MIN_SEGMENTS,
     RetransmissionSpikeSignature, ZScoreBaseline,
 )
@@ -153,7 +153,7 @@ def test_week11_constants_match_the_python_source_of_truth():
                        ("EXFIL_UPLOAD_BPS_THRESHOLD", float), ("EXFIL_CONSECUTIVE_TICKS", int),
                        ("EXFIL_SUSTAINED_BPS_THRESHOLD", float), ("EXFIL_SUSTAINED_TICKS", int),
                        ("EXFIL_PERSIST_WINDOW", int), ("EXFIL_PERSIST_K", int),
-                       ("LAYER1_MAX_SCORE", float)]:
+                       ("LAYER1_MAX_SCORE", float), ("ANOMALOUS_THREAT_THRESHOLD", float)]:
         m = re.search(rf"pub const {name}: \w+ = ([\d._]+);", rust_src)
         assert m, f"{name} not found in core/src/anomaly/mod.rs"
         assert kind(m.group(1).replace("_", "")) == getattr(ad, name), name
@@ -188,6 +188,20 @@ def test_member2_benign_sessions_meet_the_targets(replays, name):
     for r in rows:
         if r["threat"] >= 0.5:
             assert r["source"] in ("dns_change", "exfiltration"), r
+
+
+@pytest.mark.parametrize("name", BENIGN + [ATTACKS])
+def test_the_anomalous_badge_means_threat_is_elevated(replays, name):
+    """The dashboard's red "anomalous" badge reads the combined flag. Before
+    this rule it was "any ready layer flagged", which lit it on 35 and 28 of
+    360 benign ticks (Layer 1's capped hits, MitM's pre-persistence flag)
+    while THREAT stayed below 0.5. Now flag <=> THREAT >= 0.5, tick for tick."""
+    ticks, rows = replays[name]
+    for t, r in zip(ticks, rows):
+        assert r["anomalous"] is (r["threat"] >= ANOMALOUS_THREAT_THRESHOLD), (name, t["tick"], r)
+    if name in BENIGN:
+        assert sum(r["anomalous"] for r in rows) <= 2
+        assert not any(r["anomalous"] and r["source"] in ("layer1", "mitm_latency") for r in rows)
 
 
 def test_member2_attacks_are_caught_and_credited(replays):
