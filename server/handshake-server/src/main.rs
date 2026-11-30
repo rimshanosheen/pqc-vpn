@@ -23,10 +23,10 @@
 //! With `--wg-interface` the derived PSK is installed via `wg set` (needs
 //! CAP_NET_ADMIN). Without it the server runs in dry-run.
 
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
 
@@ -35,6 +35,7 @@ use handshake_server::guard::{Guard, GuardConfig};
 use handshake_server::identity::ServerIdentity;
 use handshake_server::registry::{Registry, DEFAULT_MAX_PEERS};
 use handshake_server::server::{self, ServerContext};
+use handshake_server::status::{self, ServerInfo};
 use handshake_server::tunnel::{self, DryRun, PskInstaller, TunnelSettings, WgCli};
 
 fn main() -> Result<()> {
@@ -52,6 +53,7 @@ fn main() -> Result<()> {
     let mut no_session_log = false;
     let mut session_log_max_mb: u64 = 20;
     let mut session_log_keep: u32 = DEFAULT_KEEP;
+    let mut status_bind: Option<SocketAddr> = None;
 
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -76,6 +78,7 @@ fn main() -> Result<()> {
             "--no-session-log" => no_session_log = true,
             "--session-log-max-mb" => session_log_max_mb = val()?.parse().context("--session-log-max-mb")?,
             "--session-log-keep" => session_log_keep = val()?.parse().context("--session-log-keep")?,
+            "--status-bind" => status_bind = Some(val()?.parse().context("--status-bind")?),
             "-h" | "--help" => {
                 println!("handshake-server [--bind ADDR] [--identity PATH] [--wg-interface NAME]");
                 println!("                 [--wg-port N] [--tunnel-cidr CIDR] [--wg-pubkey BASE64]");
@@ -83,6 +86,7 @@ fn main() -> Result<()> {
                 println!("                 [--replay-window-secs N] [--rate-burst N] [--rate-per-min N]");
                 println!("                 [--max-conns N]");
                 println!("                 [--session-log PATH | --no-session-log] [--session-log-max-mb N] [--session-log-keep N]");
+                println!("                 [--status-bind ADDR]   (e.g. 10.8.0.1:8080: tunnel address only)");
                 return Ok(());
             }
             other => anyhow::bail!("unknown argument: {other}"),
@@ -195,6 +199,22 @@ fn main() -> Result<()> {
     }
     // tunnel_up / tunnel_down from WireGuard's own handshakes
     server::spawn_liveness_monitor(Arc::clone(&ctx), Arc::clone(&log));
+
+    // Week 11: read-only status page. Bind it to the tunnel address so only
+    // connected clients can reach it; refuse anything that would be public.
+    if let Some(addr) = status_bind {
+        if addr.ip().is_unspecified() {
+            anyhow::bail!("--status-bind {addr}: bind the tunnel address (e.g. 10.8.0.1:8080), not all interfaces");
+        }
+        let info = ServerInfo {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            commit: std::env::var("QRYPT_BUILD_COMMIT").unwrap_or_else(|_| "dev".into()),
+            started: SystemTime::now(),
+            tunnel_cidr: tunnel_cidr.clone(),
+            max_peers,
+        };
+        status::spawn_status_server(addr, Arc::clone(&ctx), Arc::clone(&log), info);
+    }
 
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
     println!("listening on   : {}\n", listener.local_addr()?);

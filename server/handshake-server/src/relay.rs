@@ -424,6 +424,27 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    /// PROTOCOL.md Appendix A.5: an independent client checks itself against
+    /// these bytes. Computed separately (Python hashlib) from the spec text.
+    #[test]
+    fn keystream_matches_the_spec_vector() {
+        let nonce: [u8; NONCE_LEN] = core::array::from_fn(|i| i as u8);
+        let mut zeros = [0u8; 64];
+        Keystream::new(nonce, DIR_UP).apply(&mut zeros);
+        assert_eq!(
+            hex::encode(zeros),
+            "dd7a94fe5769f31a6b225a7070e69e1d01475c694be8816d351221646dc6b21a\
+             eb7df9c6767df11fda8b1f89860304b34326e7e1683c85fe50f4ae3064e7ebbc"
+        );
+        let mut down = [0u8; 32];
+        Keystream::new(nonce, DIR_DOWN).apply(&mut down);
+        assert_eq!(hex::encode(down), "a7a32ff8b51732873ad81b210bc24ab14dae2d84958a83bfd973c549b9d35fc1");
+        // Frame `len=5 ‖ pad=0 ‖ "hello"`, first frame upstream.
+        let mut frame = *b"\x00\x05\x00hello";
+        Keystream::new(nonce, DIR_UP).apply(&mut frame);
+        assert_eq!(hex::encode(frame), "dd7f949632059f75");
+    }
+
     fn pair() -> (Keystream, Keystream) {
         (Keystream::new([9; NONCE_LEN], DIR_UP), Keystream::new([9; NONCE_LEN], DIR_UP))
     }

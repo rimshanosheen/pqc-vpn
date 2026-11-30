@@ -1,4 +1,13 @@
-# PQC-VPN Handshake Wire Protocol — v1 (FROZEN)
+# PQC-VPN Handshake Wire Protocol — v1.1 (wire `VER` 0x01, FROZEN)
+
+> **Document version 1.1** (Week 11, 2026-11-30). Versioning rule: the
+> **major** number is the wire version: v1.x ⇔ `VER = 0x01`, and every v1.x
+> document describes byte-identical handshake messages. A **minor** bump adds
+> documentation or a companion interface that does not change the handshake
+> bytes: v1.1 adds Appendices A–D (the `wg-relay` transport, the session-log
+> schema, the status page, and a checklist for an independent client such as
+> a mobile app). An incompatible handshake change is v2.0 with `VER = 0x02`.
+> Each appendix carries its own version tag, which can move independently.
 
 **Status:** FROZEN v1 — drafted by Member 2 for the end-of-Week-1 sync
 (`TEAM_TIMELINE_PROPOSAL.md` §2 item 1), signed off by the team at the Week 4
@@ -30,6 +39,9 @@ since Week 2. `VER` is still `0x01`; no incompatible change has been made.
 | Week 4 | No protocol change (containerisation only). This section added. | — |
 | Week 5 | New `Error` code `0x09 CAPACITY` (§4.7). Rekey lookup clarified: by `(client_wg_pubkey, session_id)` pair, not `session_id` alone (§4.6). `allowed-ips` always sent on `wg set` (§4.5). | additive error code; no wire-format change |
 | Week 7 | §7 replay cache and rate limiting now **enforced** (server-local). A reused `client_nonce` gets `Error(0x06 AUTH_FAILED)`; rate/connection limits get `Error(0x07 RATE_LIMITED)`, which may arrive as the *first* frame before the client sends anything. | no wire-format change, no new codes; a conforming client with random nonces never sees `0x06` from this |
+| Week 8 | `wg-relay` (WireGuard over obfuscated TCP, port 443) for networks that block WireGuard's UDP. A separate transport for the WireGuard data plane, not part of this handshake. Specified in Appendix A. | no handshake change |
+| Week 9 | Server session log (JSON Lines). Appendix B. | no handshake change |
+| Week 11 | Document v1.1: versioning rule above, Appendices A–D, relay test vector (A.5, pinned by `relay::tests::keystream_matches_the_spec_vector`), read-only status page (Appendix C). | no handshake change; `handshake-vectors.json` unchanged |
 | Week 4 checkpoint sign-off | Status DRAFT → **FROZEN v1**. §8 resolved: nonces and HKDF now live in `vpn_core` and the server uses them (Q1/Q2), identity seed persistence in `vpn_core` (Q7), `REKEY_ESCALATES` approved (Q6), so §4.6 / §6 accept an equal-or-stronger rekey `algo`. | no wire-format change; every frame, transcript, KDF and MAC value in `handshake-vectors.json` unchanged (only its `protocol` status string updated) |
 
 **For Member 1:** build the client side of `core/protocol/` against this document
@@ -396,3 +408,205 @@ is willing to serve) — those are server config, not wire format.
 Versioned: any incompatible change bumps `VER` to `0x02` and gets a
 `PROTOCOL.md` v2. Member 2 maintains this document (`TEAM_TIMELINE_PROPOSAL.md`
 Week 11).
+
+---
+
+## Appendix A — `wg-relay`: WireGuard over obfuscated TCP (transport v1)
+
+**What and why.** Some networks (seen on university eduroam and a 4G hotspot,
+Week 8) drop WireGuard's UDP and reset TCP streams that *contain* recognisable
+WireGuard packets. The relay carries WireGuard's UDP datagrams over a TCP
+connection whose bytes look uniformly random. It is **camouflage, not
+security**: the key is a public constant. Confidentiality and integrity come
+only from WireGuard itself, keyed with the PSK from this protocol. The relay
+never sees plaintext.
+
+```
+WireGuard ──UDP──► relay client ══TCP :443 (obfuscated)══► relay server ──UDP──► wg0 (127.0.0.1:51820)
+(Endpoint = 127.0.0.1:<local port>)
+```
+
+The handshake (§2–§6) is unchanged and still goes to TCP 51821 directly. Only
+the WireGuard data plane uses the relay. With the relay, the client's
+WireGuard `Endpoint` is the relay client's local UDP socket, and the server
+sees the peer's endpoint as `127.0.0.1:<port>`.
+
+### A.1 Connection opening
+
+1. The client opens TCP to the relay port (team server: `168.144.73.113:443`)
+   and sends `nonce_c`: 16 random bytes, in the clear.
+2. The server replies with `nonce_s`: 16 random bytes, in the clear. It closes
+   the connection if `nonce_c` does not arrive within 10 s.
+3. From then on each direction is an independent stream of frames.
+
+### A.2 Keystream (one per direction)
+
+```
+LABEL = "pqc-vpn wg-relay obfuscation v1"          (31 ASCII bytes, no NUL)
+up   (client → server): nonce = nonce_c, dir = 0x00
+down (server → client): nonce = nonce_s, dir = 0x01
+block_i = SHA-256(LABEL ‖ nonce ‖ dir ‖ u64_be(i)),  i = 0, 1, 2, …
+keystream = block_0 ‖ block_1 ‖ …
+```
+
+The keystream runs continuously across frame boundaries for the whole life of
+the connection. Every byte after the nonces (headers, datagrams, padding) is
+XORed with the next keystream byte of its direction.
+
+### A.3 Frame (before XOR)
+
+| Field | Size | |
+|---|---|---|
+| `len` | 2 (u16 BE) | datagram length, `1 ..= 65535` |
+| `pad` | 1 | padding length, `0 ..= 63` |
+| `datagram` | `len` | exactly one WireGuard UDP datagram |
+| `padding` | `pad` | random bytes, discarded by the reader |
+
+A reader closes the connection on `len = 0` or `pad > 63`. Writers should
+choose `pad` uniformly at random: WireGuard's fixed 148/92-byte handshake
+sizes must not show on the wire.
+
+### A.4 Behaviour
+
+- One TCP connection carries one WireGuard peer. The server gives each
+  connection its own UDP socket toward wg0, so WireGuard sees a distinct source
+  port and its endpoint roaming handles reconnects.
+- The server forwards **only** to its local WireGuard port. It is not a
+  general proxy.
+- A connection idle in both directions for 180 s is closed.
+  `PersistentKeepalive = 25` keeps a live tunnel well inside that.
+- A client should reconnect with backoff when the TCP connection drops. A UDP
+  "port unreachable" from the local WireGuard (Windows `WSAECONNRESET` /
+  10054, Linux `ECONNREFUSED`) is not a reason to drop the TCP connection.
+- Server limit: 64 concurrent relay connections.
+
+### A.5 Test vector
+
+`nonce = 00 01 02 … 0f` (16 bytes):
+
+| | bytes (hex) |
+|---|---|
+| up keystream, block 0 | `dd7a94fe5769f31a6b225a7070e69e1d01475c694be8816d351221646dc6b21a` |
+| up keystream, block 1 | `eb7df9c6767df11fda8b1f89860304b34326e7e1683c85fe50f4ae3064e7ebbc` |
+| down keystream, block 0 | `a7a32ff8b51732873ad81b210bc24ab14dae2d84958a83bfd973c549b9d35fc1` |
+| first upstream frame `00 05 00 "hello"` after XOR | `dd7f949632059f75` |
+
+Reference implementation: `server/handshake-server/src/relay.rs` (client and
+server; `wg-relay client|server` binary).
+
+## Appendix B — Session log (schema v1)
+
+The server writes one JSON object per line for every session-level event to
+`/var/lib/pqc-vpn/sessions.jsonl` (root-only on the droplet; rotated at 20 MB,
+5 backups). **`server/SESSION_LOG.md` is the normative schema**; this appendix
+is a summary.
+
+- Every record has `v` (schema version, `1`), `ts_ms` (Unix milliseconds) and
+  `event`, plus that event's fields.
+- Events:
+  - `server_start`, `handshake`, `rekey`;
+  - `rejected` (a protocol `Error` was sent);
+  - `refused` (turned away by the §7 guard);
+  - `aborted` (the client vanished mid-handshake);
+  - `tunnel_up` / `tunnel_down` (WireGuard's own handshakes; down = none for
+    180 s, or `reason: "peer_removed"`);
+  - `evicted`.
+- Peers are identified by their base64 WireGuard public key (`peer`). Session
+  ids appear in the log but **never** on the status page (Appendix C).
+- PSKs, KEM secrets and the identity seed are never logged.
+- Additive fields keep `v: 1`. A removed or retyped field bumps `v`.
+
+## Appendix C — Status page (API v1)
+
+Read-only HTTP on the **tunnel address only**: `http://10.8.0.1:8080/`. It is
+reachable from a connected client and not from the internet; ufw allows 8080
+on `wg0` only. Started by `handshake-server --status-bind 10.8.0.1:8080`.
+
+| Path | Response |
+|---|---|
+| `GET /status.json` | the document below (`application/json`) |
+| `GET /healthz` | `ok` |
+| `GET /` | an HTML page that renders `/status.json` every 5 s |
+| anything else | `404`; non-GET methods `405` |
+
+```json
+{
+  "v": 1, "server_time_ms": 1796060000000, "health": "ok",
+  "server": { "version": "0.1.0", "commit": "1fc6852", "started_ms": 1796056400000,
+              "uptime_s": 3600, "psk_install": "wg set wg0",
+              "tunnel_cidr": "10.8.0.0/24", "max_peers": 64 },
+  "counts": { "peers": 2, "tunnels_up": 1 },
+  "peers": [ { "peer": "<base64 WireGuard public key>", "assigned_ip": "10.8.0.3",
+               "algo": "ML-KEM-768", "tunnel": "up",
+               "last_wg_handshake_s": 12, "rx_bytes": 7540, "tx_bytes": 9120,
+               "session_age_s": 600, "last_pqc_s": 590, "rekeys": 1 } ],
+  "recent_events": [ { "v": 1, "ts_ms": 1796059990000, "event": "rekey",
+                       "peer": "<base64 key>", "algo": "ML-KEM-768", "…": "…" } ]
+}
+```
+
+**`health`:**
+- `ok`;
+- `degraded` when the server cannot read `wg show`. The tunnel fields are then
+  `null`.
+
+**Peer `tunnel`:**
+- `up`: a WireGuard handshake within 180 s;
+- `down`: an older handshake;
+- `never`: the peer has never handshaken;
+- `null`: unknown.
+
+**`recent_events`** are the latest ≤ 50 session-log records (Appendix B),
+oldest first.
+
+**Never included:**
+- `session_id`. With the public key it is what a `RekeyRequest` is matched on
+  (§4.6), so publishing it would let a reader replace another client's PSK.
+- PSKs and the identity seed.
+
+Additive fields keep `v: 1`.
+
+## Appendix D — Writing an independent client (e.g. mobile)
+
+What a new client needs, in order. Everything else is server-side.
+
+1. **Pin the server.** Embed the ML-DSA-65 verifying key (`server-vk.hex`, 1952
+   bytes) and reject any `ServerHello` whose signature does not verify (§5.2).
+   There is no trust-on-first-use.
+2. **Generate a WireGuard key pair once** and keep it. The server keys peers by
+   WireGuard public key, so a stable key keeps the same tunnel address across
+   reconnects (§4.5, `new_peer: false` in the log).
+3. **Handshake over TCP 51821:** `ClientHello` → `ServerHello` → `ClientFinish`
+   → `ServerFinish` (§4).
+   - Use a fresh random `client_nonce` every time. A reused one is rejected
+     with `0x06` (§7).
+   - Verify the transcript signature and the finish MAC.
+   - Check your implementation against `server/handshake-vectors.json` before
+     talking to the real server.
+4. **Configure WireGuard** from `ServerFinish`:
+   - `PrivateKey`: your key;
+   - `Address`: `assigned_ip/24`;
+   - `[Peer] PublicKey`: `server_wg_pubkey`;
+   - `PresharedKey`: the derived PSK (§5.3);
+   - `Endpoint`: `<server>:wg_port`, or the local relay socket (Appendix A);
+   - `AllowedIPs`: `10.8.0.0/24` for split tunnel. For a full tunnel, exclude
+     the server's own address so the handshake and the relay never enter the
+     tunnel they carry;
+   - `PersistentKeepalive = 25`.
+5. **Rekey** with `RekeyRequest` (§4.6, §6) on the same TCP port: the same
+   WireGuard key and the current `session_id`, at an equal or stronger
+   algorithm. Then hot-swap the PSK in WireGuard. The tunnel stays up.
+6. **Handle errors** (§4.7). `0x07 RATE_LIMITED` may arrive as the first frame,
+   before you send anything; back off and retry. `0x04 UNKNOWN_SESSION` on a
+   rekey means do a full handshake instead.
+7. **Detect a dead tunnel and recover.** No WireGuard handshake for about 180 s
+   while you expect traffic means the server lost your peer (for example a
+   server restart). Do a new full handshake with the same WireGuard key; you
+   get the same address back.
+8. **If WireGuard's UDP is blocked,** run the Appendix A relay. Test the relay
+   against the A.5 vector first.
+9. **Verify end to end:**
+   - `ping 10.8.0.1`;
+   - `GET http://10.8.0.1:8080/status.json` lists your key as `tunnel: "up"`;
+   - for the Windows reference client, `scripts/acceptance.ps1` runs the full
+     check.

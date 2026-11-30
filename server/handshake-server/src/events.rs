@@ -19,7 +19,7 @@
 //! a live tunnel re-handshakes every ~2 minutes, so this means the client is
 //! gone.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -195,20 +195,29 @@ enum Sink {
     File { path: PathBuf, file: File, written: u64, max_bytes: u64, keep: u32 },
 }
 
+/// How many of the latest records [`EventLog::recent`] keeps (Week 11, for the
+/// status page). Kept for every sink, including `null`.
+pub const RECENT_MAX: usize = 100;
+
 /// Where events go. Cheap to call from any thread.
 pub struct EventLog {
     sink: Mutex<Sink>,
+    recent: Mutex<VecDeque<Value>>,
 }
 
 impl EventLog {
+    fn with_sink(sink: Sink) -> Self {
+        Self { sink: Mutex::new(sink), recent: Mutex::new(VecDeque::with_capacity(RECENT_MAX)) }
+    }
+
     /// Discard everything.
     pub fn null() -> Self {
-        Self { sink: Mutex::new(Sink::Null) }
+        Self::with_sink(Sink::Null)
     }
 
     /// Keep records in memory (tests; read them back with [`EventLog::records`]).
     pub fn in_memory() -> Self {
-        Self { sink: Mutex::new(Sink::Memory(Vec::new())) }
+        Self::with_sink(Sink::Memory(Vec::new()))
     }
 
     /// Append to `path` (created if missing). When it passes `max_bytes` the
@@ -218,7 +227,13 @@ impl EventLog {
         let path = path.into();
         let file = OpenOptions::new().create(true).append(true).open(&path)?;
         let written = file.metadata()?.len();
-        Ok(Self { sink: Mutex::new(Sink::File { path, file, written, max_bytes, keep: keep.max(1) }) })
+        Ok(Self::with_sink(Sink::File { path, file, written, max_bytes, keep: keep.max(1) }))
+    }
+
+    /// The latest `n` records (at most [`RECENT_MAX`]), newest last.
+    pub fn recent(&self, n: usize) -> Vec<Value> {
+        let recent = self.recent.lock().unwrap();
+        recent.iter().skip(recent.len().saturating_sub(n)).cloned().collect()
     }
 
     pub fn emit(&self, ev: Event) {
@@ -227,6 +242,13 @@ impl EventLog {
 
     pub fn emit_at(&self, ev: Event, at: SystemTime) {
         let rec = record(&ev, at);
+        {
+            let mut recent = self.recent.lock().unwrap();
+            if recent.len() == RECENT_MAX {
+                recent.pop_front();
+            }
+            recent.push_back(rec.clone());
+        }
         let mut sink = self.sink.lock().unwrap();
         match &mut *sink {
             Sink::Null => {}

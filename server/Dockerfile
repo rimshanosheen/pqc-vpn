@@ -8,14 +8,11 @@
 
 # ---- builder ----------------------------------------------------------------
 FROM rust:1-slim-trixie AS builder
-# Since Week 7 vpn_core links ONNX Runtime (the `ort` crate, for the client's RL
-# policy). The server never runs the policy, but it depends on vpn_core, and the
-# prebuilt static ONNX Runtime is C++ — the link needs libstdc++ (from g++).
-# Debian 13 (trixie), not bookworm: that prebuilt library needs glibc >= 2.38
-# (`__isoc23_strtol`) and GCC >= 13's libstdc++; bookworm has 2.36 / GCC 12.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends g++ \
-    && rm -rf /var/lib/apt/lists/*
+# Week 11: no extra packages. The server builds vpn_core with
+# `default-features = false`, so ONNX Runtime (`ort`, C++) is not linked and the
+# Week 8 workaround (g++ here, libstdc++6 at runtime) is gone; the server's
+# dependency tree has no C/C++ code at all. Debian 13 (trixie) stays because it
+# is the current stable, not because anything needs it any more.
 WORKDIR /build
 
 # Copy the whole workspace. cargo needs every member manifest to resolve the
@@ -37,8 +34,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # ---- runtime --------------------------------------------------------------
 FROM debian:trixie-slim
+# The deployed commit (server/deploy/deploy-docker.sh passes it).
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision="${GIT_COMMIT}" \
+      org.opencontainers.image.source="https://github.com/rimshanosheen/pqc-vpn"
+ENV QRYPT_BUILD_COMMIT="${GIT_COMMIT}"
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends wireguard-tools ca-certificates libstdc++6 \
+    && apt-get install -y --no-install-recommends wireguard-tools ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /handshake-server /usr/local/bin/handshake-server
@@ -68,4 +70,8 @@ CMD ["--bind", "0.0.0.0:51821", \
      "--wg-interface", "wg0", \
      "--wg-port", "51820", \
      "--tunnel-cidr", "10.8.0.0/24", \
-     "--idle-timeout-secs", "3600"]
+     "--idle-timeout-secs", "3600", \
+     "--status-bind", "10.8.0.1:8080"]
+# --status-bind (Week 11): read-only status page on wg0's address only, so it
+# is reachable from inside the tunnel and never from the internet. ufw allows
+# it on wg0 only (server/deploy/provision.sh).

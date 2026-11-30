@@ -15,6 +15,9 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
+      args:
+        # Set by server/deploy/deploy-docker.sh; shown by `docker inspect`.
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     image: pqc-vpn/handshake-server:latest
     container_name: pqc-handshake-server
     restart: unless-stopped

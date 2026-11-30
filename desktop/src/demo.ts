@@ -8,7 +8,7 @@
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
-import type { ClientConfig, ConnectionStatus, TickView } from "./types";
+import type { ClientConfig, ConnectionStatus, RouteMode, TickView } from "./types";
 
 const TICK_S = 5;
 let status: ConnectionStatus = "disconnected";
@@ -72,7 +72,7 @@ function tickAt(n: number): TickView {
   };
 }
 
-function startSession() {
+function startSession(routing: RouteMode) {
   setStatus("connecting");
   timers.push(
     window.setTimeout(() => {
@@ -83,6 +83,7 @@ function startSession() {
         session_id: "f5d56108612dc4bf5b2bd0b8e52ef655",
         assigned_ip: "10.8.0.2",
         tunnel: "wireguard",
+        routing,
         relay: "168.144.73.113:443",
         client_pubkey: "hvTrsQ9puttDtXPo9aoHH27c9yGuWunWfseLW+pkFHQ=",
       });
@@ -108,17 +109,18 @@ const defaultConfig: ClientConfig = {
   verifying_key_hex: "472e194b…(demo)",
   tunnel: "wireguard",
   relay_addr: "168.144.73.113:443",
+  routing: "split",
 };
 
 mockIPC(
-  (cmd) => {
+  (cmd, payload) => {
     switch (cmd) {
       case "connection_status":
         return status;
       case "default_config":
         return defaultConfig;
       case "connect":
-        startSession();
+        startSession((payload as { config: ClientConfig }).config.routing);
         return "connecting";
       case "disconnect":
         stopSession();
@@ -137,3 +139,50 @@ mockIPC(
   },
   { shouldMockEvents: true },
 );
+
+// Week 11: stand in for Member 2's status page (PROTOCOL.md Appendix C),
+// which in the real app is only reachable through the tunnel.
+const DEMO_KEY = "hvTrsQ9puttDtXPo9aoHH27c9yGuWunWfseLW+pkFHQ=";
+const startedAt = Date.now() - 3 * 3600_000;
+const realFetch = window.fetch.bind(window);
+window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (!url.endsWith("/status.json")) return realFetch(input, init);
+  if (status !== "connected") throw new TypeError("Failed to fetch");
+  const now = Date.now();
+  const doc = {
+    v: 1,
+    server_time_ms: now,
+    health: "ok",
+    server: {
+      version: "0.1.0",
+      commit: "a5fbd0c",
+      started_ms: startedAt,
+      uptime_s: Math.round((now - startedAt) / 1000),
+      psk_install: "wg set wg0",
+      tunnel_cidr: "10.8.0.0/24",
+      max_peers: 64,
+    },
+    counts: { peers: 3, tunnels_up: 2 },
+    peers: [
+      {
+        peer: DEMO_KEY,
+        assigned_ip: "10.8.0.2",
+        algo: "ML-KEM-768",
+        tunnel: "up",
+        last_wg_handshake_s: 14,
+        rx_bytes: 482_113,
+        tx_bytes: 1_204_551,
+        session_age_s: 140,
+        last_pqc_s: 95,
+        rekeys: 1,
+      },
+    ],
+    recent_events: [
+      { v: 1, ts_ms: now - 140_000, event: "handshake", peer: DEMO_KEY, algo: "ML-KEM-512" },
+      { v: 1, ts_ms: now - 139_000, event: "tunnel_up", peer: DEMO_KEY },
+      { v: 1, ts_ms: now - 95_000, event: "rekey", peer: DEMO_KEY, algo: "ML-KEM-768" },
+    ],
+  };
+  return new Response(JSON.stringify(doc), { headers: { "content-type": "application/json" } });
+};

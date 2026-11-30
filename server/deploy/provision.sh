@@ -59,6 +59,8 @@ ufw allow OpenSSH
 ufw allow 51820/udp comment 'WireGuard'
 ufw allow 51821/tcp comment 'PQC handshake'
 ufw allow 443/tcp comment 'wg-relay (WireGuard over TCP, Week 8)'
+# Status page (Week 11): only from inside the tunnel, never the public interface.
+ufw allow in on wg0 to 10.8.0.1 port 8080 proto tcp comment 'status page (tunnel only)'
 ufw --force enable
 
 echo "==> Automatic security updates"

@@ -629,3 +629,17 @@ button.ghost {
 .log--key {
   color: var(--key);
 }
+
+/* Week 11: the server card (ServerStatus.tsx) */
+.server__note {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+}
+.server__sub {
+  margin: 14px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
