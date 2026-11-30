@@ -74,3 +74,63 @@ browsing only.
   doesn't record. The recorder could add them.
 - **`layer1`** keeps saturating after its ~4 min warm-up on both networks (20
   and 21 ticks), as Member 3's results predicted.
+
+---
+
+# Held-out re-recording, Week 11 detector (2026-11-30, `main` at `d12582f`)
+
+These are the §4.1 held-out sessions of
+`evaluation/PREREGISTRATION_threat_fp_2.md`. They were recorded after that
+file was frozen, with the v3 recorder (`tcp_segments_sent` logged per tick).
+Same laptop and procedure as above. Each network was checked by SSID and DNS
+before starting, and `dns_server` is constant within each file. Nothing was
+tuned on them.
+
+| file | network | window (UTC) | ticks |
+|---|---|---|---|
+| `win-eduroam-benign-heldout.jsonl` | eduroam (DNS `10.250.64.73`) | 12:29:04–12:58:58 | 360 |
+| `win-eduroam-attacks-heldout.jsonl` | eduroam | 12:59:28–13:05:22 | 72 |
+| `win-jazz-hotspot-benign-heldout.jsonl` | Jazz 4G hotspot (DNS `10.241.199.69`) | 15:31:17–16:01:12 | 360 |
+
+## Benign: both pass
+
+| (pre-registered definitions) | **eduroam** | **Jazz hotspot** | target |
+|---|---|---|---|
+| elevated (THREAT ≥ 0.5) | **0.0%** (0/360) | **0.0%** (0/360) | ≤ 1% |
+| ≥ 0.99 | 0.0% | 0.0% | ≤ 0.5% |
+| onsets/h | 0 | 0 | 0 |
+| max THREAT | 0.40 (`layer1`, at its cap) | **0.49** (`mitm_latency`) | |
+| Week 10 detector, same networks | 22.6% | 23.6% | |
+
+**The hotspot margin is thin.** This hotspot session was much worse than the
+tuning one:
+- latency p50 / p95 / max: 275 / 618 / 743 ms (tuning: 85 / 396 / 742);
+- stdev 152 ms;
+- **72/360 probes lost**, including a 10-tick (~50 s) outage at ~15:54.
+
+`mitm_latency` sat at 0.492 through that outage. It was ≥ 0.4 on 8 ticks and
+≥ 0.3 on 36. It passes, but a slightly worse 4G session could cross 0.5.
+
+## Attacks: both caught, correctly attributed
+
+| window (UTC) | what | result |
+|---|---|---|
+| 13:00:22–13:00:35 | port scan, 50 ufw-dropped ports (20000–20049) on the team droplet, held 12 s | **elevated on its first tick (13:00:22), credited to `port_scan` (0.95)**: 41 distinct ports, 40 failed in that tick |
+| 13:02:15–13:02:35 | upload, 20 s to a temporary discard listener on the droplet (9.1 MB, 0.45 MB/s) | **elevated from 13:02:33 (3 ticks), credited to `exfiltration` (1.00)** via the new sustained path. The 2 MB/s burst rule alone could not fire |
+| the other 62 ticks | no attack | max THREAT 0.07, never elevated |
+
+The sink port (50555/tcp) was opened only for this run and closed by its
+own 15-min timeout. Verified afterwards: no ufw rule, no listener.
+
+## Notes for the team
+
+- **CONN_TYPE.** The recorder writes `state[4] = 0.0` as a constant
+  (`record_detector.rs`), so these traces say nothing about connection type.
+  Checked directly instead: `SysinfoDeviceState::connection_type()` on this
+  laptop on Wi-Fi returns `WifiOrUnknown` (was `Wired` before Member 1's
+  fix).
+  - The VirtualBox host-only adapter here is named plain `Ethernet`, so the
+    name-based virtual filter does not skip it. Wi-Fi wins only because it
+    carries more traffic.
+  - Checking the adapter description (`VirtualBox Host-Only…`) would make
+    this robust.
