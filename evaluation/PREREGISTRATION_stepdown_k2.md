@@ -228,3 +228,19 @@ sessions with known answers.
 ## Deviations log
 
 Frozen at 2026-11-30T19:06:29Z.
+- 2026-11-30T19:47:11Z: **two design errors, found after the data and
+  reported, not hidden.**
+  1. **K6's "median within 25%" statistic** suits bimodal (stall or no
+     stall) handshake times badly. K6 is reported as failed. An
+     exploratory comparison of slow-or-failed shares is reported beside
+     it, labelled as such.
+  2. **The rule family omitted k = 0** (connect at 768 without trying
+     1024). That is a fixed rule, and C1 chose exactly it wherever the
+     gap was large.
+  - **The frozen verdict stays on record:** "learnable headroom: yes", in
+    16 of 24 settings (`results/stepdown_headroom.json`).
+  - **Post-hoc,** the same code with KS = (0, 1, 2, 3, 5) gives 0 of 24,
+    with a largest gap of 16.9 (`results/stepdown_headroom_posthoc_k0.json`).
+  - Both are in `STEPDOWN_K2_RESULTS.md`.
+  - Whether to build steps 1–5 despite the frozen "yes" is left to the
+    user; the recommendation is not to.

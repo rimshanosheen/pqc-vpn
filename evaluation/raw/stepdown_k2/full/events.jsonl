@@ -1,0 +1,24 @@
+{"ev": "start", "mode": "full", "cfg": {"b1_n": 20, "b2_n": 30, "b3_n": 30, "b4_n": 20}, "t_log": 1796065589.4624598}
+{"ev": "setup", "router_if_client": "eth0", "router_if_server": "eth1", "probing": {"0": "0", "1": "1"}, "server_probing": "0", "t_log": 1796065594.965292}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 211896133, "block": "B1", "path": "up", "det": 0, "clamp": false, "t_log": 1796065595.236029}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 504161312, "block": "B1", "path": "none", "det": 1, "clamp": true, "t_log": 1796065819.721295}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 735288917, "block": "B1", "path": "up", "det": 1, "clamp": true, "t_log": 1796065838.932457}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 810832113, "block": "B1", "path": "up", "det": 1, "clamp": false, "t_log": 1796065858.115627}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 568941832, "block": "B1", "path": "none", "det": 0, "clamp": true, "t_log": 1796065998.744746}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 158866016, "block": "B1", "path": "both", "det": 1, "clamp": false, "t_log": 1796066017.9234061}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 54922397, "block": "B1", "path": "both", "det": 1, "clamp": true, "t_log": 1796066663.607764}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 155203302, "block": "B1", "path": "both", "det": 0, "clamp": false, "t_log": 1796066682.810585}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 431799319, "block": "B1", "path": "up", "det": 0, "clamp": true, "t_log": 1796067328.81871}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 849572447, "block": "B1", "path": "none", "det": 0, "clamp": false, "t_log": 1796067348.0017521}
+{"ev": "block", "cli": "k2-cli0", "n": 20, "seed": 702809402, "block": "B1", "path": "both", "det": 0, "clamp": true, "t_log": 1796067367.251915}
+{"ev": "block", "cli": "k2-cli1", "n": 20, "seed": 433918057, "block": "B1", "path": "none", "det": 1, "clamp": false, "t_log": 1796067386.406961}
+{"ev": "block", "cli": "k2-cli0", "n": 30, "seed": 429693084, "block": "B2", "path": "none", "det": 0, "clamp": true, "loss": 20, "t_log": 1796067405.726154}
+{"ev": "block", "cli": "k2-cli0", "n": 30, "seed": 742193426, "block": "B2", "path": "none", "det": 0, "clamp": true, "loss": 10, "t_log": 1796067584.68012}
+{"ev": "block", "cli": "k2-cli0", "n": 30, "seed": 199018004, "block": "B2", "path": "none", "det": 0, "clamp": true, "loss": 0, "t_log": 1796067664.1254861}
+{"ev": "block", "cli": "k2-cli0", "n": 30, "seed": 554821677, "block": "B2", "path": "none", "det": 0, "clamp": true, "loss": 5, "t_log": 1796067692.698396}
+{"ev": "block", "cli": "k2-cli0", "n": 30, "seed": 667897544, "block": "B3", "path": "none", "det": 0, "clamp": true, "cpus": 0.05, "t_log": 1796067743.0270138}
+{"ev": "b4", "wg_mtu": 1420, "size": 1200, "summary": "20 packets transmitted, 20 received, 0% packet loss, time 3964ms", "t_log": 1796067782.301095}
+{"ev": "b4", "wg_mtu": 1420, "size": 1392, "summary": "20 packets transmitted, 0 received, 100% packet loss, time 3976ms", "t_log": 1796067788.410335}
+{"ev": "b4", "wg_mtu": 1358, "size": 1200, "summary": "20 packets transmitted, 20 received, 0% packet loss, time 3979ms", "t_log": 1796067792.7150238}
+{"ev": "b4", "wg_mtu": 1358, "size": 1330, "summary": "20 packets transmitted, 20 received, 0% packet loss, time 3999ms", "t_log": 1796067796.829576}
+{"ev": "done", "t_log": 1796067797.0753212}
