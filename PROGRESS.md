@@ -3128,6 +3128,146 @@ All pass twice in a row. `vpn_core` 96/96 after pulling Member 3's Week 9.
 - An end-to-end soak of the real app (Member 1's tunnel, persistent key,
   automatic re-handshake) waits for her Week 9.
 
+## Week 11 (Member 3 track, 2026-11-30): THREAT false alarms, then does the RL agent have a real job?
+
+Every claim below is backed by a pre-registration frozen before measuring:
+sha256 and git timestamp, with deviations logged. Nothing has been pushed
+without the user's OK.
+
+### 1. THREAT false alarms on Member 2's Windows laptop (fixed on the tuning set)
+
+Detector v11 (`35d8601`; `evaluation/PREREGISTRATION_threat_fp_2.md`,
+`evaluation/THREAT_FP_RESULTS_2.md`):
+- retransmission needs >= 50 segments sent;
+- MitM is a trimmed range plus 6-of-9 persistence;
+- Layer 1 is capped at 0.4;
+- exfiltration gains a sustained 256 KB/s path;
+- the port-scan score saturates.
+
+Member 2's benign sessions went from 23.6% and 24.7% of ticks elevated
+to **0.6% and 0.3%, with 0 onsets**, and every detection floor holds.
+This is the tuning set. **The held-out verdict still needs Member 2's v3
+Windows re-recording** (not received as of this write-up).
+
+### 2. The ANOMALOUS badge means THREAT is elevated (`06bf89c`)
+
+The combined `anomalous` is now `THREAT >= 0.5` in both Python and Rust,
+with contract vectors regenerated. Badge-lit benign ticks fell from 35
+and 28 to 2 and 1 of 360.
+
+### 3. Response specification (`contracts/RESPONSE_SPEC.md`)
+
+- When the agent should change its cryptography, and when it should not.
+- Decisions taken: **D-A** = ML-KEM-768 baseline; **D-B** = the policy's
+  THREAT input carries path (MitM) evidence only, held 10 minutes
+  (`PathThreat`). D-B is pending Members 1 and 2.
+- R4 (rotate at the 1-hour cap) became a timer in the decision gate
+  (`key_due`), as WireGuard's own rekey timer is.
+
+### 4. Two pre-registered retrains: both failed, nothing promoted
+
+- **The world:** trace-driven (`client/rl_agent/world_w11.py`). The old
+  simulator had THREAT >= 0.5 on 90% of ticks against 3.3% in real
+  traces.
+- **Attempt 1** (`evaluation/RETRAIN_W11_RESULTS.md`): the policy couldn't
+  learn the rekey at the age cap (due states are 0.12% of training).
+- **Attempt 2** (`evaluation/RETRAIN_W11B_RESULTS.md`): with the cap as a
+  timer, it placed the 768 -> 1024 switch at 0.485–0.515 against +/-0.01
+  gates. More training made it worse.
+
+The shipped policy is unchanged.
+
+### 5. Step 0: is there a learning problem at all?
+
+The retrains failed because the training world gave actions no
+consequences, so the only thing to learn was a threshold. Step 0 asked
+whether a real decision exists before building again.
+
+**0a. Deliverability** (`evaluation/STEP0A_DELIVERABILITY.md`): ML-KEM-1024's
+2 s campus stall is a TCP path-MTU black hole.
+- The path MTU is 1438 B, with no ICMP coming back.
+- 64/64 1024 ClientHellos lost their 1448 B head segment, re-sent at
+  MSS 1200 after a median 1.98 s by macOS black-hole detection.
+- 0/128 at 512 or 768 lost anything.
+- Fix: MSS clamp 1200 on the handshake socket (Member 2's server). This is
+  engineering, not something to learn.
+
+**0b. What a switch costs** (`evaluation/PREREGISTRATION_switch_cost.md`):
+- **Testbed:** two containers on one kernel (one clock), Member 2's
+  server image built unmodified, the product's exact `rotate_psk`
+  command, netem RTT and loss, a 100 Hz echo through the tunnel, and a
+  server-side pcap.
+- **Predictions, read from the code before measuring:**
+  - no traffic gap;
+  - the new PSK protects only from WireGuard's *next* handshake, 0–120 s
+    later, because `rotate_psk` never forces one;
+  - a PSK-mismatch window costs about 5 s of protection, not traffic.
+- **Results:** the full run started 2026-11-30T16:32Z (about 2.5 h); results go in `evaluation/STEP0B_SWITCH_COST.md` when it completes.
+
+**0c. Headroom** (`evaluation/STEP0C_HEADROOM.md`): an exact clairvoyant
+optimum (dynamic programme, checked equal to brute force) against tuned
+threshold and CUSUM rules.
+- **"Always ML-KEM-1024" is within 1–4% of the clairvoyant** at every
+  handshake weight (10^-2 to 10^4) and every protection latency (0, 60,
+  120 s). The bar was 10%.
+- 1024 costs +1.4% handshake time and +864 B, once an hour.
+- Switching rules are 25–60 times worse at small weights: they pay for
+  detection.
+- **Verdict: a learned KEM policy is not justified.** Per the Week 11
+  prompt, steps 1–5 were not built for this decision.
+- **A correction is logged:** the pre-registration's claim about
+  prevalence was partly wrong. At realistic prevalence the gap reaches
+  about 13%, but only from 1024's hourly bytes, and never over a decade.
+
+### 6. Proposal (`evaluation/RL_NEXT_JOB_PROPOSAL.md`, for the team)
+
+- **Revisit D-A:** default to ML-KEM-1024 once the MSS clamp ships.
+- **Candidate jobs for the agent,** each needing its own step 0 test:
+  1. connection-path selection;
+  2. a costly response to a suspected relay (the theory, CUSUM's
+     optimality, predicts little headroom);
+  3. fleet rekey budgeting (an optimisation, not RL).
+- **Report the KEM result as a finding:** it is a rigorous negative
+  result, not a failure to hide.
+
+### Branch state
+
+- `feat/week11-member3`: Python 168/168 and Rust 102/102 pass.
+- The parked Rust D-B wiring and Rust key-age timer were reverted here;
+  both are kept on `wip/week11-db-wiring` for Member 1.
+- No ONNX or contract artifact changed after `06bf89c`.
+
+### What teammates need
+
+- **Member 2:**
+  - the MSS clamp (`TCP_MAXSEG` 1200 on the handshake listener);
+  - check the WireGuard interface MTU on black-hole networks (unmeasured);
+  - **the v3 Windows held-out re-recording** (30 min Jazz hotspot, 30 min
+    eduroam, then scan and upload), which I replay with
+    `attribute_threat.py` per PREREGISTRATION_threat_fp_2.md section 7,
+    changing nothing.
+- **Member 1:**
+  - sign-off on D-B, or drop it together with the KEM job;
+  - optional client-side MSS clamp in `core/src/protocol/transport.rs`;
+  - step 0b's verdict on `rotate_psk`: if P2 holds, a rekey or escalation protects traffic only from WireGuard's next handshake. Phase E measures the forced-handshake alternative.
+- **Rimsha:**
+  - `desktop/src/demo.ts:52` still lights the badge at `threat > 0.7`; the
+    client now uses `>= 0.5`;
+  - no policy artifact swap this week;
+  - if D-A changes to 1024, the dashboard's "expected level" changes too.
+- **Team decisions:**
+  - D-A (768 vs 1024 default);
+  - which candidate job, if any, the agent takes next.
+
+### Deliberately not done
+
+- Steps 1–5 of the revised Week 11 plan for the KEM decision: step 0c
+  showed no headroom.
+- The real-path (droplet) confirmation of step 0b: it needs the user's
+  OK.
+- The Member 2 red-team: there is no new policy to attack.
+
+
 ## How to reproduce
 
 ```bash
