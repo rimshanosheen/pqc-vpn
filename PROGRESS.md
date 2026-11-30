@@ -2358,6 +2358,90 @@ vpn_core` failed to compile on Windows. `cpu_times_ns` is now gated to
 tool stops with a clear message rather than reporting fake CPU times.
 `vpn_core`: 101/101.
 
+## Week 11 (Member 1 track, 2026-11-30) — installer and full tunnel
+
+This track's tasks in the Week 11 MVP plan were:
+- the GUI's Connect running the real tunnel: already done in Week 10, see
+  Member 2's GUI test above;
+- the Windows installer with an admin prompt;
+- full-tunnel mode with the relay-route fix;
+- the dashboard reading the server status page: waiting on Member 2's
+  page;
+- swapping in Member 3's re-exported policy: waiting on that export.
+
+### Full tunnel (`wg_tunnel::Routing`, `ClientConfig::routing`)
+
+- **The trap (MVP step 3):** `AllowedIPs = 0.0.0.0/0` would route the
+  relay's own TCP 443 connection, and the PQC handshake on TCP 51821, into
+  the tunnel they carry. Nothing could reconnect or re-key, and recovery
+  would be impossible.
+- **Fix: route everything except the server.** `AllowedIPs` becomes the
+  complement of the handshake server's and relay's IPv4 addresses (resolved
+  from the config) plus the WireGuard endpoint. For the droplet that is
+  32 prefixes, `0.0.0.0/1 … 168.144.73.112/32, 168.144.73.114/31 …`. This
+  needs no binding of the relay to a physical adapter, which would have
+  needed per-OS socket options.
+- **Kill-switch:** WireGuard for Windows only turns on its kill-switch for
+  an exact `/0` peer route, so the complement keeps it off. Otherwise it
+  would block the relay's connection to the server.
+- **DNS:** in full mode the config sets `DNS = 1.1.1.1, 1.0.0.1`. Those
+  addresses are inside the tunnel, so lookups don't go to the local
+  network's resolver.
+- **Not tunnelled:** IPv6 (the server's tunnel is IPv4-only). The local LAN
+  also stays reachable, because its on-link route is more specific than
+  any complement prefix.
+- **Where to switch it on:**
+  - the dashboard setting *Route all traffic through the VPN*; split stays
+    the default, and the Connection card shows which mode is active;
+  - `"routing": "full"` in the config (old configs still parse, as split);
+  - `QRYPT_FULL_TUNNEL=1` for `vertical_slice`.
+- **Server side:** NAT for `10.8.0.0/24` is already in place (Member 2).
+- **Tests:** desktop 39/39 (6 new):
+  - the complement covers every address except the excluded ones exactly
+    once, and is never `/0`;
+  - the server and relay are outside a full tunnel, while `10.8.0.1`,
+    `8.8.8.8` and the relay's loopback are inside;
+  - the WireGuard endpoint is excluded even without a relay;
+  - the written config follows `with_routing`;
+  - config parsing and address resolution.
+- **Not verified live** (this laptop can't install the WireGuard driver).
+  On the reference laptop, as admin, with the toggle on:
+  - `curl https://ifconfig.me` should print `168.144.73.113`;
+  - `nslookup example.com` should answer;
+  - pinging `10.8.0.1` should still work;
+  - the tunnel should survive a server-side `wg0` restart.
+
+### Windows installer
+
+- `desktop/scripts/build-installer.ps1` builds
+  `target\release\bundle\nsis\QryptVPN_0.1.0_x64-setup.exe`.
+- **Admin prompt:** `build.rs` embeds `windows-admin.manifest`
+  (`requireAdministrator`) in release builds only, so the installed app
+  asks for UAC elevation on start. Debug builds keep Tauri's default
+  manifest, because `npm run tauri dev` from an ordinary terminal can't
+  launch an exe that requires elevation.
+- **Installs for all users** (`installMode: perMachine`), with the product
+  name `QryptVPN`. The app-data directory still follows the identifier, so
+  existing WireGuard identities are kept.
+- **DLLs:** `desktop.exe` imports `DirectML.dll` (ONNX Runtime) and the
+  VC++ runtime. The script stages these next to the exe through
+  `tauri.installer.conf.json`. That overlay is only used by this script, so
+  dev builds don't need the files. The policy model is already compiled
+  into the binary.
+- **Prerequisite on the target PC:** WireGuard for Windows. Without it the
+  app says where to get it.
+- **Built on this laptop (2026-11-30):** `QryptVPN_0.1.0_x64-setup.exe`,
+  16.6 MB. The generated NSIS script installs `DirectML.dll` and the four
+  VC++ DLLs next to the exe, with `RequestExecutionLevel admin`, and the
+  release `desktop.exe` carries the `requireAdministrator` manifest.
+- **Build notes for this laptop:** with all cores, `rustc` crashed
+  (`STATUS_STACK_BUFFER_OVERRUN`) from memory pressure; `-j 2`
+  (`CARGO_BUILD_JOBS=2`) works, taking 20 + 9 min. It also needs about
+  5 GB free on C:.
+- **Not verified yet:** installing and running it. Do that on the reference
+  laptop: run the setup, start QryptVPN from the Start menu, and expect a
+  UAC prompt. Then Connect should bring `qrypt0` up, as it does in dev.
+
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
 Assigned task (`TEAM_TIMELINE_PROPOSAL.md`): replay protection and basic

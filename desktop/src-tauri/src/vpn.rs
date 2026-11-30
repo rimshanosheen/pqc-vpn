@@ -22,7 +22,7 @@
 //! interface) for machines without WireGuard or admin rights.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -40,7 +40,7 @@ use crate::device_state::SysinfoDeviceState;
 use crate::relay_client::RelayClient;
 use crate::traffic::SystemTrafficSignals;
 use crate::wg_identity::WgIdentity;
-use crate::wg_tunnel::{SystemRunner, Tools, WgTunnel};
+use crate::wg_tunnel::{Routing, SystemRunner, Tools, WgTunnel, FULL_TUNNEL_DNS};
 
 /// Member 2's droplet (`server/CONNECTING.md`), handshake port.
 pub const DEFAULT_SERVER_ADDR: &str = "168.144.73.113:51821";
@@ -62,6 +62,17 @@ pub enum TunnelMode {
     DryRun,
 }
 
+/// Which traffic the WireGuard tunnel carries (`wg_tunnel::Routing`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RouteMode {
+    /// Only the tunnel subnet, `10.8.0.0/24` (`server/CONNECTING.md`).
+    #[default]
+    Split,
+    /// All IPv4 traffic, except the server's and relay's own addresses.
+    Full,
+}
+
 /// Where to connect, and how.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientConfig {
@@ -74,6 +85,9 @@ pub struct ClientConfig {
     /// WireGuard's UDP straight to the server. Ignored in dry-run mode.
     #[serde(default)]
     pub relay_addr: Option<String>,
+    /// Split (default) or full tunnel. Ignored in dry-run mode.
+    #[serde(default)]
+    pub routing: RouteMode,
 }
 
 impl Default for ClientConfig {
@@ -83,11 +97,42 @@ impl Default for ClientConfig {
             verifying_key_hex: DEFAULT_VERIFYING_KEY_HEX.trim().to_string(),
             tunnel: TunnelMode::WireGuard,
             relay_addr: Some(DEFAULT_RELAY_ADDR.to_string()),
+            routing: RouteMode::Split,
         }
     }
 }
 
 impl ClientConfig {
+    /// The tunnel routing this config asks for. A full tunnel bypasses the
+    /// handshake server and the relay (resolved to IPv4 here), so neither
+    /// connection is routed into the tunnel it carries.
+    pub fn routing(&self) -> Result<Routing, String> {
+        match self.routing {
+            RouteMode::Split => Ok(Routing::Split),
+            RouteMode::Full => {
+                let mut bypass = Vec::new();
+                for addr in std::iter::once(&self.server_addr).chain(self.relay_addr.as_ref()) {
+                    let resolved = addr
+                        .to_socket_addrs()
+                        .map_err(|e| format!("full tunnel: cannot resolve {addr}: {e}"))?;
+                    let v4: Vec<Ipv4Addr> = resolved
+                        .filter_map(|a| match a.ip() {
+                            IpAddr::V4(ip) => Some(ip),
+                            IpAddr::V6(_) => None,
+                        })
+                        .collect();
+                    if v4.is_empty() {
+                        return Err(format!("full tunnel: {addr} has no IPv4 address"));
+                    }
+                    bypass.extend(v4.into_iter().filter(|ip| !ip.is_loopback()));
+                }
+                bypass.sort();
+                bypass.dedup();
+                Ok(Routing::Full { bypass, dns: FULL_TUNNEL_DNS.to_vec() })
+            }
+        }
+    }
+
     fn verifying_key(&self) -> Result<Vec<u8>, String> {
         let bytes = hex::decode(self.verifying_key_hex.trim())
             .map_err(|e| format!("verifying key is not hex: {e}"))?;
@@ -324,6 +369,8 @@ pub enum SessionEvent {
         session_id: String,
         assigned_ip: String,
         tunnel: TunnelMode,
+        /// Split or full tunnel (meaningless in dry-run mode).
+        routing: RouteMode,
         /// The relay server, when WireGuard goes through one.
         relay: Option<String>,
         /// This machine's WireGuard public key (base64): its peer identity.
@@ -360,6 +407,7 @@ pub fn start(
     on_event: impl Fn(SessionEvent) + Send + 'static,
 ) -> Result<Running, String> {
     let pinned = config.verifying_key()?;
+    let routing = config.routing()?;
     let identity = WgIdentity::load_or_create(&data_dir)
         .map_err(|e| format!("WireGuard identity in {}: {e}", data_dir.display()))?;
     let endpoint = ServerEndpoint {
@@ -374,7 +422,7 @@ pub fn start(
 
     let handle = std::thread::Builder::new()
         .name("vpn-session".into())
-        .spawn(move || run(config, endpoint, identity, data_dir, stop_flag, on_event))
+        .spawn(move || run(config, routing, endpoint, identity, data_dir, stop_flag, on_event))
         .map_err(|e| format!("could not start the session thread: {e}"))?;
 
     Ok(Running { stop, handle })
@@ -382,6 +430,7 @@ pub fn start(
 
 fn run(
     config: ClientConfig,
+    routing: Routing,
     endpoint: ServerEndpoint,
     identity: WgIdentity,
     data_dir: PathBuf,
@@ -410,7 +459,8 @@ fn run(
             relay.as_ref().map(RelayClient::local_addr),
             Tools::detect(),
             Box::new(SystemRunner),
-        )),
+        )
+        .with_routing(routing)),
         TunnelMode::DryRun => DesktopTunnel::DryRun(PendingTunnel::default()),
     };
 
@@ -430,6 +480,7 @@ fn run(
         session_id: hex::encode(session.session_id()),
         assigned_ip: session.assigned_ip().to_string(),
         tunnel: config.tunnel,
+        routing: config.routing,
         relay: relay.as_ref().map(|r| r.server().to_string()),
         client_pubkey: base64_key(identity.public_key()),
     });
@@ -487,6 +538,41 @@ mod tests {
         assert_eq!(c.verifying_key().unwrap().len(), VERIFYING_KEY_LEN);
         assert_eq!(c.tunnel, TunnelMode::WireGuard);
         assert_eq!(c.relay_addr.as_deref(), Some(DEFAULT_RELAY_ADDR));
+    }
+
+    #[test]
+    fn routing_defaults_to_split_and_full_bypasses_server_and_relay() {
+        let c = ClientConfig::default();
+        assert_eq!(c.routing, RouteMode::Split);
+        assert_eq!(c.routing().unwrap(), Routing::Split);
+
+        let full = ClientConfig {
+            server_addr: "168.144.73.113:51821".into(),
+            relay_addr: Some("203.0.113.9:443".into()),
+            routing: RouteMode::Full,
+            ..ClientConfig::default()
+        };
+        match full.routing().unwrap() {
+            Routing::Full { bypass, dns } => {
+                assert_eq!(
+                    bypass,
+                    vec![Ipv4Addr::new(168, 144, 73, 113), Ipv4Addr::new(203, 0, 113, 9)]
+                );
+                assert_eq!(dns, FULL_TUNNEL_DNS.to_vec());
+            }
+            other => panic!("{other:?}"),
+        }
+
+        // Same host for both (the normal case): listed once.
+        let same = ClientConfig { routing: RouteMode::Full, ..ClientConfig::default() };
+        assert!(matches!(same.routing().unwrap(), Routing::Full { bypass, .. } if bypass.len() == 1));
+
+        // The old config shape (no `routing`) still parses, as split.
+        let old: ClientConfig = serde_json::from_str(
+            r#"{"server_addr":"h:1","verifying_key_hex":"00","tunnel":"wireguard","relay_addr":null}"#,
+        )
+        .unwrap();
+        assert_eq!(old.routing, RouteMode::Split);
     }
 
     #[test]

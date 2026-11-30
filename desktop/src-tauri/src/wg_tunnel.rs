@@ -23,16 +23,23 @@
 //! - on a rekey the new PSK is written to `qrypt0.psk` for the one `wg set`
 //!   call, then shredded the same way.
 //!
-//! The config routes only the tunnel subnet (`AllowedIPs = 10.8.0.0/24`),
-//! the same split tunnel as `server/CONNECTING.md`. That is also what keeps
-//! the PQC handshake (TCP 51821) and the relay's own TCP 443 connection
-//! outside the tunnel, so a dead tunnel can always be re-keyed.
+//! **Routing** ([`Routing`]). By default the config routes only the tunnel
+//! subnet (`AllowedIPs = 10.8.0.0/24`), the same split tunnel as
+//! `server/CONNECTING.md`. [`Routing::Full`] (Week 11) sends all IPv4
+//! traffic through the tunnel **except the server's own addresses**. A
+//! plain `0.0.0.0/0` would also capture the relay's TCP 443 connection and
+//! the PQC handshake (TCP 51821), and the tunnel would then be carried
+//! inside itself; a dead tunnel could never be re-keyed. So `AllowedIPs` is
+//! the complement of those addresses: about 32 prefixes, none of them `/0`.
+//! That also keeps WireGuard for Windows' kill-switch off. It only engages
+//! for an exact `/0`, and it would block the relay's connection too.
+//! IPv6 is not tunnelled: the server's tunnel is IPv4-only.
 //!
 //! The command runner is a trait so the tests can check the exact commands
 //! and config without WireGuard installed.
 
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -118,7 +125,45 @@ struct UpState {
     server_pub_b64: String,
     assigned_ip: Ipv4Addr,
     endpoint: SocketAddr,
+    /// The server's real WireGuard endpoint (kept out of a full tunnel even
+    /// when `endpoint` is the local relay).
+    server_endpoint: SocketAddr,
     since: Instant,
+}
+
+/// Which traffic goes through the tunnel.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Routing {
+    /// Only the tunnel subnet (`10.8.0.0/24`).
+    #[default]
+    Split,
+    /// All IPv4 except `bypass` (the handshake server and relay addresses;
+    /// the WireGuard endpoint is added automatically), with `dns` as the
+    /// tunnel's resolvers so lookups don't go to the local network's DNS.
+    Full { bypass: Vec<Ipv4Addr>, dns: Vec<IpAddr> },
+}
+
+/// Public resolvers for a full tunnel (Cloudflare), reached through it.
+pub const FULL_TUNNEL_DNS: [IpAddr; 2] =
+    [IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), IpAddr::V4(Ipv4Addr::new(1, 0, 0, 1))];
+
+/// The smallest set of CIDR prefixes covering all of IPv4 except
+/// `excluded` (each as a `/32`). With nothing excluded that is `0.0.0.0/0`.
+pub fn ipv4_complement(excluded: &[Ipv4Addr]) -> Vec<String> {
+    fn split(base: u32, len: u32, excluded: &[u32], out: &mut Vec<String>) {
+        let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
+        let inside: Vec<u32> = excluded.iter().copied().filter(|e| e & mask == base).collect();
+        if inside.is_empty() {
+            out.push(format!("{}/{len}", Ipv4Addr::from(base)));
+        } else if len < 32 {
+            split(base, len + 1, &inside, out);
+            split(base | (1 << (31 - len)), len + 1, &inside, out);
+        }
+    }
+    let excluded: Vec<u32> = excluded.iter().map(|ip| u32::from(*ip)).collect();
+    let mut out = Vec::new();
+    split(0, 0, &excluded, &mut out);
+    out
 }
 
 /// A WireGuard interface configured from the PQC handshake's output.
@@ -129,6 +174,7 @@ pub struct WgTunnel {
     /// Replaces the server's UDP endpoint, e.g. the local relay client
     /// when WireGuard's UDP is blocked (`server/CONNECTING.md`).
     endpoint_override: Option<SocketAddr>,
+    routing: Routing,
     tools: Tools,
     runner: Box<dyn Runner>,
     state: Mutex<Option<UpState>>,
@@ -150,11 +196,18 @@ impl WgTunnel {
             dir,
             private_key_b64,
             endpoint_override,
+            routing: Routing::Split,
             tools,
             runner,
             state: Mutex::new(None),
             rotations: AtomicU32::new(0),
         }
+    }
+
+    /// Sets which traffic the tunnel carries (default: [`Routing::Split`]).
+    pub fn with_routing(mut self, routing: Routing) -> Self {
+        self.routing = routing;
+        self
     }
 
     /// PSK hot-swaps so far.
@@ -186,7 +239,15 @@ impl WgTunnel {
 
     fn write_conf(&self, s: &UpState, psk: &SessionPsk) -> Result<(), TunnelError> {
         std::fs::create_dir_all(&self.dir).map_err(|e| TunnelError::Backend(format!("config dir: {e}")))?;
-        let text = render_config(&self.private_key_b64, s.assigned_ip, &s.server_pub_b64, psk, s.endpoint);
+        let text = render_config_with(
+            &self.private_key_b64,
+            s.assigned_ip,
+            &s.server_pub_b64,
+            psk,
+            s.endpoint,
+            &self.routing,
+            s.server_endpoint,
+        );
         write_private(&self.conf_path(), text.as_bytes())
             .map_err(|e| TunnelError::Backend(format!("writing {}: {e}", self.conf_path().display())))
     }
@@ -297,6 +358,7 @@ impl TunnelHandle for WgTunnel {
             server_pub_b64: B64.encode(config.server_wg_pubkey),
             assigned_ip: config.assigned_ip,
             endpoint: self.endpoint_override.unwrap_or(config.server_endpoint),
+            server_endpoint: config.server_endpoint,
             since: Instant::now(),
         };
         self.write_conf(&up, &config.psk)?;
@@ -376,17 +438,53 @@ pub fn render_config(
     psk: &SessionPsk,
     endpoint: SocketAddr,
 ) -> Zeroizing<String> {
+    render_config_with(private_key_b64, assigned_ip, server_pub_b64, psk, endpoint, &Routing::Split, endpoint)
+}
+
+/// [`render_config`] with a choice of [`Routing`]. `server_endpoint` is the
+/// server's real WireGuard address, which a full tunnel must not capture
+/// (`endpoint` may be the local relay instead).
+pub fn render_config_with(
+    private_key_b64: &str,
+    assigned_ip: Ipv4Addr,
+    server_pub_b64: &str,
+    psk: &SessionPsk,
+    endpoint: SocketAddr,
+    routing: &Routing,
+    server_endpoint: SocketAddr,
+) -> Zeroizing<String> {
     let [a, b, c, _] = assigned_ip.octets();
+    let (allowed_ips, dns_line) = match routing {
+        Routing::Split => (format!("{a}.{b}.{c}.0/24"), String::new()),
+        Routing::Full { bypass, dns } => {
+            let mut excluded = bypass.clone();
+            for ip in [server_endpoint.ip(), endpoint.ip()] {
+                if let IpAddr::V4(v4) = ip {
+                    if !v4.is_loopback() && !excluded.contains(&v4) {
+                        excluded.push(v4);
+                    }
+                }
+            }
+            let dns_line = if dns.is_empty() {
+                String::new()
+            } else {
+                let list: Vec<String> = dns.iter().map(IpAddr::to_string).collect();
+                format!("DNS = {}\n", list.join(", "))
+            };
+            (ipv4_complement(&excluded).join(", "), dns_line)
+        }
+    };
     Zeroizing::new(format!(
         "[Interface]\n\
          PrivateKey = {private_key_b64}\n\
          Address = {assigned_ip}/24\n\
+         {dns_line}\
          \n\
          [Peer]\n\
          PublicKey = {server_pub_b64}\n\
          PresharedKey = {psk}\n\
          Endpoint = {endpoint}\n\
-         AllowedIPs = {a}.{b}.{c}.0/24\n\
+         AllowedIPs = {allowed_ips}\n\
          PersistentKeepalive = 25\n",
         psk = B64.encode(psk.as_slice()),
     ))
@@ -525,6 +623,107 @@ mod tests {
              PresharedKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nEndpoint = 168.144.73.113:51820\n\
              AllowedIPs = 10.8.0.0/24\nPersistentKeepalive = 25\n"
         );
+    }
+
+    /// Which prefixes of an `AllowedIPs` list contain `ip`.
+    fn covering(allowed: &[String], ip: Ipv4Addr) -> usize {
+        allowed
+            .iter()
+            .filter(|p| {
+                let (base, len) = p.split_once('/').unwrap();
+                let (base, len): (Ipv4Addr, u32) = (base.parse().unwrap(), len.parse().unwrap());
+                let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
+                u32::from(ip) & mask == u32::from(base)
+            })
+            .count()
+    }
+
+    #[test]
+    fn the_complement_covers_everything_but_the_excluded_addresses_once() {
+        assert_eq!(ipv4_complement(&[]), vec!["0.0.0.0/0"]);
+
+        let server = Ipv4Addr::new(168, 144, 73, 113);
+        let relay = Ipv4Addr::new(203, 0, 113, 9);
+        let allowed = ipv4_complement(&[server, relay]);
+        assert!(allowed.iter().all(|p| !p.ends_with("/0")), "an exact /0 would turn on WireGuard's kill-switch");
+        assert!(allowed.len() <= 64, "{} prefixes", allowed.len());
+        assert_eq!(covering(&allowed, server), 0);
+        assert_eq!(covering(&allowed, relay), 0);
+        for ip in [
+            Ipv4Addr::new(0, 0, 0, 0),
+            Ipv4Addr::new(1, 1, 1, 1),
+            Ipv4Addr::new(10, 8, 0, 1),
+            Ipv4Addr::new(168, 144, 73, 112),
+            Ipv4Addr::new(168, 144, 73, 114),
+            Ipv4Addr::new(203, 0, 113, 8),
+            Ipv4Addr::new(255, 255, 255, 255),
+        ] {
+            assert_eq!(covering(&allowed, ip), 1, "{ip}");
+        }
+    }
+
+    #[test]
+    fn a_full_tunnel_keeps_the_server_and_relay_outside_it() {
+        let cfg = config(1);
+        let relay_local: SocketAddr = "127.0.0.1:50123".parse().unwrap();
+        let routing = Routing::Full { bypass: vec![Ipv4Addr::new(168, 144, 73, 113)], dns: FULL_TUNNEL_DNS.to_vec() };
+        let text = render_config_with(
+            "PRIV",
+            cfg.assigned_ip,
+            "SERVERPUB",
+            &cfg.psk,
+            relay_local,
+            &routing,
+            cfg.server_endpoint,
+        );
+        assert!(text.contains("Address = 10.8.0.7/24\nDNS = 1.1.1.1, 1.0.0.1\n"), "{}", text.as_str());
+        assert!(text.contains("Endpoint = 127.0.0.1:50123"));
+        let allowed: Vec<String> = text
+            .lines()
+            .find_map(|l| l.strip_prefix("AllowedIPs = "))
+            .unwrap()
+            .split(", ")
+            .map(String::from)
+            .collect();
+        assert_eq!(covering(&allowed, Ipv4Addr::new(168, 144, 73, 113)), 0, "server/relay must bypass");
+        assert_eq!(covering(&allowed, Ipv4Addr::new(10, 8, 0, 1)), 1, "the tunnel subnet still goes in");
+        assert_eq!(covering(&allowed, Ipv4Addr::new(8, 8, 8, 8)), 1, "and so does everything else");
+        assert_eq!(covering(&allowed, Ipv4Addr::new(127, 0, 0, 1)), 1, "the relay's loopback is not excluded");
+    }
+
+    #[test]
+    fn a_full_tunnel_without_a_relay_still_excludes_the_wireguard_endpoint() {
+        // No bypass list given: the WireGuard endpoint itself is still kept
+        // out, or WireGuard's own UDP would be routed into the tunnel.
+        let cfg = config(1);
+        let routing = Routing::Full { bypass: vec![], dns: vec![] };
+        let text = render_config_with(
+            "PRIV",
+            cfg.assigned_ip,
+            "SERVERPUB",
+            &cfg.psk,
+            cfg.server_endpoint,
+            &routing,
+            cfg.server_endpoint,
+        );
+        assert!(!text.contains("DNS ="));
+        let line = text.lines().find_map(|l| l.strip_prefix("AllowedIPs = ")).unwrap();
+        let allowed: Vec<String> = line.split(", ").map(String::from).collect();
+        assert_eq!(covering(&allowed, Ipv4Addr::new(168, 144, 73, 113)), 0);
+    }
+
+    #[test]
+    fn with_routing_is_used_for_the_written_config() {
+        let dir = temp_dir("full");
+        let runner = FakeRunner::default();
+        let t = tunnel(&dir, windows_tools(), &runner, None)
+            .with_routing(Routing::Full { bypass: vec![], dns: FULL_TUNNEL_DNS.to_vec() });
+        t.bring_up(&config(3)).unwrap();
+        let text = std::fs::read_to_string(dir.join("qrypt0.conf")).unwrap();
+        assert!(text.contains("DNS = 1.1.1.1"));
+        assert!(!text.contains("AllowedIPs = 10.8.0.0/24"));
+        t.tear_down().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

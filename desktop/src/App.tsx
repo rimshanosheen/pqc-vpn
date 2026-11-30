@@ -294,6 +294,21 @@ function Settings({ config, onChange }: { config: ClientConfig; onChange: (c: Cl
               />
             </label>
           )}
+          <label className={`check ${wireguard ? "" : "check--disabled"}`}>
+            <input
+              type="checkbox"
+              disabled={!wireguard}
+              checked={config.routing === "full"}
+              onChange={(e) => onChange({ ...config, routing: e.target.checked ? "full" : "split" })}
+            />
+            <span>
+              Route all traffic through the VPN
+              <small>
+                Full tunnel: every IPv4 connection except the server's own address goes through the tunnel, with DNS
+                1.1.1.1. Off: only the tunnel network (10.8.0.0/24).
+              </small>
+            </span>
+          </label>
         </div>
       </div>
     </section>
@@ -318,7 +333,11 @@ function ConnectionCard(props: {
         <Kv k="Tunnel IP" v={info?.assigned_ip ?? "—"} />
         <Kv
           k="Tunnel"
-          v={dryRun ? "dry run (no local interface)" : tick.tunnel_up ? "WireGuard up" : "WireGuard down"}
+          v={
+            dryRun
+              ? "dry run (no local interface)"
+              : `WireGuard ${tick.tunnel_up ? "up" : "down"} · ${info?.routing === "full" ? "all traffic" : "split (10.8.0.0/24)"}`
+          }
           tone={dryRun ? undefined : tick.tunnel_up ? "ok" : "bad"}
         />
         <Kv

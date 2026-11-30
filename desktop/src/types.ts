@@ -7,12 +7,16 @@ export type ConnectionStatus = "disconnected" | "connecting" | "connected";
 /** `vpn::TunnelMode`. */
 export type TunnelMode = "wireguard" | "dry_run";
 
+/** `vpn::RouteMode`. */
+export type RouteMode = "split" | "full";
+
 /** `vpn::ClientConfig`. */
 export type ClientConfig = {
   server_addr: string;
   verifying_key_hex: string;
   tunnel: TunnelMode;
   relay_addr: string | null;
+  routing: RouteMode;
 };
 
 /** `vpn::TickView`: one 5-second control-loop tick. */
@@ -56,6 +60,7 @@ export type ConnectedInfo = {
   session_id: string;
   assigned_ip: string;
   tunnel: TunnelMode;
+  routing: RouteMode;
   relay: string | null;
   client_pubkey: string;
 };

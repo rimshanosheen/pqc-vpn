@@ -8,7 +8,7 @@
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
-import type { ClientConfig, ConnectionStatus, TickView } from "./types";
+import type { ClientConfig, ConnectionStatus, RouteMode, TickView } from "./types";
 
 const TICK_S = 5;
 let status: ConnectionStatus = "disconnected";
@@ -72,7 +72,7 @@ function tickAt(n: number): TickView {
   };
 }
 
-function startSession() {
+function startSession(routing: RouteMode) {
   setStatus("connecting");
   timers.push(
     window.setTimeout(() => {
@@ -83,6 +83,7 @@ function startSession() {
         session_id: "f5d56108612dc4bf5b2bd0b8e52ef655",
         assigned_ip: "10.8.0.2",
         tunnel: "wireguard",
+        routing,
         relay: "168.144.73.113:443",
         client_pubkey: "hvTrsQ9puttDtXPo9aoHH27c9yGuWunWfseLW+pkFHQ=",
       });
@@ -108,17 +109,18 @@ const defaultConfig: ClientConfig = {
   verifying_key_hex: "472e194b…(demo)",
   tunnel: "wireguard",
   relay_addr: "168.144.73.113:443",
+  routing: "split",
 };
 
 mockIPC(
-  (cmd) => {
+  (cmd, payload) => {
     switch (cmd) {
       case "connection_status":
         return status;
       case "default_config":
         return defaultConfig;
       case "connect":
-        startSession();
+        startSession((payload as { config: ClientConfig }).config.routing);
         return "connecting";
       case "disconnect":
         stopSession();

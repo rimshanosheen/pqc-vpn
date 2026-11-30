@@ -40,11 +40,16 @@ fn main() {
     if flag("QRYPT_NO_RELAY") || config.tunnel == vpn::TunnelMode::DryRun {
         config.relay_addr = None;
     }
+    // Week 11: QRYPT_FULL_TUNNEL=1 routes all IPv4 traffic through the tunnel.
+    if flag("QRYPT_FULL_TUNNEL") {
+        config.routing = vpn::RouteMode::Full;
+    }
 
     println!(
-        "connecting to {} ({:?} tunnel, relay {}; the agent picks the algorithm)...",
+        "connecting to {} ({:?} tunnel, {:?} routing, relay {}; the agent picks the algorithm)...",
         config.server_addr,
         config.tunnel,
+        config.routing,
         config.relay_addr.as_deref().unwrap_or("off"),
     );
     let (tx, rx) = mpsc::channel();
@@ -55,10 +60,10 @@ fn main() {
 
     for event in rx {
         match event {
-            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, relay, client_pubkey } => {
+            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, routing, relay, client_pubkey } => {
                 println!("CONNECTED  {in_force}  session {session_id}  tunnel ip {assigned_ip}");
                 println!(
-                    "           {tunnel:?} tunnel, relay {}, client key {client_pubkey}",
+                    "           {tunnel:?} tunnel ({routing:?} routing), relay {}, client key {client_pubkey}",
                     relay.as_deref().unwrap_or("off")
                 );
             }
