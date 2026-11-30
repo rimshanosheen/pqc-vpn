@@ -172,7 +172,6 @@ def build_state_vector() -> dict:
 # retyped ~15 times below, which meant telling two cases apart was a matter of
 # diffing float literals by eye.
 _AGREE_512 = [0.97, 0.02, 0.005, 0.005]      # in-force ML-KEM-512 wins clearly
-_AGREE_768 = [0.02, 0.95, 0.02, 0.01]       # agrees, when ML-KEM-768 is in force
 _CHALLENGE_768 = [0.02, 0.95, 0.02, 0.01]    # ML-KEM-768 challenges, wide margin
 _CHALLENGE_1024 = [0.02, 0.02, 0.95, 0.01]   # ML-KEM-1024 challenges, wide margin
 _AMBIGUOUS = [0.45, 0.52, 0.02, 0.01]        # challenger leads by under MIN_MARGIN
@@ -217,14 +216,6 @@ _GATE_SCENARIOS = [
     # them all and still carry the bug.
     ("an escalating rekey resets a challenger streak", 0,
      [_CHALLENGE_768, _CHALLENGE_768, _REKEY_PREFERRING_1024, _CHALLENGE_768]),
-    # Week 11 (RESPONSE_SPEC R4): a key at the age cap is rotated by the
-    # gate's timer. A tick is `(probs, key_due)`; a bare list means not due.
-    ("week11 a due key is rotated at the algorithm in force, whatever the policy says", 1,
-     [(_CHALLENGE_1024, True), _CHALLENGE_1024, _CHALLENGE_1024, _CHALLENGE_1024]),
-    ("week11 a timer rekey that keeps failing waits out the cooldown", 1,
-     [(_AGREE_768, True)] * 14),
-    ("week11 a due tick breaks a challenger streak", 1,
-     [_CHALLENGE_1024, _CHALLENGE_1024, (_AGREE_768, True), _CHALLENGE_1024, _CHALLENGE_1024]),
 ]
 
 
@@ -233,12 +224,10 @@ def build_decision_gate_vectors() -> dict:
     for name, initial, ticks in _GATE_SCENARIOS:
         gate = decision_gate.DecisionGate(in_force=initial)
         steps = []
-        for tick in ticks:
-            probs, key_due = tick if isinstance(tick, tuple) else (tick, False)
-            d = gate.update(probs, key_due=key_due)
+        for probs in ticks:
+            d = gate.update(probs)
             steps.append({
                 "probs": [round(float(x), 6) for x in probs],
-                "key_due": bool(key_due),
                 "expect": {
                     "in_force": d.in_force,
                     "in_force_name": d.in_force_name,
@@ -258,8 +247,7 @@ def build_decision_gate_vectors() -> dict:
             "case's `probs` (softmax over the ONNX logits) to the gate in "
             "order, starting from `initial_in_force`, and assert every "
             "`expect` field after every tick (`reason` is one of the gate's "
-            "fixed strings, so a port can compare it exactly). `key_due` (Week 11) "
-            "is the caller's flag that the key reached the rotation cap. The gate is stateful, so a "
+            "fixed strings, so a port can compare it exactly). The gate is stateful, so a "
             "case only means anything replayed in sequence from a fresh gate."
         ),
         "constants": {

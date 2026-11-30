@@ -6,7 +6,7 @@
 //! this module stays free of I/O and is testable on fixed states.
 
 use crate::crypto::MlKemLevel;
-use crate::state::{STATE_DIM, TIME_SINCE_REKEY};
+use crate::state::STATE_DIM;
 
 use super::gate::{softmax, Decision, DecisionGate, PolicyAction, ACTION_COUNT, REKEY_ACTION_INDEX};
 use super::policy::{argmax, Policy, PolicyError};
@@ -40,11 +40,6 @@ impl Action {
         }
     }
 }
-
-/// `TIME_SINCE_REKEY` at which the key is due for rotation: the cap, less
-/// half a 5 s tick so float rounding can't skip it. Mirrors
-/// `world_w11.AGE_DUE` (Week 11, `contracts/RESPONSE_SPEC.md` R4).
-pub const KEY_DUE_AT: f32 = 1.0 - 0.5 * (5.0 / 3600.0);
 
 /// Everything one agent tick produced, for the session log and dashboard.
 #[derive(Debug, Clone, Copy)]
@@ -95,13 +90,12 @@ impl Agent {
     }
 
     /// One tick: run the policy on `state` and debounce it through the gate.
-    /// A key at the rotation cap is rotated by the gate's timer (Week 11).
     pub fn step(&mut self, state: &[f32; STATE_DIM]) -> Result<AgentStep, PolicyError> {
         let logits = self.policy.logits(state)?;
         let probs = softmax(&logits);
         let raw_choice = PolicyAction::from_index(argmax(&logits, 0..ACTION_COUNT))
             .expect("argmax is always below ACTION_COUNT");
-        let decision = self.gate.update_with_key_age(&probs, state[TIME_SINCE_REKEY] >= KEY_DUE_AT);
+        let decision = self.gate.update(&probs);
         Ok(AgentStep {
             state: *state,
             logits,
