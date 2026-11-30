@@ -108,6 +108,25 @@ three rules themselves, which are the baseline it's compared with.
 
 ## Decisions (chosen 2026-11-30: D-A = 768 baseline, D-B = path-threat input)
 
+> **D-A revised, 2026-11-30 (Hammad, on Week 11 step 0 evidence): default
+> ML-KEM-1024**, once Member 2's MSS clamp (step 0a) ships.
+> - **The evidence:**
+>   - always-1024 is within 1–4% of the clairvoyant optimum (step 0c);
+>   - handshake time is identical across 512, 768 and 1024 at 0, 50 and
+>     150 ms RTT, with and without 1% loss (step 0b, phase A);
+>   - 1024's only measured cost is the campus PMTU black hole, which the
+>     clamp removes.
+> - **Fallback:** 768.
+> - **The agent's job changes.** It stays the component that chooses the
+>   algorithm, but per context: it decides when stepping down from 1024 is
+>   worth it (deliverability, device) and when it must not step down (path
+>   evidence: a forced downgrade is an attack). That job gets its own step 0
+>   test before any training.
+> - **What this supersedes:** rules R1–R3 below ("768 in force", "1024 on
+>   path evidence") until that test is done.
+> - **Members 1 and 2:** the default in the client and server config is
+>   theirs to change.
+
 - **D-A: baseline ML-KEM-768 instead of 512.** FIPS 203 §8 default; measured
   cost < 0.5 ms and +704 B per handshake (ek + ct: 1568 → 2272 B). 512 stays in
   the registry for a future constrained device. *Recommended.*
