@@ -2,8 +2,9 @@
 
 This is the specification the reward, the simulator and the trained policy
 are checked against (Week 11 steps 3-6). It is written from the code and from
-measurements, not from the earlier write-ups. Status: **draft, needs team
-sign-off on decisions D-A and D-B (end of file)**.
+measurements, not from the earlier write-ups. Status: **D-A and D-B chosen
+by Member 3 (2026-11-30); D-B changes the meaning of `state_vector.json`
+dimension 6 and still needs Member 1 and Member 2 to sign off.**
 
 ## What the tunnel's cryptography actually protects
 
@@ -105,7 +106,7 @@ holding through intermittent evidence, and trading hold time against
 handshake failures. Step 5 must show it does that at least as well as the
 three rules themselves, which are the baseline it's compared with.
 
-## Decisions needed
+## Decisions (chosen 2026-11-30: D-A = 768 baseline, D-B = path-threat input)
 
 - **D-A: baseline ML-KEM-768 instead of 512.** FIPS 203 §8 default; measured
   cost < 0.5 ms and +704 B per handshake (ek + ct: 1568 → 2272 B). 512 stays in
