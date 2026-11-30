@@ -16,6 +16,7 @@ import type {
   SessionEvent,
   TickView,
 } from "./types";
+import { ServerCard } from "./ServerStatus";
 import "./App.css";
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
@@ -191,6 +192,9 @@ function App() {
           <RotationCard tick={tick} sinceTick={live ? sinceTick : 0} />
         </div>
       )}
+
+      {/* The status page answers only inside the tunnel, so not in dry-run mode. */}
+      {tick && info && status === "connected" && info.tunnel === "wireguard" && <ServerCard info={info} />}
 
       {log.length > 0 && (
         <section className="card card--wide">

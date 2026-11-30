@@ -2452,9 +2452,36 @@ each adapter:
   - type and status beating the name;
   - a smoke test of the real Windows API.
 
+### Dashboard: the server's own view (`desktop/src/ServerStatus.tsx`)
+
+- **The Server card** reads Member 2's status page
+  (`server/PROTOCOL.md` Appendix C, API v1) every 5 s from
+  `http://<gateway>:8080/status.json`, where the gateway is the tunnel
+  address with `.1`, i.e. `10.8.0.1`. The webview fetches it directly,
+  because CORS is open. It only appears for a real WireGuard session, since
+  in dry run there is no local tunnel to reach it through.
+- **What it shows:**
+  - server health, version and commit, uptime, and peer and tunnel counts;
+  - **this laptop as the server sees it**, matched by its WireGuard public
+    key: the algorithm (amber if it differs from the one the client has in
+    force), tunnel state and last WireGuard handshake, bytes each way,
+    session age, rekeys, and time since the last PQC handshake;
+  - the server's recent session-log events for this key;
+  - an *Open status page* button for the HTML page, a demo moment: it only
+    loads through the post-quantum tunnel.
+- **If a read fails,** the last good data stays on screen, marked stale,
+  with the error.
+- **Robustness:** reads time out after 3 s, and documents with an unknown
+  `v` are rejected.
+- **Checked:** in the browser demo (`?demo`), against a mock
+  `/status.json` in the Appendix C shape. Not yet against the live page,
+  which needs a machine with the tunnel up.
+
 ### Installer build
 - **Built on this laptop (2026-11-30):** `QryptVPN_0.1.0_x64-setup.exe`,
-  16.6 MB. The generated NSIS script installs `DirectML.dll` and the four
+  16.6 MB (rebuilt 2026-12-01 with the Server card and the adapter fix;
+  SHA-256 `77a9dcff8f7f581532a1e321182f8a790ca03a68cf942b6704b084589cc22f4c`).
+  The generated NSIS script installs `DirectML.dll` and the four
   VC++ DLLs next to the exe, with `RequestExecutionLevel admin`, and the
   release `desktop.exe` carries the `requireAdministrator` manifest.
 - **Build notes for this laptop:** with all cores, `rustc` crashed
