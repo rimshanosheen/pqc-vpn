@@ -96,3 +96,12 @@ the gap smaller, never fake.
 ## Deviations log
 
 Frozen at 2026-11-30T16:14:52Z. Code: `evaluation/analysis/headroom_w11.py` sha256 `ab1863e9315ac616438c0ec0260bf4b08a70a9856da780625da18e417f45332a` (DP checked equal to brute force on 150 random small cases before freeze).
+
+Correction (after the run, 2026-11-30): section 6 claimed lower attack
+prevalence "favours the static policies further". That is only partly
+right. An exploratory re-weighting of benign time (labelled as such in
+`evaluation/STEP0C_HEADROOM.md`) shows the clairvoyant gap grows as attacks
+get rarer, up to ~13%. It is entirely 1024's extra bytes on the hourly
+rekey. It clears the 10% bar at one weight only (w = 251 at 3% attack
+time), never over a decade, so the verdict stands. The decision rule
+itself was not changed.

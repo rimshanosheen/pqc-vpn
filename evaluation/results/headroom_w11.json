@@ -1,0 +1,1727 @@
+{
+ "hours": 20.8,
+ "episodes": 52,
+ "attack_episodes": 48,
+ "attack_share_of_time": 0.2799813034188034,
+ "mu0": 0.029046094894480522,
+ "delta": 0.15,
+ "weights": [
+  0.01,
+  0.025118864315095794,
+  0.06309573444801933,
+  0.15848931924611143,
+  0.3981071705534973,
+  1.0,
+  2.5118864315095824,
+  6.309573444801936,
+  15.848931924611142,
+  39.810717055349734,
+  100.0,
+  251.18864315095823,
+  630.9573444801943,
+  1584.893192461114,
+  3981.0717055349774,
+  10000.0
+ ],
+ "by_lag": {
+  "0s": {
+   "rows": [
+    {
+     "w": 0.01,
+     "J_clairvoyant": 0.028461538461538455,
+     "J_best_rule": 0.028749999999999977,
+     "best_rule": "static_1024",
+     "gap_abs": 0.00028846153846152217,
+     "gap_rel": 0.010033444816052953,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9576923076922,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.028749999999999977,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 161.1192548076923,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 64.24007211538462,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.025118864315095794,
+     "J_clairvoyant": 0.07149215228142655,
+     "J_best_rule": 0.07221673490590035,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0007245826244737935,
+     "gap_rel": 0.010033444816051808,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9954894684801,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.07221673490590035,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 161.21233031613212,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 64.32682386807724,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.06309573444801933,
+     "J_clairvoyant": 0.1795801672751318,
+     "J_best_rule": 0.18140023653805543,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0018200692629236348,
+     "gap_rel": 0.01003344481605352,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.0904316438124,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.18140023653805543,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 161.44612542288792,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 64.54473441857553,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.15848931924611143,
+     "J_clairvoyant": 0.45108498554662496,
+     "J_best_rule": 0.45565679283256993,
+     "best_rule": "static_1024",
+     "gap_abs": 0.004571807285944973,
+     "gap_rel": 0.010033444816052317,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.3289156058075,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.45565679283256993,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 162.0333921793012,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 65.09210097365498,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.3981071705534973,
+     "J_clairvoyant": 1.1330742546522607,
+     "J_best_rule": 1.1445581153413038,
+     "best_rule": "static_1024",
+     "gap_abs": 0.011483860689043057,
+     "gap_rel": 0.010033444816053403,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.927960234076,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1.1445581153413038,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 163.50853957641226,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 66.46702359642116,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 1.0,
+     "J_clairvoyant": 2.8461538461538436,
+     "J_best_rule": 2.8749999999999973,
+     "best_rule": "static_1024",
+     "gap_abs": 0.028846153846153744,
+     "gap_rel": 0.010033444816053486,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1010.4326923076923,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 2.8749999999999973,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 167.21394230769232,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 69.92067307692308,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 2.5118864315095824,
+     "J_clairvoyant": 7.149215228142664,
+     "J_best_rule": 7.221673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 0.07245826244737952,
+     "gap_rel": 0.010033444816051819,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1014.2124083864662,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 7.221673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 176.52149315167318,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 78.595848346186,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 6.309573444801936,
+     "J_clairvoyant": 17.95801672751322,
+     "J_best_rule": 18.14002365380555,
+     "best_rule": "static_1024",
+     "gap_abs": 0.18200692629233117,
+     "gap_rel": 0.010033444816051737,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1023.7066259196971,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 18.14002365380555,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 199.90100382725424,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 100.38690339601497,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 15.848931924611142,
+     "J_clairvoyant": 45.108498554662496,
+     "J_best_rule": 45.56567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 0.4571807285944942,
+     "gap_rel": 0.010033444816052249,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1047.5550221192202,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 45.56567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 258.62767946857974,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 155.1235589039587,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 39.810717055349734,
+     "J_clairvoyant": 113.30742546522622,
+     "J_best_rule": 114.45581153413039,
+     "best_rule": "static_1024",
+     "gap_abs": 1.1483860689041734,
+     "gap_rel": 0.010033444816052246,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1107.4594849460666,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 114.45581153413039,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 406.1424191796893,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 292.61582118057663,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 100.0,
+     "J_clairvoyant": 284.6153846153846,
+     "J_best_rule": 287.4999999999997,
+     "best_rule": "static_1024",
+     "gap_abs": 2.884615384615131,
+     "gap_rel": 0.01003344481605264,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1257.9326923076924,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 287.4999999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 776.6826923076927,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 161.0576923076923,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 637.9807692307696,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 64.1826923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 251.18864315095823,
+     "J_clairvoyant": 714.2948454384033,
+     "J_best_rule": 722.1673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 7.872503620601037,
+     "gap_rel": 0.010901217883720492,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1635.904300185088,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 722.1673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 1598.1571718581513,
+       "config": "tau=0.7,k=1",
+       "exposure_s_per_h": 438.2211538461538,
+       "units_per_h": 4.6177884615384635
+      },
+      "cusum": {
+       "J": 1433.089533401653,
+       "config": "drift=0.05,h=4,m=120",
+       "exposure_s_per_h": 180.76923076923077,
+       "units_per_h": 4.985576923076926
+      }
+     }
+    },
+    {
+     "w": 630.9573444801943,
+     "J_clairvoyant": 1770.0457487097663,
+     "J_best_rule": 1814.0023653805567,
+     "best_rule": "static_1024",
+     "gap_abs": 43.95661667079048,
+     "gap_rel": 0.024231840878315994,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 2585.3260535081777,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1814.0023653805567,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 3058.9470414791845,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 711.0576923076923,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 3087.1587164049865,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 634.6153846153846,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 1584.893192461114,
+     "J_clairvoyant": 4378.3043939992185,
+     "J_best_rule": 4556.567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 178.2635343264801,
+     "gap_rel": 0.03912232564740512,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 4970.165673460477,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 4556.567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 6608.689091177415,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 711.0576923076923,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 6795.125702426976,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 634.6153846153846,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 3981.0717055349774,
+     "J_clairvoyant": 10741.73750121502,
+     "J_best_rule": 10960.611956145136,
+     "best_rule": "static_768",
+     "gap_abs": 218.87445493011546,
+     "gap_rel": 0.019969181995116807,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 10960.611956145136,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 11445.581153413048,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 15525.237981173426,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 711.0576923076923,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 16109.117663101104,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 634.6153846153846,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 10000.0,
+     "J_clairvoyant": 26007.93269230769,
+     "J_best_rule": 26007.93269230769,
+     "best_rule": "static_768",
+     "gap_abs": 0.0,
+     "gap_rel": 0.0,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 26007.93269230769,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 28749.99999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 37922.596153846156,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 711.0576923076923,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 39504.8076923077,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 634.6153846153846,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    }
+   ],
+   "headroom_weights": [],
+   "headroom_over_a_decade": false
+  },
+  "60s": {
+   "rows": [
+    {
+     "w": 0.01,
+     "J_clairvoyant": 0.028461538461538455,
+     "J_best_rule": 0.028749999999999977,
+     "best_rule": "static_1024",
+     "gap_abs": 0.00028846153846152217,
+     "gap_rel": 0.010033444816052953,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9576923076922,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.028749999999999977,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 233.71540865384614,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 120.4900721153846,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.025118864315095794,
+     "J_clairvoyant": 0.07149215228142655,
+     "J_best_rule": 0.07221673490590035,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0007245826244737935,
+     "gap_rel": 0.010033444816051808,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9954894684801,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.07221673490590035,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 233.80848416228594,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 120.57682386807724,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.06309573444801933,
+     "J_clairvoyant": 0.1795801672751318,
+     "J_best_rule": 0.18140023653805543,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0018200692629236348,
+     "gap_rel": 0.01003344481605352,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.0904316438124,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.18140023653805543,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 234.04227926904176,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 120.79473441857553,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.15848931924611143,
+     "J_clairvoyant": 0.45108498554662496,
+     "J_best_rule": 0.45565679283256993,
+     "best_rule": "static_1024",
+     "gap_abs": 0.004571807285944973,
+     "gap_rel": 0.010033444816052317,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.3289156058075,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.45565679283256993,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 234.62954602545503,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 121.34210097365496,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.3981071705534973,
+     "J_clairvoyant": 1.1330742546522607,
+     "J_best_rule": 1.1445581153413038,
+     "best_rule": "static_1024",
+     "gap_abs": 0.011483860689043057,
+     "gap_rel": 0.010033444816053403,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.927960234076,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1.1445581153413038,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 236.10469342256613,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 122.71702359642116,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 1.0,
+     "J_clairvoyant": 2.8461538461538436,
+     "J_best_rule": 2.8749999999999973,
+     "best_rule": "static_1024",
+     "gap_abs": 0.028846153846153744,
+     "gap_rel": 0.010033444816053486,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1010.4326923076923,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 2.8749999999999973,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 239.81009615384616,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 126.17067307692307,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 2.5118864315095824,
+     "J_clairvoyant": 7.149215228142664,
+     "J_best_rule": 7.221673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 0.07245826244737952,
+     "gap_rel": 0.010033444816051819,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1014.2124083864662,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 7.221673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 249.117646997827,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 134.845848346186,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 6.309573444801936,
+     "J_clairvoyant": 17.95801672751322,
+     "J_best_rule": 18.14002365380555,
+     "best_rule": "static_1024",
+     "gap_abs": 0.18200692629233117,
+     "gap_rel": 0.010033444816051737,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1023.7066259196971,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 18.14002365380555,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 272.4971576734081,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 156.636903396015,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 15.848931924611142,
+     "J_clairvoyant": 45.108498554662496,
+     "J_best_rule": 45.56567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 0.4571807285944942,
+     "gap_rel": 0.010033444816052249,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1047.5550221192202,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 45.56567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 331.22383331473355,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 211.37355890395872,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 39.810717055349734,
+     "J_clairvoyant": 113.30742546522622,
+     "J_best_rule": 114.45581153413039,
+     "best_rule": "static_1024",
+     "gap_abs": 1.1483860689041734,
+     "gap_rel": 0.010033444816052246,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1107.4594849460666,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 114.45581153413039,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 478.7385730258431,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 348.86582118057663,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 100.0,
+     "J_clairvoyant": 284.6153846153846,
+     "J_best_rule": 287.4999999999997,
+     "best_rule": "static_1024",
+     "gap_abs": 2.884615384615131,
+     "gap_rel": 0.01003344481605264,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1257.9326923076924,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 287.4999999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 849.2788461538465,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 233.65384615384613,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 694.2307692307696,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 120.4326923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 251.18864315095823,
+     "J_clairvoyant": 714.2948454384033,
+     "J_best_rule": 722.1673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 7.872503620601037,
+     "gap_rel": 0.010901217883720492,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1635.904300185088,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 722.1673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 1660.6571718581513,
+       "config": "tau=0.7,k=1",
+       "exposure_s_per_h": 500.7211538461538,
+       "units_per_h": 4.6177884615384635
+      },
+      "cusum": {
+       "J": 1508.089533401653,
+       "config": "drift=0.05,h=4,m=120",
+       "exposure_s_per_h": 255.76923076923077,
+       "units_per_h": 4.985576923076926
+      }
+     }
+    },
+    {
+     "w": 630.9573444801943,
+     "J_clairvoyant": 1770.0457487097663,
+     "J_best_rule": 1814.0023653805567,
+     "best_rule": "static_1024",
+     "gap_abs": 43.95661667079048,
+     "gap_rel": 0.024231840878315994,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 2585.3260535081777,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1814.0023653805567,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 3097.408579940723,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 749.5192307692307,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 3132.831793328063,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 680.2884615384615,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 1584.893192461114,
+     "J_clairvoyant": 4378.3043939992185,
+     "J_best_rule": 4556.567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 178.2635343264801,
+     "gap_rel": 0.03912232564740512,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 4970.165673460477,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 4556.567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 6647.150629638953,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 749.5192307692307,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 6840.798779350053,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 680.2884615384615,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 3981.0717055349774,
+     "J_clairvoyant": 10741.73750121502,
+     "J_best_rule": 10960.611956145136,
+     "best_rule": "static_768",
+     "gap_abs": 218.87445493011546,
+     "gap_rel": 0.019969181995116807,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 10960.611956145136,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 11445.581153413048,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 15563.699519634965,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 749.5192307692307,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 16154.790740024182,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 680.2884615384615,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 10000.0,
+     "J_clairvoyant": 26007.93269230769,
+     "J_best_rule": 26007.93269230769,
+     "best_rule": "static_768",
+     "gap_abs": 0.0,
+     "gap_rel": 0.0,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 26007.93269230769,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 28749.99999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 37961.05769230769,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 749.5192307692307,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 39550.48076923078,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 680.2884615384615,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    }
+   ],
+   "headroom_weights": [],
+   "headroom_over_a_decade": false
+  },
+  "120s": {
+   "rows": [
+    {
+     "w": 0.01,
+     "J_clairvoyant": 0.028461538461538455,
+     "J_best_rule": 0.028749999999999977,
+     "best_rule": "static_1024",
+     "gap_abs": 0.00028846153846152217,
+     "gap_rel": 0.010033444816052953,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9576923076922,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.028749999999999977,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 297.1769471153846,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 172.4131490384615,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.025118864315095794,
+     "J_clairvoyant": 0.07149215228142655,
+     "J_best_rule": 0.07221673490590035,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0007245826244737935,
+     "gap_rel": 0.010033444816051808,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1007.9954894684801,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.07221673490590035,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 297.2700226238244,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 172.49990079115418,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.06309573444801933,
+     "J_clairvoyant": 0.1795801672751318,
+     "J_best_rule": 0.18140023653805543,
+     "best_rule": "static_1024",
+     "gap_abs": 0.0018200692629236348,
+     "gap_rel": 0.01003344481605352,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.0904316438124,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.18140023653805543,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 297.5038177305802,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 172.71781134165244,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.15848931924611143,
+     "J_clairvoyant": 0.45108498554662496,
+     "J_best_rule": 0.45565679283256993,
+     "best_rule": "static_1024",
+     "gap_abs": 0.004571807285944973,
+     "gap_rel": 0.010033444816052317,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.3289156058075,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 0.45565679283256993,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 298.0910844869935,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 173.26517789673187,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 0.3981071705534973,
+     "J_clairvoyant": 1.1330742546522607,
+     "J_best_rule": 1.1445581153413038,
+     "best_rule": "static_1024",
+     "gap_abs": 0.011483860689043057,
+     "gap_rel": 0.010033444816053403,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1008.927960234076,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1.1445581153413038,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 299.5662318841046,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 174.64010051949808,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 1.0,
+     "J_clairvoyant": 2.8461538461538436,
+     "J_best_rule": 2.8749999999999973,
+     "best_rule": "static_1024",
+     "gap_abs": 0.028846153846153744,
+     "gap_rel": 0.010033444816053486,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1010.4326923076923,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 2.8749999999999973,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 303.27163461538464,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 178.09375,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 2.5118864315095824,
+     "J_clairvoyant": 7.149215228142664,
+     "J_best_rule": 7.221673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 0.07245826244737952,
+     "gap_rel": 0.010033444816051819,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1014.2124083864662,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 7.221673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 312.5791854593655,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 186.76892526926292,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 6.309573444801936,
+     "J_clairvoyant": 17.95801672751322,
+     "J_best_rule": 18.14002365380555,
+     "best_rule": "static_1024",
+     "gap_abs": 0.18200692629233117,
+     "gap_rel": 0.010033444816051737,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1023.7066259196971,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 18.14002365380555,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 335.95869613494654,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 208.55998031909192,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 15.848931924611142,
+     "J_clairvoyant": 45.108498554662496,
+     "J_best_rule": 45.56567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 0.4571807285944942,
+     "gap_rel": 0.010033444816052249,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1047.5550221192202,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 45.56567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 394.68537177627206,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 263.29663582703563,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 39.810717055349734,
+     "J_clairvoyant": 113.30742546522622,
+     "J_best_rule": 114.45581153413039,
+     "best_rule": "static_1024",
+     "gap_abs": 1.1483860689041734,
+     "gap_rel": 0.010033444816052246,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1107.4594849460666,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 114.45581153413039,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 542.2001114873816,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 400.78889810365354,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 100.0,
+     "J_clairvoyant": 284.6153846153846,
+     "J_best_rule": 287.4999999999997,
+     "best_rule": "static_1024",
+     "gap_abs": 2.884615384615131,
+     "gap_rel": 0.01003344481605264,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1257.9326923076924,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 287.4999999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 912.740384615385,
+       "config": "tau=0.3,k=1",
+       "exposure_s_per_h": 297.1153846153846,
+       "units_per_h": 6.156250000000004
+      },
+      "cusum": {
+       "J": 746.1538461538465,
+       "config": "drift=0.05,h=0.5,m=120",
+       "exposure_s_per_h": 172.35576923076923,
+       "units_per_h": 5.737980769230774
+      }
+     }
+    },
+    {
+     "w": 251.18864315095823,
+     "J_clairvoyant": 714.2948454384033,
+     "J_best_rule": 722.1673490590043,
+     "best_rule": "static_1024",
+     "gap_abs": 7.872503620601037,
+     "gap_rel": 0.010901217883720492,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 1635.904300185088,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 722.1673490590043,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 1712.849946815239,
+       "config": "tau=0.85,k=2",
+       "exposure_s_per_h": 648.3173076923076,
+       "units_per_h": 4.23798076923077
+      },
+      "cusum": {
+       "J": 1578.5222257093453,
+       "config": "drift=0.05,h=4,m=120",
+       "exposure_s_per_h": 326.20192307692304,
+       "units_per_h": 4.985576923076926
+      }
+     }
+    },
+    {
+     "w": 630.9573444801943,
+     "J_clairvoyant": 1770.0457487097663,
+     "J_best_rule": 1814.0023653805567,
+     "best_rule": "static_1024",
+     "gap_abs": 43.95661667079048,
+     "gap_rel": 0.024231840878315994,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 2585.3260535081777,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 1814.0023653805567,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 3133.7066568637997,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 785.8173076923076,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 3175.379870251141,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 722.8365384615385,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 1584.893192461114,
+     "J_clairvoyant": 4378.3043939992185,
+     "J_best_rule": 4556.567928325699,
+     "best_rule": "static_1024",
+     "gap_abs": 178.2635343264801,
+     "gap_rel": 0.03912232564740512,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 4970.165673460477,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 4556.567928325699,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 6683.448706562031,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 785.8173076923076,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 6883.34685627313,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 722.8365384615385,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 3981.0717055349774,
+     "J_clairvoyant": 10741.73750121502,
+     "J_best_rule": 10960.611956145136,
+     "best_rule": "static_768",
+     "gap_abs": 218.87445493011546,
+     "gap_rel": 0.019969181995116807,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 10960.611956145136,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 11445.581153413048,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 15599.997596558042,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 785.8173076923076,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 16197.338816947258,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 722.8365384615385,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    },
+    {
+     "w": 10000.0,
+     "J_clairvoyant": 26007.93269230769,
+     "J_best_rule": 26007.93269230769,
+     "best_rule": "static_768",
+     "gap_abs": 0.0,
+     "gap_rel": 0.0,
+     "headroom": false,
+     "policies": {
+      "static_768": {
+       "J": 26007.93269230769,
+       "config": "static_768",
+       "exposure_s_per_h": 1007.9326923076923,
+       "units_per_h": 2.5
+      },
+      "static_1024": {
+       "J": 28749.99999999997,
+       "config": "static_1024",
+       "exposure_s_per_h": 0.0,
+       "units_per_h": 2.8749999999999973
+      },
+      "threshold": {
+       "J": 37997.355769230766,
+       "config": "tau=0.9,k=2",
+       "exposure_s_per_h": 785.8173076923076,
+       "units_per_h": 3.7211538461538463
+      },
+      "cusum": {
+       "J": 39593.02884615386,
+       "config": "drift=0.3,h=8,m=120",
+       "exposure_s_per_h": 722.8365384615385,
+       "units_per_h": 3.8870192307692317
+      }
+     }
+    }
+   ],
+   "headroom_weights": [],
+   "headroom_over_a_decade": false
+  }
+ },
+ "verdict_learned_policy_justified": false
+}
