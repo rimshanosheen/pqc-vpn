@@ -140,6 +140,10 @@ pub struct TickReport {
     /// The raw traffic facts the anomaly layers scored this tick, so a
     /// high threat score can be traced to its inputs.
     pub traffic: TrafficSample,
+    /// This tick's raw probe latency in ms, `None` when unreachable (the
+    /// anomaly layers then reuse the last reachable reading, `threat.rs`). The
+    /// state vector caps latency at 300 ms; this keeps the real value.
+    pub latency_ms: Option<f64>,
     pub outcome: Outcome,
     /// The algorithm actually in use after this tick.
     pub in_force: MlKemLevel,
@@ -230,7 +234,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let state = self.pipeline.vector(&readings, threat.threat_score as f32);
         let step = self.agent.step(&state)?;
         let outcome = self.carry_out(step.action);
-        Ok(TickReport { step, threat, traffic, outcome, in_force: self.in_force })
+        let latency_ms = readings.latency.map(|d| d.as_secs_f64() * 1000.0);
+        Ok(TickReport { step, threat, traffic, latency_ms, outcome, in_force: self.in_force })
     }
 
     fn carry_out(&mut self, action: Action) -> Outcome {

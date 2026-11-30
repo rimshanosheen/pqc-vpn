@@ -161,26 +161,77 @@ RETRANS_CONSECUTIVE_TICKS = 2
 # re-implementation of Layer 1's single-sample Z-score on a new metric.
 
 
+# Week 10 (Member 3): the two noise-driven signatures below contribute to
+# THREAT only when their score persists. Before this, the 2-tick rules above
+# gated just the `anomalous` flag, which the policy never reads; the score
+# the policy does read was each tick's raw ratio, so one lost ping or one
+# bad retransmit sample set THREAT = 1.0. See
+# evaluation/PREREGISTRATION_threat_fp.md section 5.
+SCORE_PERSIST_WINDOW = 3
+SCORE_PERSIST_K = 2
+
+
+def _persistent_score(recent: "deque[float]", k: int = SCORE_PERSIST_K) -> float:
+    """k-th largest of the recent raw scores (0.0 with fewer than k): the
+    level reached on at least k of the last SCORE_PERSIST_WINDOW ticks."""
+    if len(recent) < k:
+        return 0.0
+    return sorted(recent, reverse=True)[k - 1]
+
+
+# Week 10 (Member 3): per-session adaptive threshold -- the follow-up the
+# Week 9 comment above deferred. A robust baseline (median + K x scaled MAD)
+# of this session's own recent rates, so a network whose ordinary rate is
+# high stops reading as an attack, clipped to [RETRANS_RATE_THRESHOLD,
+# RETRANS_RATE_CEILING]: the floor keeps today's sensitivity on clean
+# networks, the ceiling keeps a slow attack from teaching the baseline that
+# resending half of all segments is normal. Fixed floor until WARMUP rates.
+RETRANS_BASELINE_WINDOW = 60      # ticks: 5 min at 5 s
+RETRANS_BASELINE_WARMUP = 12      # ticks: 1 min
+RETRANS_BASELINE_MAD_K = 4.0
+RETRANS_RATE_CEILING = 0.50
+_MAD_TO_SIGMA = 1.4826            # MAD -> std under normality
+
+
+def retransmit_threshold(history) -> float:
+    """The adaptive threshold for the next sample, from rates seen so far
+    (the sample being judged is not in `history`, as in ZScoreBaseline)."""
+    if len(history) < RETRANS_BASELINE_WARMUP:
+        return RETRANS_RATE_THRESHOLD
+    h = np.asarray(history, dtype=np.float64)
+    med = float(np.median(h))
+    mad = float(np.median(np.abs(h - med)))
+    thr = med + RETRANS_BASELINE_MAD_K * _MAD_TO_SIGMA * mad
+    return float(min(max(thr, RETRANS_RATE_THRESHOLD), RETRANS_RATE_CEILING))
+
+
 class RetransmissionSpikeSignature:
-    """Sustained elevated TCP retransmission rate. A streak counter, not a
-    deque of values — it only needs to know how many ticks in a row have
-    crossed the line."""
+    """Sustained elevated TCP retransmission rate against this session's own
+    baseline. `anomalous`: the streak rule (consecutive ticks over the
+    threshold). `threat_score`: the 2-of-3 persistent ratio score."""
 
     def __init__(self, consecutive_ticks: int = RETRANS_CONSECUTIVE_TICKS):
         self.consecutive_ticks = consecutive_ticks
         self._streak = 0
+        self._history = deque(maxlen=RETRANS_BASELINE_WINDOW)
+        self._recent = deque(maxlen=SCORE_PERSIST_WINDOW)
 
     def update(self, retransmit_rate: float) -> dict:
-        if retransmit_rate >= RETRANS_RATE_THRESHOLD:
+        threshold = retransmit_threshold(self._history)
+        self._history.append(retransmit_rate)
+        if retransmit_rate >= threshold:
             self._streak += 1
         else:
             self._streak = 0
         anomalous = self._streak >= self.consecutive_ticks
+        raw = _ratio_score(retransmit_rate, threshold)
+        self._recent.append(raw)
         return {
             "anomalous": anomalous,
-            "threat_score": _ratio_score(retransmit_rate, RETRANS_RATE_THRESHOLD),
+            "threat_score": _persistent_score(self._recent),
             "ready": True,
-            "detail": {"retransmit_rate": retransmit_rate, "streak": self._streak},
+            "detail": {"retransmit_rate": retransmit_rate, "threshold": threshold,
+                       "raw_score": raw, "streak": self._streak},
         }
 
 
@@ -217,11 +268,13 @@ class MitMLatencySignature:
         self.window_ticks = window_ticks
         self.consecutive_ticks = consecutive_ticks
         self._streak = 0
+        self._recent = deque(maxlen=SCORE_PERSIST_WINDOW)
 
     def update(self, latency_ms: float) -> dict:
         """`latency_ms` is raw milliseconds, not the normalized [0,1]
         LATENCY state-vector dimension — the threshold above is only
-        interpretable against raw units."""
+        interpretable against raw units. `threat_score` is the 2-of-3
+        persistent jitter score (Week 10), over ready windows only."""
         self._history.append(latency_ms)
         ready = len(self._history) >= self.window_ticks
         jitter = (max(self._history) - min(self._history)) if ready else 0.0
@@ -230,11 +283,14 @@ class MitMLatencySignature:
         else:
             self._streak = 0
         anomalous = self._streak >= self.consecutive_ticks
+        raw = _ratio_score(jitter, MITM_JITTER_MS_THRESHOLD)
+        if ready:
+            self._recent.append(raw)
         return {
             "anomalous": anomalous,
-            "threat_score": _ratio_score(jitter, MITM_JITTER_MS_THRESHOLD),
+            "threat_score": _persistent_score(self._recent),
             "ready": ready,
-            "detail": {"jitter_ms": jitter, "streak": self._streak},
+            "detail": {"jitter_ms": jitter, "raw_score": raw, "streak": self._streak},
         }
 
 
@@ -449,8 +505,37 @@ class AnomalyCombiner:
                 "layer2_active": layer2_active,
                 "layer3_active": layer3_active,
                 "layers": layer_results,
+                "source": threat_source(layer_results),
             },
         }
+
+
+# Week 10 (Member 3): attribution. Field order of the per-layer breakdown,
+# shared with the Rust port's `LayerScores` and `contracts/anomaly_vectors.json`.
+LAYER_NAMES = ("layer1", "port_scan", "retransmission", "mitm_latency",
+               "exfiltration", "dns_change", "layer3")
+
+
+def layer_scores(layer_results: dict) -> dict:
+    """{layer: threat_score, or None when the layer was gated off this tick
+    or not yet ready}. None and 0.0 differ on purpose: None contributed
+    nothing to the max, 0.0 was counted and was quiet."""
+    out = {}
+    for name in LAYER_NAMES:
+        r = layer_results.get(name)
+        out[name] = float(r["threat_score"]) if r is not None and r["ready"] else None
+    return out
+
+
+def threat_source(layer_results: dict) -> str | None:
+    """Name of the layer that set the combined `threat_score` (the max over
+    ready layers); ties go to the earlier name in LAYER_NAMES. None when no
+    ready layer scored above 0."""
+    best, best_score = None, 0.0
+    for name, score in layer_scores(layer_results).items():
+        if score is not None and score > best_score:
+            best, best_score = name, score
+    return best
 
 
 # ------------------------------------------------------------- Layer 3

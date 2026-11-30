@@ -49,7 +49,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -90,7 +100,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -131,7 +151,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -172,7 +202,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -213,7 +253,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -254,7 +304,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -295,7 +355,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -336,7 +406,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -377,7 +457,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -418,7 +508,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -459,7 +559,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -500,7 +610,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -541,7 +661,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -582,7 +712,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -623,7 +763,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -664,7 +814,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -705,7 +865,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -746,7 +916,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -787,7 +967,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -828,7 +1018,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -869,7 +1069,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -910,7 +1120,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -951,7 +1171,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -992,7 +1222,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1033,7 +1273,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1074,7 +1324,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1115,7 +1375,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1156,7 +1426,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1197,7 +1477,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1238,7 +1528,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1279,7 +1579,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1320,7 +1630,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1361,7 +1681,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1402,7 +1732,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1443,7 +1783,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1484,7 +1834,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1525,7 +1885,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1566,7 +1936,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1607,7 +1987,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1648,7 +2038,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1689,7 +2089,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1730,7 +2140,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1771,7 +2191,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1812,7 +2242,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1853,7 +2293,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1894,7 +2344,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1935,7 +2395,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -1976,7 +2446,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -2017,7 +2497,17 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
           }
         },
         {
@@ -2058,7 +2548,17 @@
             "threat_score": 0.243108,
             "ready": true,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": 0.243108,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "layer1"
           }
         },
         {
@@ -2099,7 +2599,17 @@
             "threat_score": 1.0,
             "ready": true,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": 1.0,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "layer1"
           }
         }
       ]
@@ -2145,7 +2655,17 @@
             "threat_score": 0.571429,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.571429,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "port_scan"
           }
         }
       ]
@@ -2188,10 +2708,20 @@
           },
           "expect": {
             "anomalous": false,
-            "threat_score": 1.0,
+            "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2232,7 +2762,17 @@
             "threat_score": 1.0,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
           }
         }
       ]
@@ -2278,7 +2818,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2319,7 +2869,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2357,10 +2917,20 @@
           },
           "expect": {
             "anomalous": false,
-            "threat_score": 0.321429,
+            "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2401,7 +2971,17 @@
             "threat_score": 0.321429,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.321429,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "mitm_latency"
           }
         }
       ]
@@ -2447,7 +3027,17 @@
             "threat_score": 0.75,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.75,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2488,7 +3078,17 @@
             "threat_score": 0.75,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.75,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         }
       ]
@@ -2534,7 +3134,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -2575,7 +3185,17 @@
             "threat_score": 1.0,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 1.0,
+              "layer3": null
+            },
+            "source": "dns_change"
           }
         }
       ]
@@ -2621,7 +3241,17 @@
             "threat_score": 0.512674,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": 0.512674
+            },
+            "source": "layer3"
           }
         }
       ]
@@ -2685,7 +3315,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -2744,7 +3384,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -2803,7 +3453,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -2862,7 +3522,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -2921,7 +3591,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -2980,7 +3660,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3039,7 +3729,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3098,7 +3798,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3157,7 +3867,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3216,7 +3936,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3275,7 +4005,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3334,7 +4074,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3393,7 +4143,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3452,7 +4212,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3511,7 +4281,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3570,7 +4350,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3629,7 +4419,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3688,7 +4488,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3747,7 +4557,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         },
         {
@@ -3806,7 +4626,17 @@
             "threat_score": 0.60252,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": 0.60252
+            },
+            "source": "layer3"
           }
         }
       ]
@@ -3852,7 +4682,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         }
       ]
@@ -3898,7 +4738,3153 @@
             "threat_score": 0.0,
             "ready": false,
             "layer2_active": false,
-            "layer3_active": false
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": null,
+              "retransmission": null,
+              "mitm_latency": null,
+              "exfiltration": null,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "week10 one retransmit spike alone does not raise the score",
+      "ticks": [
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.9,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        }
+      ]
+    },
+    {
+      "name": "week10 a sustained retransmit spike raises the score from its second tick",
+      "ticks": [
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.6,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.6,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.6,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        }
+      ]
+    },
+    {
+      "name": "week10 a network whose ordinary retransmit rate is high adapts its threshold",
+      "ticks": [
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.4,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.4,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.6,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.6,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.4,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.2,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.30000000000000004,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.3,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.3,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.95,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.3,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.3,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.95,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.95,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.95,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        }
+      ]
+    },
+    {
+      "name": "week10 the adaptive threshold never exceeds its 0.50 ceiling",
+      "ticks": [
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.9,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.9,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.833333,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.833333,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.45,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.45,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.833333,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.833333,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.45,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.45,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.833333,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.833333,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.45,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.45,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.45,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.75,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.833333,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.833333,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 1.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 0.833333,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.833333,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 1.0,
+            "latency_ms": 20.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 1.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "retransmission"
+          }
+        }
+      ]
+    },
+    {
+      "name": "week10 one latency outlier spans the 3-tick jitter window, so 2-of-3 does not suppress it (lost pings are handled upstream in threat.rs)",
+      "ticks": [
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 50.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 52.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 48.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.00025,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 1000.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 0.007143,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.007143,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "mitm_latency"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 50.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 1.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "mitm_latency"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 51.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": true,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 1.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "mitm_latency"
+          }
+        },
+        {
+          "input": {
+            "cpu_load": 0.5,
+            "latency": 20.0,
+            "packet_rate": 50.0,
+            "packet_size": 500.0,
+            "distinct_ports": 2,
+            "connection_attempts": 5,
+            "failed_attempts": 0,
+            "retransmit_rate": 0.0,
+            "latency_ms": 49.0,
+            "upload_bytes_per_sec": 1000.0,
+            "download_bytes_per_sec": 5000.0,
+            "dns_server": "1.1.1.1",
+            "packet_sizes": [
+              500,
+              520,
+              480,
+              510
+            ],
+            "arrival_times": [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            "outbound": [
+              true,
+              false,
+              true,
+              false
+            ]
+          },
+          "expect": {
+            "anomalous": false,
+            "threat_score": 1.0,
+            "ready": false,
+            "layer2_active": true,
+            "layer3_active": false,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 1.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "mitm_latency"
           }
         }
       ]
@@ -3938,7 +7924,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": null,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -3973,7 +7969,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": null,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4008,7 +8014,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4043,7 +8059,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4078,7 +8104,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4113,7 +8149,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4148,7 +8194,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4183,7 +8239,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4218,7 +8284,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4253,7 +8329,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4288,7 +8374,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4323,7 +8419,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4358,7 +8464,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4393,7 +8509,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4428,7 +8554,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4463,7 +8599,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4498,7 +8644,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4533,7 +8689,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4568,7 +8734,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4603,7 +8779,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4638,7 +8824,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4673,7 +8869,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4708,7 +8914,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4743,7 +8959,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4778,7 +9004,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4813,7 +9049,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4848,7 +9094,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4883,7 +9139,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4918,7 +9184,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4953,7 +9229,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -4988,7 +9274,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5023,7 +9319,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5058,7 +9364,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5093,7 +9409,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5128,7 +9454,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5163,7 +9499,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5198,7 +9544,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5233,7 +9589,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5268,7 +9634,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5303,7 +9679,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5338,7 +9724,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5373,7 +9769,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5408,7 +9814,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5443,7 +9859,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5478,7 +9904,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5513,7 +9949,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5548,7 +9994,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5583,7 +10039,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5618,7 +10084,17 @@
             "threat_score": 0.00025,
             "ready": false,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": null,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "exfiltration"
           }
         },
         {
@@ -5653,7 +10129,17 @@
             "threat_score": 0.243108,
             "ready": true,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": 0.243108,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "layer1"
           }
         },
         {
@@ -5688,7 +10174,17 @@
             "threat_score": 1.0,
             "ready": true,
             "layer2_active": true,
-            "layer3_active": true
+            "layer3_active": true,
+            "layers": {
+              "layer1": 1.0,
+              "port_scan": 0.0,
+              "retransmission": 0.0,
+              "mitm_latency": 0.0,
+              "exfiltration": 0.00025,
+              "dns_change": 0.0,
+              "layer3": null
+            },
+            "source": "layer1"
           }
         }
       ]

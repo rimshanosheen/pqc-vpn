@@ -12,6 +12,7 @@
 //! interface; `wg set` from Rust is Week 9. Everything up to and including
 //! the server installing the PSK on its side is real.
 
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -137,6 +138,17 @@ pub struct TickView {
     pub upload_bytes_per_sec: f64,
     pub download_bytes_per_sec: f64,
     pub packet_rate: f64,
+    /// Week 10 (Member 3): threat attribution. `threat_source` names the
+    /// layer that set `threat`; `layers` holds every layer's own score this
+    /// tick (`null` = gated off or not yet ready, so not counted). Field
+    /// names follow `contracts/anomaly_vectors.json`.
+    pub threat_source: Option<&'static str>,
+    pub layers: BTreeMap<&'static str, Option<f64>>,
+    /// Raw probe latency in ms (`null` = unreachable). `state[2]` caps at
+    /// 300 ms, which hides the jitter the MitM signature scores.
+    pub latency_ms: Option<f64>,
+    /// Layer 1's packet-size input.
+    pub mean_packet_size: f64,
     pub session_id: String,
     pub psk_rotations: u32,
 }
@@ -189,6 +201,10 @@ impl TickView {
             upload_bytes_per_sec: r.traffic.upload_bytes_per_sec,
             download_bytes_per_sec: r.traffic.download_bytes_per_sec,
             packet_rate: r.traffic.packet_rate,
+            threat_source: r.threat.layers.source(),
+            layers: r.threat.layers.iter().into_iter().map(|(n, l)| (n, l.map(|l| l.threat_score))).collect(),
+            latency_ms: r.latency_ms,
+            mean_packet_size: r.traffic.mean_packet_size,
             session_id: hex::encode(session_id),
             psk_rotations,
         }
