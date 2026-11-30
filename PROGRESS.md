@@ -3255,6 +3255,42 @@ threshold and CUSUM rules.
 - **Report the KEM result as a finding:** it is a rigorous negative
   result, not a failure to hide.
 
+### 7. The step-down job (`evaluation/STEPDOWN_K2_RESULTS.md`)
+
+With D-A at 1024, the agent's candidate job became when to step down to
+768 (deliverability) and when it must not (downgrade attack).
+Pre-registered: `PREREGISTRATION_stepdown_k2.md`.
+
+**Testbed** (client → router → server, a real PMTU black hole, 1,170
+handshakes):
+- **No clamp, no client black-hole detection:** 1024 fails outright
+  (0/20, 10.3 s).
+- **No clamp, with detection:** 1024 stalls 6.4 s.
+- **Both directions holed:** every level fails.
+- **With the MSS clamp, every level passes everywhere** (360/360).
+- **WireGuard's default tunnel MTU 1420** silently drops 1392 B packets
+  on a 1438 B path; 1358 fixes it.
+- **6 of 7 predictions hold.** K6 failed on a badly chosen median
+  statistic (reported).
+
+**Headroom:**
+- The frozen rule said "yes". That was entirely because my rule set
+  lacked "connect at 768" (k = 0), the policy C1 chose.
+- With it added (post-hoc, both reported): **no learnable headroom in
+  any of 24 settings** (max gap 16.9 vs 60).
+- **The step-down choice is a team preference** (the cost of an outage
+  second against an exposure second), not a learning problem.
+- **Recommendation:** never step down automatically once the clamp
+  ships; fail closed and alert under path evidence.
+
+**Steps 1–5 for this job: recommended not to build.** That is the user's
+decision.
+
+**Where a learner would have real headroom: path selection**, direct UDP
+or relay per network. Tonight's droplet run found a network that blocks
+WireGuard UDP while TCP 443 works. Next step: first-connect recordings
+from more networks, then step 0 for that job.
+
 ### Branch state
 
 - `feat/week11-member3`: Python 168/168 and Rust 102/102 pass.
@@ -3265,7 +3301,11 @@ threshold and CUSUM rules.
 ### What teammates need
 
 - **Member 2:**
-  - the MSS clamp (`TCP_MAXSEG` 1200 on the handshake listener);
+  - the MSS clamp (`TCP_MAXSEG` 1200 on the handshake listener),
+    validated in emulation: it removes every handshake black hole, in
+    both directions, at every level;
+  - the server's `wg0` MTU (and the client's tunnel MTU, Member 1): 1420
+    black-holes 1392 B packets on a 1438 B path, and 1358 passes;
   - check the WireGuard interface MTU on black-hole networks (unmeasured);
   - held-out re-recording received and replayed: it passes. The hotspot's
     MitM margin is thin (0.492), so a few more 4G sessions would firm it up.
@@ -3291,8 +3331,9 @@ threshold and CUSUM rules.
 
 - Steps 1–5 of the revised Week 11 plan for the KEM decision: step 0c
   showed no headroom.
-- The real-path (droplet) confirmation of step 0b: it needs the user's
-  OK.
+- The real-path (droplet) confirmation of step 0b: approved, but it
+  aborted by its own check because the Mac's network blocks WireGuard
+  UDP. Re-run on another network or through `wg-relay`.
 - The Member 2 red-team: there is no new policy to attack.
 
 

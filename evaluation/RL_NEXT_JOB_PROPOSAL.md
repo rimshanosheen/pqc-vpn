@@ -1,5 +1,15 @@
 # Where a learned policy could add value: proposal (Week 11, Member 3)
 
+> **Update, 2026-12-01:**
+> - **D-A** is now 1024.
+> - **The step-down job was tested** (`STEPDOWN_K2_RESULTS.md`): no
+>   learnable headroom once the trivial "768 at connect" rule is
+>   included.
+> - **Candidate A (path selection) has its first real-world evidence:**
+>   on 2026-11-30 the Mac's network blocked WireGuard UDP while TCP 443
+>   (the relay) was open (step 0b, section 6).
+> - **A is now the recommended next job.**
+
 **Status:** a proposal for the team. Nothing here has been built. Each
 candidate needs its own pre-registered step 0 (headroom) test before any
 training, the way step 0c tested the KEM decision.
