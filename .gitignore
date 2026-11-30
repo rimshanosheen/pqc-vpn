@@ -46,3 +46,6 @@ evaluation/raw/switch_cost/*/ident/
 evaluation/raw/switch_cost/smoke*/
 evaluation/raw/switch_cost/*/ping_raw.txt
 evaluation/raw/switch_cost/*/work/
+evaluation/raw/stepdown_k2/*/server.pcap
+evaluation/raw/stepdown_k2/*/ident/
+evaluation/raw/stepdown_k2/smoke*/

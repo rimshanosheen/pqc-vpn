@@ -166,3 +166,11 @@ Frozen at 2026-11-30T16:31:42Z.
     "real".
   - **Pass rule:** section 6's: the P1 and P2 rules of section 5 both hold.
   - **Not tested here:** P3, and phases A and E.
+- 2026-11-30T18:13:17Z: **starter for the real-path run.** The run needs root,
+  and the user won't be at the keyboard when the testbed ends. So
+  `evaluation/realpath_w11/start_when_ready.py` is started with sudo now
+  and waits for a go-file, which is created after the testbed ends and
+  `test-client` is rebuilt. The rebuild is needed because the existing
+  binary predates `--psk-out` and `--session-out`; the wire protocol is
+  unchanged. The starter refuses to run unless `realpath.py`'s sha256 is
+  still the frozen value. `realpath.py` itself is unchanged.
