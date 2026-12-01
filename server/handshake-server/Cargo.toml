@@ -58,3 +58,6 @@ base64 = "0.22"
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Week 12: TCP_MAXSEG on the listening sockets (src/net.rs). Already in the
+# lockfile through other crates, so no new code is pulled in.
+socket2 = { version = "0.6", features = ["all"] }

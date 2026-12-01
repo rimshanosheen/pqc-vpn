@@ -42,6 +42,7 @@ since Week 2. `VER` is still `0x01`; no incompatible change has been made.
 | Week 8 | `wg-relay` (WireGuard over obfuscated TCP, port 443) for networks that block WireGuard's UDP. A separate transport for the WireGuard data plane, not part of this handshake. Specified in Appendix A. | no handshake change |
 | Week 9 | Server session log (JSON Lines). Appendix B. | no handshake change |
 | Week 11 | Document v1.1: versioning rule above, Appendices A–D, relay test vector (A.5, pinned by `relay::tests::keystream_matches_the_spec_vector`), read-only status page (Appendix C). | no handshake change; `handshake-vectors.json` unchanged |
+| Week 12 | Server listeners (51821, relay 443) clamp TCP MSS to 1200; `wg0` MTU 1358 (Appendix D step 4). Fixes ML-KEM-1024 handshakes stalling on a campus path-MTU black hole (Member 3, Week 11 step 0a). | no wire-format change; transport tuning only |
 | Week 4 checkpoint sign-off | Status DRAFT → **FROZEN v1**. §8 resolved: nonces and HKDF now live in `vpn_core` and the server uses them (Q1/Q2), identity seed persistence in `vpn_core` (Q7), `REKEY_ESCALATES` approved (Q6), so §4.6 / §6 accept an equal-or-stronger rekey `algo`. | no wire-format change; every frame, transcript, KDF and MAC value in `handshake-vectors.json` unchanged (only its `protocol` status string updated) |
 
 **For Member 1:** build the client side of `core/protocol/` against this document
@@ -592,7 +593,10 @@ What a new client needs, in order. Everything else is server-side.
    - `AllowedIPs`: `10.8.0.0/24` for split tunnel. For a full tunnel, exclude
      the server's own address so the handshake and the relay never enter the
      tunnel they carry;
-   - `PersistentKeepalive = 25`.
+   - `PersistentKeepalive = 25`;
+   - `MTU = 1358` (Week 12). WireGuard's default 1420 silently loses packets
+     on a measured campus path of MTU 1438 that sends no ICMP back. The server
+     runs `wg0` at 1358 and clamps the MSS of forwarded TCP.
 5. **Rekey** with `RekeyRequest` (§4.6, §6) on the same TCP port: the same
    WireGuard key and the current `session_id`, at an equal or stronger
    algorithm. Then hot-swap the PSK in WireGuard. The tunnel stays up.

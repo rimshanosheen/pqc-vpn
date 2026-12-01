@@ -41,6 +41,10 @@ net.core.somaxconn = 4096
 # Week 11: BBR for lossy long-haul client paths (see the header)
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
+# Week 12: path-MTU black holes (Member 3's step 0a: a campus path with MTU
+# 1438 and no ICMP). The listeners clamp MSS to 1200 (src/net.rs); this makes
+# the kernel also step down on its own when full-size segments vanish.
+net.ipv4.tcp_mtu_probing = 1
 EOF
 sysctl -q -p /etc/sysctl.d/90-pqc-vpn-net.conf
 # hashsize can also be raised live
@@ -54,3 +58,4 @@ echo "conntrack buckets : $(cat /sys/module/nf_conntrack/parameters/hashsize)"
 echo "conntrack tw      : $(cat /proc/sys/net/netfilter/nf_conntrack_tcp_timeout_time_wait)s"
 echo "tcp tw buckets    : $(cat /proc/sys/net/ipv4/tcp_max_tw_buckets)"
 echo "tcp congestion    : $(cat /proc/sys/net/ipv4/tcp_congestion_control) (qdisc $(cat /proc/sys/net/core/default_qdisc))"
+echo "tcp mtu probing   : $(cat /proc/sys/net/ipv4/tcp_mtu_probing)"

@@ -38,6 +38,12 @@ for p in 51821 443; do
     ss -ltn | grep -q ":$p " && pass "tcp :$p listening" || fail "nothing listening on tcp :$p"
 done
 ss -lun | grep -q ':51820 ' && pass "udp :51820 (WireGuard) listening" || fail "WireGuard not listening on udp :51820"
+# Week 12: the listeners clamp MSS to 1200 (path-MTU black holes); a fresh
+# connection negotiates <= 1200 (1188 with TCP timestamps).
+for p in 51821 443; do
+    mss=$(python3 -c "import socket; s=socket.create_connection(('127.0.0.1',$p),3); print(s.getsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG))" 2>/dev/null)
+    if [ -n "$mss" ] && [ "$mss" -le 1200 ]; then pass "tcp :$p MSS clamp active (negotiates $mss)"; else warn "tcp :$p MSS not clamped (${mss:-?}); redeploy (src/net.rs)"; fi
+done
 if ss -ltn | grep -q '10.8.0.1:8080 '; then
     curl -fsS -m 3 http://10.8.0.1:8080/healthz >/dev/null && pass "status page http://10.8.0.1:8080 answers" \
         || warn "status page bound but not answering"
@@ -53,6 +59,10 @@ if ip link show wg0 >/dev/null 2>&1; then
         [ "$ts" -gt 0 ] && [ $((now - ts)) -lt 180 ] && up=$((up + 1))
     done < <(sudo -n wg show wg0 latest-handshakes 2>/dev/null)
     pass "wg0 up: $total peer(s), $up with a WireGuard handshake in the last 180 s"
+    wgmtu=$(cat /sys/class/net/wg0/mtu)
+    [ "$wgmtu" -le 1358 ] && pass "wg0 MTU $wgmtu (fits a 1438 B path)" || warn "wg0 MTU $wgmtu: 1358 avoids path-MTU black holes (wireguard-baseline.sh)"
+    sudo -n iptables -t mangle -C FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null \
+        && pass "forwarded TCP MSS-clamped to the tunnel MTU" || warn "no TCPMSS clamp for wg0 forwarding"
 else
     fail "wg0 is down"
 fi

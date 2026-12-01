@@ -22,6 +22,13 @@ WG_IFACE=wg0
 WG_SUBNET_CIDR=10.8.0.0/24
 WG_SERVER_ADDR=10.8.0.1/24
 WG_PORT=51820
+# Week 12: 1358, not WireGuard's 1420. Member 3's step 0a measured a campus
+# path with MTU 1438 and no ICMP back: a 1420-byte inner packet becomes a
+# 1480-byte UDP datagram there and silently vanishes. 1358 + 80 B of
+# WireGuard/IPv6-worst-case overhead fits a 1438 path. Forwarded TCP is also
+# MSS-clamped to the route MTU (PostUp), so full-tunnel sites adapt on their own.
+WG_MTU=1358
+MSS_CLAMP="-p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"
 
 # Public-facing interface (the one with the default route).
 PUB_IFACE="$(ip -4 route show default | awk '{print $5; exit}')"
@@ -48,9 +55,10 @@ cat > "$WG_DIR/$WG_IFACE.conf" <<EOF
 [Interface]
 Address    = $WG_SERVER_ADDR
 ListenPort = $WG_PORT
+MTU        = $WG_MTU
 PrivateKey = $SERVER_PRIV
-PostUp   = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -s $WG_SUBNET_CIDR -o $PUB_IFACE -j MASQUERADE
-PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -s $WG_SUBNET_CIDR -o $PUB_IFACE -j MASQUERADE
+PostUp   = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -s $WG_SUBNET_CIDR -o $PUB_IFACE -j MASQUERADE; iptables -t mangle -A FORWARD -o %i $MSS_CLAMP; iptables -t mangle -A FORWARD -i %i $MSS_CLAMP
+PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -s $WG_SUBNET_CIDR -o $PUB_IFACE -j MASQUERADE; iptables -t mangle -D FORWARD -o %i $MSS_CLAMP; iptables -t mangle -D FORWARD -i %i $MSS_CLAMP
 EOF
 
 if [[ -n "$PEER_BLOCKS" ]]; then

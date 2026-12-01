@@ -1782,6 +1782,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "socket2",
  "vpn_core",
  "x25519-dalek",
 ]

@@ -3721,10 +3721,13 @@ connections would help further but is not needed now.
 
 - **The `-RecoveryTest` variant.** It drops every live tunnel, so it needs
   a time agreed with the team.
-- **Member 1's Week 11 tests** (installer, full tunnel). Deferred by Member 2
-  to after this work. The installer is blocked by Windows (unsigned): check
-  its SHA-256 with Member 1 before allowing it.
-- **First CI run on GitHub** after push.
+
+Done since:
+- **First CI run.** Green on `ee27efd`, after giving the Python job full
+  history: `test_phase10.py` reads the Week 10 detector via
+  `git show 397d973:…`.
+- **Member 1's installer and full tunnel.** Tested; see "Full-tunnel speed"
+  above and Member 2's Week 12.
 
 ## Week 12 (Member 3 track, 2026-12-01): the RL agent times key rotation
 
@@ -3886,6 +3889,113 @@ CPU and RAM pass. Two gates fail:
    WireGuard's last handshake. Both are `state_vector.json` changes.
 3. **Path selection as the agent's next job** (`RL_NEXT_JOB_PROPOSAL.md`).
 
+
+## Week 12 (Member 2 track, 2026-12-01): hardening from integration findings, demo prep
+
+The plan for this week: harden from bugs the other two members found, prepare
+the demo, and support the final evaluation.
+
+### 1. MSS clamp on the server's listeners (`src/net.rs`, new)
+
+**Why (Member 3's Week 11 step 0a):**
+- A campus path has MTU 1438 and sends no ICMP back: a path-MTU black hole.
+- ML-KEM-1024's handshake is the first one large enough to be sent in
+  full-size 1448 B segments, so it stalled (a median 1.98 s on macOS) or
+  failed (clients without black-hole detection).
+- In emulation, an MSS clamp of 1200 fixed every case: 360/360.
+- With Week 12's agent at ML-KEM-1024 for every handshake, this blocked
+  Member 3's D-A.
+
+**What changed:**
+- `net::bind_listener` sets `TCP_MAXSEG` on the listening socket (via
+  `socket2`, already in the lockfile). The kernel then advertises 1200 in
+  every SYN-ACK and uses it for every accepted connection, so both
+  directions shrink.
+- It applies to the handshake server (`--mss`, default 1200) and to
+  `wg-relay server`. The relay carries the whole WireGuard data plane in one
+  stream, so a black hole there would stall every tunnel packet.
+- Windows has no settable `TCP_MAXSEG`; dev builds there skip it and say so.
+- The listen backlog went from 128 to 1024, matching the tuned
+  `somaxconn`.
+
+**Verified on the droplet:**
+- fresh connections to 51821 and 443 negotiate **MSS 1188** (1200 minus TCP
+  timestamps), against about 1448 before;
+- `test-client` handshakes succeed at **512, 768 and 1024**;
+- `acceptance.ps1` passes (768 → 1024 rekey);
+- tests: `net` unit tests, plus a Unix-only "clamp is set and inherited"
+  test that runs in CI on Linux.
+
+### 2. Tunnel MTU 1358 and a forwarding MSS clamp
+
+**Why:** on that same 1438 B path, WireGuard's default MTU of 1420 makes
+1480 B UDP datagrams that silently vanish (step 0a).
+
+**What changed on the droplet** (live, with **no wg0 restart**: all 4 peers
+stayed):
+- `ip link set wg0 mtu 1358`;
+- `iptables -t mangle … TCPMSS --clamp-mss-to-pmtu` for forwarded tunnel
+  TCP, so full-tunnel websites adapt on their own;
+- both persisted in `wg0.conf`, with a backup at `wg0.conf.bak-week12`, and
+  validated with `wg-quick strip`.
+
+`wireguard-baseline.sh` does the same for a rebuilt server. The client's
+`MTU` is Member 1's: `PROTOCOL.md` Appendix D now says 1358.
+
+`host-tuning.sh` also enables `tcp_mtu_probing=1`. `status.sh` checks the
+MSS clamp, wg0's MTU, the forwarding clamp and BBR.
+
+### 3. Sign-offs requested by Member 3
+
+**R4 amendment (the agent times rotation before the 60-min cap): approved
+from the server side, conditional on the MSS clamp.** The clamp shipped in
+item 1.
+- About 4.7 rotations/h per client is trivial against the 30/min guard and
+  the 60 s gate cooldown.
+- There is no protocol change: equal-or-stronger rekeys were already
+  approved (`REKEY_ESCALATES`).
+
+**D-B (path-threat state input): no objection from the server side.** The
+server never reads the state vector. The decision belongs to the client
+(Member 1). D-A's default level is also client config; the server serves all
+three levels.
+
+### 4. Demo prep
+
+- **`DEMO_RUNBOOK.md` (new):** a 20-minute check the day before (status,
+  elevated acceptance run, installer current, backup network) and a 10-minute
+  live script:
+  1. server health;
+  2. connect over the relay;
+  3. ping;
+  4. the status page as the server's live view;
+  5. an on-demand escalated rekey;
+  6. full tunnel (`ifconfig.me` shows the server);
+  7. a self-targeted port scan the detector catches;
+  8. clean disconnect.
+  It also has a "when things go wrong" table covering every known issue,
+  with its workaround, and talking points.
+- **`scripts/demo_portscan.py`:** the self-targeted scan used for Member 3's
+  held-out evaluation. The target is fixed to the team's own server.
+
+### Integration findings handed to Member 1 (installer and full-tunnel test)
+
+1. **A `ping.exe` console window flashes** with every latency probe in the
+   installed (windowless) app. `ping_once` needs `CREATE_NO_WINDOW`.
+2. **Stuck after a failed connect.** A failed handshake leaves a dead
+   session in the slot, so Connect then says "already connected", and the UI
+   offers no Disconnect. Fix: drop a finished session in `connect()`.
+3. **THREAT 1.00 on the first full-tunnel tick.** The app's own DNS switch
+   to 1.1.1.1 trips `dns_change`; reset the DNS baseline after bringing the
+   tunnel up.
+4. **Client tunnel MTU:** 1358, per item 2.
+
+### Pending
+
+- **Re-test Member 1's fixes** with a fresh installer, plus an elevated
+  acceptance run.
+- **`-RecoveryTest`** (drops every tunnel) at a time agreed with the team.
+- **Optional:** relay v2 with parallel TCP streams, for full-tunnel speed.
 
 ## How to reproduce
 

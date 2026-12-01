@@ -71,7 +71,11 @@ CMD ["--bind", "0.0.0.0:51821", \
      "--wg-port", "51820", \
      "--tunnel-cidr", "10.8.0.0/24", \
      "--idle-timeout-secs", "3600", \
-     "--status-bind", "10.8.0.1:8080"]
+     "--status-bind", "10.8.0.1:8080", \
+     "--mss", "1200"]
+# --mss 1200 (Week 12): TCP MSS clamp on the handshake listener against
+# path-MTU black holes, which stalled ML-KEM-1024 handshakes on a campus
+# network (Member 3's Week 11 step 0a). Also the binary's default.
 # --status-bind (Week 11): read-only status page on wg0's address only, so it
 # is reachable from inside the tunnel and never from the internet. ufw allows
 # it on wg0 only (server/deploy/provision.sh).
