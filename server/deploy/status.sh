@@ -77,6 +77,8 @@ mem=$(free -m | awk '/^Mem:/ {print $7}')
 ct=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo 0)
 ctmax=$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || echo 1)
 [ "$ctmax" -ge 131072 ] && pass "conntrack ${ct}/${ctmax} (host-tuning applied)" || warn "conntrack max ${ctmax}: run server/deploy/host-tuning.sh"
+cc=$(cat /proc/sys/net/ipv4/tcp_congestion_control)
+[ "$cc" = bbr ] && pass "TCP congestion control bbr (relay/full-tunnel speed)" || warn "TCP congestion control $cc: run server/deploy/host-tuning.sh (BBR ~15x faster relay on lossy paths)"
 
 echo "-- session log (last 24 h)"
 if sudo -n test -r "$LOG"; then

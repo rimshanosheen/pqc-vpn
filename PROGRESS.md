@@ -3663,6 +3663,47 @@ exits 1 on any FAIL. It covers:
 
 Peers are shown by 8-character key prefixes only.
 
+### Full-tunnel speed: BBR on the server (2026-12-01)
+
+Member 1's full-tunnel mode worked first time with the installed app (built
+from `main` with her `build-installer.ps1`):
+- the exit IP was `168.144.73.113`;
+- DNS went through 1.1.1.1 inside the tunnel;
+- `ping 10.8.0.1` got 10/10;
+- Disconnect restored the normal IP.
+
+It was very slow, though, and the cause turned out to be the network path,
+not the code.
+
+**What was ruled out:**
+- MTU: 1392-byte don't-fragment pings pass through the tunnel.
+- IPv6 leaks: the laptop has no global IPv6 address.
+- Server load: the server was idle.
+
+**What was measured, on eduroam:**
+
+| Test | CUBIC (old default) | BBR |
+|---|---|---|
+| Plain `ssh` download from the droplet, outside the tunnel | 44 KB/s | 615–780 KB/s |
+| 3 parallel `ssh` flows | 35 KB/s each, 106 KB/s total | |
+| Full tunnel: YouTube home page | 26 s | 4.4 s |
+| Full tunnel: Trello | 19.8 s | 6.9 s |
+| Full tunnel: 5 MB download | did not finish in 90 s | 6.5 s and 31 s (eduroam varies) |
+| Same 5 MB download, direct (no tunnel) | 4.7 s (1.07 MB/s) | |
+
+**Why it was slow:** the path from eduroam to the droplet loses enough packets
+that CUBIC held every TCP connection to about 40 KB/s, per connection. The
+relay carries the whole full tunnel in one TCP connection, so that ceiling
+became the tunnel's ceiling.
+
+**The fix:** BBR, which copes with loss much better. Only the sender needs it,
+and for downloads that's the server. It is enabled and persisted by
+`server/deploy/host-tuning.sh` (now applied on the droplet), and checked by
+`status.sh`.
+
+Existing tunnels were not dropped. A relay with several parallel TCP
+connections would help further but is not needed now.
+
 ### Tests
 
 | Suite | Count |
