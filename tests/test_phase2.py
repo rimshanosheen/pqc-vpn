@@ -86,19 +86,28 @@ def test_anomaly_detector_flags_injected_outlier():
 
 
 def test_trained_ppo_agent_loads_and_predicts_valid_action():
+    """The shipped agent (Week 12: the cryptoperiod agent, trained in
+    world_cryptoperiod with a privileged critic) and the Week 3 legacy
+    policy both load and act in the env they were trained in."""
     from pathlib import Path
     from stable_baselines3 import PPO
+    from client.rl_agent import world_cryptoperiod as wc
     from client.rl_agent.vpn_env import VPNEnv
 
     model_path = Path("client/rl_agent/models/ppo_vpn_agent.zip")
     if not model_path.exists():
-        pytest.skip("no trained model on disk yet — run client/rl_agent/train.py")
-
-    model = PPO.load(model_path)
-    env = VPNEnv(seed=3)
+        pytest.skip("no trained model on disk yet")
+    model = PPO.load(model_path, device="cpu")
+    env = wc.CryptoperiodEnv(wc.build_segments(wc.TRAIN_TRACES[:1], 1, 0), privileged=True, seed=3)
     obs, _ = env.reset(seed=3)
     action, _ = model.predict(obs, deterministic=True)
     assert env.action_space.contains(int(action))
+
+    legacy = PPO.load("client/rl_agent/models/legacy/ppo_vpn_agent_week3.zip", device="cpu")
+    venv = VPNEnv(seed=3)
+    obs, _ = venv.reset(seed=3)
+    action, _ = legacy.predict(obs, deterministic=True)
+    assert venv.action_space.contains(int(action))
 
 
 def test_ppo_policy_param_count_matches_proposal_spec():

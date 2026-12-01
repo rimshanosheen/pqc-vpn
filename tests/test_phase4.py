@@ -33,7 +33,9 @@ from client.rl_agent.decision_gate import (  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = REPO_ROOT / "contracts"
-MODEL_PATH = REPO_ROOT / "client" / "rl_agent" / "models" / "ppo_vpn_agent.zip"
+# The Week 3 floors below describe the Week 2/3 policy (vpn_env's reward),
+# kept as a legacy artifact since the Week 12 cryptoperiod agent replaced it.
+MODEL_PATH = REPO_ROOT / "client" / "rl_agent" / "models" / "legacy" / "ppo_vpn_agent_week3.zip"
 
 
 # --------------------------------------------------------- decision gate
@@ -51,7 +53,7 @@ def test_gate_vectors_replay_against_the_python_source():
     for case in payload["cases"]:
         gate = DecisionGate(in_force=case["initial_in_force"])
         for i, tick in enumerate(case["ticks"]):
-            d = gate.update(tick["probs"])
+            d = gate.update(tick["probs"], key_due=tick.get("key_due", False))
             want = tick["expect"]
             assert d.in_force == want["in_force"], f"{case['name']} tick {i}"
             assert d.change_algorithm == want["change_algorithm"], f"{case['name']} tick {i}"

@@ -62,11 +62,16 @@ class PolicyLogits(nn.Module):
     def __init__(self, policy):
         super().__init__()
         self.policy = policy
+        # Week 12: the cryptoperiod agent is trained on (keep, rotate) and
+        # its head is written into the contract's 4 logits here; a 4-output
+        # head passes through unchanged (cryptoperiod_export.contract_head).
+        from client.rl_agent.cryptoperiod_export import contract_head
+        self.head = contract_head(policy.action_net)
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
         features = self.policy.extract_features(obs)
         latent_pi = self.policy.mlp_extractor.forward_actor(features)
-        return self.policy.action_net(latent_pi)
+        return self.head(latent_pi)
 
 
 def build_sample_states(n_random: int = 24, seed: int = 7) -> np.ndarray:

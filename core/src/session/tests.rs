@@ -5,8 +5,10 @@
 //!
 //! The fixture states were picked by probing the shipped policy over
 //! states the mock device can produce; each is chosen where the policy is
-//! decisive (top probability ≈ 1.00), so the tests don't hinge on a
-//! near-tie that a retrain could flip.
+//! decisive, so the tests don't hinge on a near-tie that a retrain could
+//! flip. Week 12: the shipped policy is the cryptoperiod agent. It connects
+//! at ML-KEM-1024 on every state and decides when to rotate the key; a key
+//! at the 1 h cap is rotated by the gate's timer.
 
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
@@ -18,13 +20,14 @@ use handshake_server::server::{self, ServerContext};
 use handshake_server::tunnel::{DryRun, TunnelSettings};
 
 use super::*;
-use crate::rl::gate::{CONFIRM_TICKS, REKEY_COOLDOWN_TICKS};
+use crate::rl::gate::REKEY_COOLDOWN_TICKS;
 use crate::state::mock::{MockDeviceState, MockTunnelHandle};
 use crate::state::{ConnectionType, TrafficSample, THREAT, TIME_SINCE_REKEY};
 
 const TICK: Duration = Duration::from_secs(5);
 
-/// Wired, quiet, fresh keys: the policy picks ML-KEM-512.
+/// Wired, quiet, fresh keys: the agent connects at ML-KEM-1024 and keeps
+/// the key.
 fn low_need() -> MockDeviceState {
     MockDeviceState {
         cpu_load: 0.3,
@@ -35,15 +38,9 @@ fn low_need() -> MockDeviceState {
     }
 }
 
-/// Cellular, idle CPU. With stale keys and threat 1.0 the policy picks
-/// ML-KEM-1024.
-fn high_need_idle_cpu() -> MockDeviceState {
-    MockDeviceState { cpu_load: 0.05, connection_type: ConnectionType::Cellular, ..low_need() }
-}
-
 /// Cellular, busy CPU (60%: busy, but still under Layer 2's 70% gate so the
-/// threat stays visible). With stale keys and threat 1.0 the policy asks for
-/// rekey-now (p = 0.98) instead of the heavier KEM.
+/// threat stays visible). With keys at the 1 h cap the gate's timer rotates
+/// them (Week 12; the policy asks for a rotation there too).
 fn high_need_busy_cpu() -> MockDeviceState {
     MockDeviceState { cpu_load: 0.6, connection_type: ConnectionType::Cellular, ..low_need() }
 }
@@ -201,9 +198,9 @@ fn connect_uses_the_policys_algorithm_and_brings_the_tunnel_up() {
     let srv = server();
     let (session, _) = connect(&srv, SharedDevice::new(low_need()));
 
-    assert_eq!(session.in_force(), MlKemLevel::MlKem512);
+    assert_eq!(session.in_force(), MlKemLevel::MlKem1024);
     assert!(session.tunnel().is_up());
-    assert_eq!(srv.server_algo(), MlKemLevel::MlKem512);
+    assert_eq!(srv.server_algo(), MlKemLevel::MlKem1024);
 }
 
 #[test]
@@ -252,34 +249,27 @@ fn threat_comes_from_the_anomaly_layers() {
 /// stale keys, sustained retransmits), the anomaly layers score it, the
 /// policy wants a stronger KEM, the gate makes it wait CONFIRM_TICKS, then
 /// the session renegotiates for real and the server agrees on the level.
+/// The agent's own decision (Week 12): as the key ages it rotates it, at
+/// 1024, on the same session, well before the 1 h cap, and the rotation
+/// resets the key age.
 #[test]
-fn rising_need_renegotiates_to_1024_after_the_confirm_streak() {
+fn the_agent_rotates_an_ageing_key_on_the_same_session() {
     let srv = server();
     let device = SharedDevice::new(low_need());
-    let (mut session, traffic) = connect(&srv, device.clone());
-    let first_sid = session.session_id();
+    let (mut session, _) = connect(&srv, device.clone());
+    let sid = session.session_id();
 
-    traffic.set(hostile_traffic());
-    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
-    device.set(high_need_idle_cpu());
-    // Keys an hour old, so TIME_SINCE_REKEY saturates.
-    let mut elapsed = Duration::from_secs(3600);
-
-    for _ in 1..CONFIRM_TICKS {
-        let r = session.tick(elapsed).unwrap();
-        assert_eq!(r.outcome, Outcome::Unchanged, "gate should still be confirming");
-        elapsed = TICK;
-    }
-    let r = session.tick(TICK).unwrap();
-    assert_eq!(r.outcome, Outcome::Renegotiated(MlKemLevel::MlKem1024));
-    assert_eq!(session.in_force(), MlKemLevel::MlKem1024);
-    assert_ne!(session.session_id(), first_sid, "a renegotiation is a fresh session");
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "a fresh key is kept");
+    // Half an hour later: inside the cap, so only the policy can rotate it.
+    let r = session.tick(Duration::from_secs(1800)).unwrap();
+    assert_eq!(r.step.decision.reason, crate::rl::gate::REASON_REKEY);
+    assert_eq!(r.outcome, Outcome::Rekeyed(MlKemLevel::MlKem1024));
+    assert_eq!(session.session_id(), sid, "a rekey keeps the session");
     assert_eq!(session.tunnel().rotations(), 1, "same peer and address: PSK hot-swapped");
 
-    // The key rotation reset the rekey timer.
+    // The key rotation reset the key age.
     let next = session.tick(TICK).unwrap();
     assert!(next.step.state[TIME_SINCE_REKEY] < 0.01);
-
     assert_eq!(srv.server_algo(), MlKemLevel::MlKem1024);
 }
 
@@ -309,34 +299,25 @@ fn rekey_now_rotates_keys_on_the_same_session_then_cools_down() {
     assert_eq!(srv.server_algo(), session.in_force());
 }
 
-/// The server goes away mid-session: the action fails, the session keeps
+/// The server goes away mid-session: the rotation fails, the session keeps
 /// its algorithm and keys, and the gate is told so.
 #[test]
 fn a_failed_handshake_keeps_the_old_algorithm() {
     let srv = server();
     let device = SharedDevice::new(low_need());
-    let (mut session, traffic) = connect(&srv, device.clone());
+    let (mut session, _) = connect(&srv, device.clone());
+    let sid = session.session_id();
 
     // Point the session at a closed port.
     session.endpoint.addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
     session.endpoint.timeout = Duration::from_secs(1);
 
-    traffic.set(hostile_traffic());
-    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "priming tick");
-    device.set(high_need_idle_cpu());
-    let mut elapsed = Duration::from_secs(3600);
-    let mut failed = None;
-    for _ in 0..CONFIRM_TICKS {
-        let r = session.tick(elapsed).unwrap();
-        elapsed = TICK;
-        if let Outcome::Failed { attempted, .. } = r.outcome {
-            failed = Some((attempted, r.in_force));
-        }
-    }
-    let (attempted, in_force) = failed.expect("the renegotiation was attempted and failed");
-    assert_eq!(attempted, Action::Renegotiate(MlKemLevel::MlKem1024));
-    assert_eq!(in_force, MlKemLevel::MlKem512);
-    assert_eq!(session.in_force(), MlKemLevel::MlKem512);
+    let r = session.tick(Duration::from_secs(1800)).unwrap();
+    let Outcome::Failed { attempted, .. } = r.outcome else { panic!("expected a failed rekey, got {:?}", r.outcome) };
+    assert_eq!(attempted, Action::Rekey(MlKemLevel::MlKem1024));
+    assert_eq!(r.in_force, MlKemLevel::MlKem1024);
+    assert_eq!(session.in_force(), MlKemLevel::MlKem1024);
+    assert_eq!(session.session_id(), sid, "the old session and keys stay");
     assert_eq!(session.tunnel().rotations(), 0);
 }
 
@@ -451,12 +432,12 @@ fn a_dead_tunnel_is_recovered_by_swapping_the_psk() {
     srv.ctx.registry.remove(&srv.endpoint.client_wg_pubkey).expect("peer registered");
     tunnel.with(|s| s.age = Some(DEAD_TUNNEL_AFTER + Duration::from_secs(1)));
     let r = session.tick(TICK).unwrap();
-    assert_eq!(r.outcome, Outcome::Recovered(MlKemLevel::MlKem512));
+    assert_eq!(r.outcome, Outcome::Recovered(MlKemLevel::MlKem1024));
     assert_ne!(session.session_id(), first_sid, "a fresh session");
     assert_eq!(session.assigned_ip(), ip, "the server kept our address");
     assert_eq!(tunnel.with(|s| (s.bring_ups, s.rotations)), (1, 1), "PSK swapped, interface untouched");
     assert_eq!(r.key_age, Duration::ZERO, "recovery rotates the keys");
-    assert_eq!(srv.server_algo(), MlKemLevel::MlKem512, "the server knows the peer again");
+    assert_eq!(srv.server_algo(), MlKemLevel::MlKem1024, "the server knows the peer again");
 }
 
 /// Member 2's reboot test, replayed: recovery re-keys on the server, but
@@ -480,7 +461,7 @@ fn a_tunnel_left_down_by_a_failed_recovery_is_retried() {
     // Reconfiguring works again: the retry after RECOVERY_RETRY brings it back.
     tunnel.with(|s| s.fail_bring_up = false);
     let retry = tick_until_attempt(&mut session, RECOVERY_RETRY);
-    assert_eq!(retry, Outcome::Recovered(MlKemLevel::MlKem512));
+    assert_eq!(retry, Outcome::Recovered(MlKemLevel::MlKem1024));
     assert!(tunnel.with(|s| s.up));
     assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Unchanged, "alive again: no more attempts");
 }
@@ -503,7 +484,7 @@ fn recovery_backs_off_and_needs_a_known_handshake_age() {
         let outcome = tick_until_attempt(&mut session, wait);
         assert!(matches!(outcome, Outcome::RecoveryFailed { .. }), "after {wait:?}: {outcome:?}");
     }
-    assert_eq!(session.in_force(), MlKemLevel::MlKem512);
+    assert_eq!(session.in_force(), MlKemLevel::MlKem1024);
     assert!(RECOVERY_RETRY * 16 > MAX_RECOVERY_RETRY, "the cap is reached within a few failures");
 }
 

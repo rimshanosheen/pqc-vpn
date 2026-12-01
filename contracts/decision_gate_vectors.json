@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generated_by": "python -m client.rl_agent.export_contracts",
   "source_of_truth": "client/rl_agent/decision_gate.py",
-  "purpose": "Verify a port of the decision gate tick-for-tick. Feed each case's `probs` (softmax over the ONNX logits) to the gate in order, starting from `initial_in_force`, and assert every `expect` field after every tick (`reason` is one of the gate's fixed strings, so a port can compare it exactly). The gate is stateful, so a case only means anything replayed in sequence from a fresh gate.",
+  "purpose": "Verify a port of the decision gate tick-for-tick. Feed each case's `probs` (softmax over the ONNX logits) to the gate in order, with each tick's `key_due` (the key reached the rotation cap: TIME_SINCE_REKEY = 1.0), starting from `initial_in_force`, and assert every `expect` field after every tick (`reason` is one of the gate's fixed strings, so a port can compare it exactly). The gate is stateful, so a case only means anything replayed in sequence from a fresh gate.",
   "constants": {
     "tick_seconds": 5,
     "confirm_ticks": 3,
@@ -22,6 +22,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -37,6 +38,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -52,6 +54,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -67,6 +70,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -88,6 +92,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -103,6 +108,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -118,6 +124,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -133,6 +140,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -154,6 +162,7 @@
             0.005,
             0.005
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -169,6 +178,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -184,6 +194,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -199,6 +210,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 1,
             "in_force_name": "ML-KEM-768",
@@ -214,6 +226,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 1,
             "in_force_name": "ML-KEM-768",
@@ -235,6 +248,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -250,6 +264,7 @@
             0.95,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -265,6 +280,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -280,6 +296,7 @@
             0.95,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -301,6 +318,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -316,6 +334,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -331,6 +350,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -346,6 +366,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -361,6 +382,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -382,6 +404,7 @@
             0.1,
             0.8
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -397,6 +420,7 @@
             0.1,
             0.8
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -412,6 +436,7 @@
             0.1,
             0.8
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -433,6 +458,7 @@
             0.28,
             0.6
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -454,6 +480,7 @@
             0.05,
             0.6
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -475,6 +502,7 @@
             0.03,
             0.1
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -490,6 +518,7 @@
             0.03,
             0.1
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -505,6 +534,7 @@
             0.05,
             0.9
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -520,6 +550,7 @@
             0.03,
             0.1
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -541,6 +572,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -556,6 +588,7 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 0,
             "in_force_name": "ML-KEM-512",
@@ -571,6 +604,7 @@
             0.28,
             0.6
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
@@ -586,9 +620,316 @@
             0.02,
             0.01
           ],
+          "key_due": false,
           "expect": {
             "in_force": 2,
             "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "challenger on streak, not yet confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a due key rekeys at the algorithm in force, never escalating",
+      "initial_in_force": 1,
+      "ticks": [
+        {
+          "probs": [
+            0.02,
+            0.02,
+            0.95,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 1,
+            "in_force_name": "ML-KEM-768",
+            "change_algorithm": false,
+            "rekey": true,
+            "reason": "key reached the rotation cap; rekey at the algorithm in force"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a due key waits out the rekey cooldown",
+      "initial_in_force": 1,
+      "ticks": [
+        {
+          "probs": [
+            0.05,
+            0.05,
+            0.1,
+            0.8
+          ],
+          "key_due": false,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": true,
+            "reason": "rekey requested; escalating to the policy's top-ranked KEM"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "rekey suppressed, cooldown still running"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 2,
+            "in_force_name": "ML-KEM-1024",
+            "change_algorithm": false,
+            "rekey": true,
+            "reason": "key reached the rotation cap; rekey at the algorithm in force"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a due key breaks a challenger streak",
+      "initial_in_force": 0,
+      "ticks": [
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": false,
+          "expect": {
+            "in_force": 0,
+            "in_force_name": "ML-KEM-512",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "challenger on streak, not yet confirmed"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": false,
+          "expect": {
+            "in_force": 0,
+            "in_force_name": "ML-KEM-512",
+            "change_algorithm": false,
+            "rekey": false,
+            "reason": "challenger on streak, not yet confirmed"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": true,
+          "expect": {
+            "in_force": 0,
+            "in_force_name": "ML-KEM-512",
+            "change_algorithm": false,
+            "rekey": true,
+            "reason": "key reached the rotation cap; rekey at the algorithm in force"
+          }
+        },
+        {
+          "probs": [
+            0.02,
+            0.95,
+            0.02,
+            0.01
+          ],
+          "key_due": false,
+          "expect": {
+            "in_force": 0,
+            "in_force_name": "ML-KEM-512",
             "change_algorithm": false,
             "rekey": false,
             "reason": "challenger on streak, not yet confirmed"

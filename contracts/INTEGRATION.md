@@ -97,15 +97,20 @@ called.
 **The Rust port is done (Week 7): `vpn_core::rl::gate`** (`core/src/rl/gate.rs`).
 Construct a `DecisionGate::new(level)` per session with the algorithm
 negotiated at connect time, run the ONNX model, and feed
-`gate.update(&softmax(&logits))` every tick. `PolicyAction::from_index` maps
-an output index to `MlKemLevel` / `RekeyNow`. Its tests replay every case in
-`decision_gate_vectors.json` tick-by-tick, like this:
+`gate.update(&softmax(&logits), key_due)` every tick, where `key_due` is
+`state[TIME_SINCE_REKEY] >= 1.0` (the key reached the 3600 s rotation cap;
+`Agent::step` computes it). A due key is rotated at the algorithm in force
+whatever the policy says, under the same 60 s cooldown (Week 12: the
+RESPONSE_SPEC R4 timer, ported from `decision_gate.py`).
+`PolicyAction::from_index` maps an output index to `MlKemLevel` /
+`RekeyNow`. Its tests replay every case in `decision_gate_vectors.json`
+tick-by-tick, like this:
 
 ```
 for case in cases:
     gate = DecisionGate(in_force = case.initial_in_force)
     for tick in case.ticks:
-        d = gate.update(tick.probs)          # already softmax'd in the file
+        d = gate.update(tick.probs, tick.key_due)   # probs already softmax'd
         assert d.in_force == tick.expect.in_force
         assert d.change_algorithm == tick.expect.change_algorithm
         assert d.rekey == tick.expect.rekey
