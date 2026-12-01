@@ -388,6 +388,11 @@ pub struct Running {
 }
 
 impl Running {
+    /// Whether the session thread has already ended (failed or stopped).
+    pub fn is_finished(&self) -> bool {
+        self.handle.is_finished()
+    }
+
     /// Asks the loop to stop and waits for it (at most one tick's work,
     /// plus tearing the tunnel and relay down).
     pub fn stop(self) {

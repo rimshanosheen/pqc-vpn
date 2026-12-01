@@ -145,9 +145,18 @@ fn ping_once(target: &str) -> Option<Duration> {
     let start = Instant::now();
 
     let output = if cfg!(target_os = "windows") {
-        Command::new("ping")
-            .args(["-n", "1", "-w", "1000", target])
-            .output()
+        let mut cmd = Command::new("ping");
+        cmd.args(["-n", "1", "-w", "1000", target]);
+        // The installed app has no console, so each probe would flash a
+        // ping.exe window every 5 s (Member 2, Week 12). Same flag as
+        // wg_tunnel::SystemRunner.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        cmd.output()
     } else {
         Command::new("ping")
             .args(["-c", "1", "-W", "1", target])

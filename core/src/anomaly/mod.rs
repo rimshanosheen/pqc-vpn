@@ -408,6 +408,14 @@ impl DNSServerChangeSignature {
         self.last = Some(dns_server.to_string());
         LayerResult { anomalous, threat_score: if anomalous { 1.0 } else { 0.0 }, ready }
     }
+
+    /// Forgets the last DNS server, so the next reading becomes the new
+    /// baseline instead of a "change". For changes the client makes itself:
+    /// a full tunnel sets its own resolver when it comes up (Rust-only; the
+    /// Python reference has no tunnel to bring up).
+    pub fn rebaseline(&mut self) {
+        self.last = None;
+    }
 }
 
 // ------------------------------------------------------------- Layer 3 glue
@@ -567,6 +575,11 @@ pub struct AnomalyCombiner {
 }
 
 impl AnomalyCombiner {
+    /// See [`DNSServerChangeSignature::rebaseline`].
+    pub fn rebaseline_dns(&mut self) {
+        self.dns_change.rebaseline();
+    }
+
     pub fn new(window: usize) -> Self {
         Self {
             layer1: ZScoreBaseline::new(window),

@@ -26,7 +26,8 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
 };
 
 const ACTIONS = ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024", "rekey-now"];
-const LEVELS = ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"];
+/** Index of "rekey-now" in the policy's 4 outputs: the agent's "rotate". */
+const ROTATE = 3;
 const LEVEL_NOTE: Record<string, string> = {
   "ML-KEM-512": "NIST level 1",
   "ML-KEM-768": "NIST level 3",
@@ -386,28 +387,23 @@ function AlgorithmCard({ tick }: { tick: TickView }) {
         <div className="algo__name">{tick.in_force}</div>
         <div className="muted small">{LEVEL_NOTE[tick.in_force] ?? ""} · in force</div>
       </div>
-      <ol className="ladder">
-        {LEVELS.map((l) => (
-          <li
-            key={l}
-            className={[
-              "ladder__step",
-              l === tick.in_force ? "ladder__step--on" : "",
-              l === tick.raw_choice && l !== tick.in_force ? "ladder__step--wanted" : "",
-            ].join(" ")}
-          >
-            {l.replace("ML-KEM-", "")}
-          </li>
-        ))}
-      </ol>
+      {/* Week 12 (Member 3): the shipped agent always uses ML-KEM-1024 and
+          decides every tick whether to rotate the key. Its 4 outputs are
+          unchanged: index 3 ("rekey-now") is rotate, the rest mean keep. */}
+      <p className="muted small">
+        The agent's job: every {tick.tick_seconds} s, keep this key or rotate it now. The level stays at ML-KEM-1024.
+      </p>
       <div className="bars">
-        {ACTIONS.map((name, i) => (
-          <div key={name} className={`bar ${name === tick.raw_choice ? "bar--top" : ""}`}>
-            <span>{name}</span>
+        {[
+          { name: "keep key", p: 1 - tick.probs[ROTATE], top: tick.raw_choice !== ACTIONS[ROTATE] },
+          { name: "rotate now", p: tick.probs[ROTATE], top: tick.raw_choice === ACTIONS[ROTATE] },
+        ].map((b) => (
+          <div key={b.name} className={`bar ${b.top ? "bar--top" : ""}`}>
+            <span>{b.name}</span>
             <div className="bar__track">
-              <div className="bar__fill" style={{ width: percent(tick.probs[i]) }} />
+              <div className="bar__fill" style={{ width: percent(b.p) }} />
             </div>
-            <span>{percent(tick.probs[i])}</span>
+            <span>{percent(b.p)}</span>
           </div>
         ))}
       </div>

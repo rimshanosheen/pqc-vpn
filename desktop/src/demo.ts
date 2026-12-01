@@ -19,34 +19,31 @@ function setStatus(s: ConnectionStatus) {
   void emit("vpn-status", s);
 }
 
-/** A scripted session: quiet, then sustained retransmits push the threat
- *  up, the policy asks for ML-KEM-768, the gate confirms it after 3 ticks,
- *  and later a rekey fires and its cooldown runs down. */
+/** A scripted session for the Week 12 cryptoperiod agent: always
+ *  ML-KEM-1024. Sustained retransmits push the threat up, the policy wants
+ *  to rotate, the gate confirms it after 3 ticks, the key rotates, and the
+ *  cooldown then runs down; a second rotation follows later. */
 function tickAt(n: number): TickView {
   const hostile = n >= 5 && n <= 16;
   const threat = hostile ? Math.min(1, 0.35 + (n - 5) * 0.09) : 0.03 + 0.02 * Math.sin(n);
-  const want768 = n >= 7;
-  const renegotiated = n === 9;
-  const rekeyed = n === 18;
-  const inForce = n >= 9 ? "ML-KEM-768" : "ML-KEM-512";
-  const keyAge = n >= 18 ? (n - 18) * TICK_S : n >= 9 ? (n - 9) * TICK_S : 1240 + n * TICK_S;
-  const probs: [number, number, number, number] =
-    n === 18 ? [0.02, 0.1, 0.03, 0.85] : want768 ? [0.08, 0.86, 0.04, 0.02] : [0.97, 0.02, 0.005, 0.005];
+  const wantRotate = (n >= 7 && n <= 9) || n === 22;
+  const rotated = n === 9 || n === 22;
+  const inForce = "ML-KEM-1024";
+  const keyAge = n >= 22 ? (n - 22) * TICK_S : n >= 9 ? (n - 9) * TICK_S : 1240 + n * TICK_S;
+  const probs: [number, number, number, number] = wantRotate ? [0.02, 0.03, 0.1, 0.85] : [0.01, 0.02, 0.94, 0.03];
   return {
     tick: n,
     in_force: inForce,
-    raw_choice: n === 18 ? "rekey-now" : want768 ? "ML-KEM-768" : "ML-KEM-512",
+    raw_choice: wantRotate ? "rekey-now" : "ML-KEM-1024",
     probs,
-    gate_reason: renegotiated
-      ? "challenger confirmed for the full streak"
-      : rekeyed
-        ? "rekey requested and cooldown clear"
-        : want768 && n < 9
-          ? "challenger on streak, not yet confirmed"
-          : "policy agrees with in-force",
-    action: renegotiated ? "renegotiate to ML-KEM-768" : rekeyed ? "rekey at ML-KEM-768" : "stay",
-    outcome: renegotiated ? "renegotiated to ML-KEM-768" : rekeyed ? "rekeyed at ML-KEM-768" : "unchanged",
-    keys_changed: renegotiated || rekeyed,
+    gate_reason: rotated
+      ? "rekey requested and cooldown clear"
+      : wantRotate
+        ? "challenger on streak, not yet confirmed"
+        : "policy agrees with in-force",
+    action: rotated ? "rekey at ML-KEM-1024" : "stay",
+    outcome: rotated ? "rekeyed at ML-KEM-1024" : "unchanged",
+    keys_changed: rotated,
     state: [0.31, 0.42, 0.18, 0.05, 0.5, keyAge / 3600, threat],
     threat,
     anomalous: threat >= 0.5, // core::anomaly::ANOMALOUS_THREAT_THRESHOLD
@@ -58,15 +55,15 @@ function tickAt(n: number): TickView {
     distinct_ports: hostile ? 4 : 2,
     retransmit_rate: hostile ? 0.18 + 0.01 * (n % 4) : 0.01,
     dns_server: "10.250.64.73",
-    session_id: n >= 9 ? "7c1e0b9a44d2f6e18a3b5c7d9e0f1a2b" : "f5d56108612dc4bf5b2bd0b8e52ef655",
-    psk_rotations: n >= 18 ? 2 : n >= 9 ? 1 : 0,
+    session_id: n >= 22 ? "2b4d6f8a0c1e3a5b7d9f1b3d5f7a9c0e" : n >= 9 ? "7c1e0b9a44d2f6e18a3b5c7d9e0f1a2b" : "f5d56108612dc4bf5b2bd0b8e52ef655",
+    psk_rotations: n >= 22 ? 2 : n >= 9 ? 1 : 0,
     tunnel_up: true,
     wg_handshake_age_s: (n * TICK_S) % 120,
     relay_connected: true,
     key_age_s: keyAge,
     key_age_cap_s: 3600,
-    rekey_cooldown_ticks: n >= 18 ? Math.max(0, 12 - (n - 18)) : 0,
-    challenger_streak: want768 && n < 9 ? n - 6 : 0,
+    rekey_cooldown_ticks: n >= 22 ? Math.max(0, 12 - (n - 22)) : n >= 9 ? Math.max(0, 12 - (n - 9)) : 0,
+    challenger_streak: wantRotate && !rotated ? n - 6 : 0,
     confirm_ticks: 3,
     tick_seconds: TICK_S,
   };
@@ -79,7 +76,7 @@ function startSession(routing: RouteMode) {
       setStatus("connected");
       void emit("vpn-event", {
         kind: "connected",
-        in_force: "ML-KEM-512",
+        in_force: "ML-KEM-1024",
         session_id: "f5d56108612dc4bf5b2bd0b8e52ef655",
         assigned_ip: "10.8.0.2",
         tunnel: "wireguard",
@@ -168,7 +165,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       {
         peer: DEMO_KEY,
         assigned_ip: "10.8.0.2",
-        algo: "ML-KEM-768",
+        algo: "ML-KEM-1024",
         tunnel: "up",
         last_wg_handshake_s: 14,
         rx_bytes: 482_113,
@@ -179,9 +176,9 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       },
     ],
     recent_events: [
-      { v: 1, ts_ms: now - 140_000, event: "handshake", peer: DEMO_KEY, algo: "ML-KEM-512" },
+      { v: 1, ts_ms: now - 140_000, event: "handshake", peer: DEMO_KEY, algo: "ML-KEM-1024" },
       { v: 1, ts_ms: now - 139_000, event: "tunnel_up", peer: DEMO_KEY },
-      { v: 1, ts_ms: now - 95_000, event: "rekey", peer: DEMO_KEY, algo: "ML-KEM-768" },
+      { v: 1, ts_ms: now - 95_000, event: "rekey", peer: DEMO_KEY, algo: "ML-KEM-1024" },
     ],
   };
   return new Response(JSON.stringify(doc), { headers: { "content-type": "application/json" } });

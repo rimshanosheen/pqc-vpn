@@ -143,6 +143,11 @@ pub enum Routing {
     Full { bypass: Vec<Ipv4Addr>, dns: Vec<IpAddr> },
 }
 
+/// The tunnel interface MTU (`server/PROTOCOL.md` Appendix D, Week 12).
+/// WireGuard's default 1420 black-holed 1392-byte packets on a 1438-byte
+/// campus path; 1358 passes, and matches the server's `wg0` (Members 2/3).
+pub const TUNNEL_MTU: u16 = 1358;
+
 /// Public resolvers for a full tunnel (Cloudflare), reached through it.
 pub const FULL_TUNNEL_DNS: [IpAddr; 2] =
     [IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), IpAddr::V4(Ipv4Addr::new(1, 0, 0, 1))];
@@ -478,6 +483,7 @@ pub fn render_config_with(
         "[Interface]\n\
          PrivateKey = {private_key_b64}\n\
          Address = {assigned_ip}/24\n\
+         MTU = {TUNNEL_MTU}\n\
          {dns_line}\
          \n\
          [Peer]\n\
@@ -619,7 +625,7 @@ mod tests {
         let text = render_config("PRIV", cfg.assigned_ip, "SERVERPUB", &cfg.psk, cfg.server_endpoint);
         assert_eq!(
             text.as_str(),
-            "[Interface]\nPrivateKey = PRIV\nAddress = 10.8.0.7/24\n\n[Peer]\nPublicKey = SERVERPUB\n\
+            "[Interface]\nPrivateKey = PRIV\nAddress = 10.8.0.7/24\nMTU = 1358\n\n[Peer]\nPublicKey = SERVERPUB\n\
              PresharedKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nEndpoint = 168.144.73.113:51820\n\
              AllowedIPs = 10.8.0.0/24\nPersistentKeepalive = 25\n"
         );
@@ -676,7 +682,7 @@ mod tests {
             &routing,
             cfg.server_endpoint,
         );
-        assert!(text.contains("Address = 10.8.0.7/24\nDNS = 1.1.1.1, 1.0.0.1\n"), "{}", text.as_str());
+        assert!(text.contains("Address = 10.8.0.7/24\nMTU = 1358\nDNS = 1.1.1.1, 1.0.0.1\n"), "{}", text.as_str());
         assert!(text.contains("Endpoint = 127.0.0.1:50123"));
         let allowed: Vec<String> = text
             .lines()

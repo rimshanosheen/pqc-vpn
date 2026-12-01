@@ -2492,6 +2492,58 @@ each adapter:
   laptop: run the setup, start QryptVPN from the Start menu, and expect a
   UAC prompt. Then Connect should bring `qrypt0` up, as it does in dev.
 
+## Week 12 (Member 1 track, 2026-12-01) — Member 2's integration findings, tidy-up
+
+All four findings from Member 2's installer and full-tunnel test (the
+Member 2 Week 12 section above) are fixed.
+
+1. **`ping.exe` window flashing every 5 s** in the installed, windowless
+   app. `device_state::ping_once` now runs `ping` with `CREATE_NO_WINDOW`,
+   as `wg_tunnel::SystemRunner` already did.
+2. **Stuck after a failed connect** ("already connected", with no
+   Disconnect offered). `Running::is_finished` reports a session thread that
+   has ended, and `connect()` clears it before refusing.
+3. **THREAT 1.00 on the first full-tunnel tick.** The tunnel's own switch
+   to `DNS = 1.1.1.1` tripped `dns_change`.
+   - `ThreatMonitor::rebaseline_dns()` makes the next reading the new
+     baseline. It goes through `AnomalyCombiner::rebaseline_dns` to
+     `DNSServerChangeSignature::rebaseline`, a Rust-only addition, so the
+     Python reference and contract vectors are unchanged.
+   - `VpnSession` calls it after every `bring_up`: at connect, and in
+     either recovery path that reinstalls the tunnel. A PSK swap doesn't
+     touch DNS, so it doesn't call it.
+   - New test: `the_tunnels_own_dns_switch_is_not_a_dns_change`. A later,
+     real change still fires.
+4. **Client tunnel MTU 1358** (`PROTOCOL.md` Appendix D, matching the
+   server's `wg0`). `wg_tunnel::TUNNEL_MTU` is now written into every
+   config.
+
+**Dashboard, for the Week 12 cryptoperiod agent (Member 3):**
+- The key-exchange card now shows what the agent decides, **keep key /
+  rotate now**, instead of the 512/768/1024 ladder. The level is always
+  ML-KEM-1024, and the policy's 4 outputs are unchanged: index 3 means
+  rotate.
+- The browser demo now plays the 1024 story: the threat rises, the agent
+  rotates, the cooldown runs down, then a later rotation.
+- Earlier today: the threat colour and the sparkline limit moved to core's
+  0.5 threshold.
+
+**Reviewed, as asked by Member 3:**
+- `core/src/rl/gate.rs` and `agent.rs`, the R4 key-age timer:
+  - `key_due` rekeys at the level in force, never escalates, respects the
+    cooldown, and cancels a pending challenger;
+  - the rewritten agent and session tests match the new policy
+    (connect at 1024, rotate an old key once, the timer at the cap).
+- `device_state.rs`'s macOS hardware-port lookup sits cleanly beside the
+  Windows one.
+
+No changes requested.
+
+**Decisions still open for this track:**
+- D-B (path-threat input);
+- the R4 amendment (Member 2 has approved);
+- forcing a WireGuard handshake after `rotate_psk` (STEP0B phase E).
+
 ## Week 7 (Member 2 track, 2026-11-28) — replay protection and handshake rate limiting
 
 Assigned task (`TEAM_TIMELINE_PROPOSAL.md`): replay protection and basic

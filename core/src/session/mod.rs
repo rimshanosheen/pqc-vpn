@@ -224,6 +224,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
 
         let established = endpoint.handshake(level)?;
         tunnel.bring_up(&established.tunnel)?;
+        // The tunnel may have set its own DNS server; that's not an attack.
+        threat.rebaseline_dns();
 
         Ok(Self {
             endpoint,
@@ -370,6 +372,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let result = if tunnel_up && established.tunnel.assigned_ip == self.assigned_ip {
             self.tunnel.rotate_psk(&established.tunnel.psk)
         } else {
+            // A reinstalled tunnel sets its DNS again (see `connect`).
+            self.threat.rebaseline_dns();
             self.tunnel.bring_up(&established.tunnel)
         };
         self.assigned_ip = established.tunnel.assigned_ip;
@@ -418,6 +422,8 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let tunnel_result = if established.tunnel.assigned_ip == self.assigned_ip {
             self.tunnel.rotate_psk(&established.tunnel.psk)
         } else {
+            // A reinstalled tunnel sets its DNS again (see `connect`).
+            self.threat.rebaseline_dns();
             self.tunnel.bring_up(&established.tunnel)
         };
         self.assigned_ip = established.tunnel.assigned_ip;

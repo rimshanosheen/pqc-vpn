@@ -106,6 +106,14 @@ fn connect(
     config: ClientConfig,
 ) -> Result<ConnectionStatus, String> {
     let mut slot = state.session.lock().expect("session mutex poisoned");
+    // A session whose thread has ended (a failed handshake, an error, or the
+    // loop stopping by itself) is not "connected": clear it, or Connect
+    // would refuse forever with no Disconnect on offer (Member 2, Week 12).
+    if slot.as_ref().is_some_and(vpn::Running::is_finished) {
+        if let Some(done) = slot.take() {
+            done.stop();
+        }
+    }
     if slot.is_some() {
         return Err("already connected; disconnect first".into());
     }

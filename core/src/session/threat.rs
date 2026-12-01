@@ -54,6 +54,15 @@ impl ThreatMonitor {
         Self { combiner: AnomalyCombiner::new(LAYER1_WINDOW), last_dns: None, last_latency_ms: None }
     }
 
+    /// Called after the client brings its own tunnel up: a full tunnel
+    /// switches the system resolver (to 1.1.1.1), and that self-inflicted
+    /// change must not read as a DNS hijack (Member 2's Week 12 finding:
+    /// THREAT 1.00 on the first full-tunnel tick).
+    pub fn rebaseline_dns(&mut self) {
+        self.last_dns = None;
+        self.combiner.rebaseline_dns();
+    }
+
     /// One tick of anomaly detection.
     pub fn update(&mut self, readings: &DeviceReadings, sample: &TrafficSample) -> CombinedReading {
         if let Some(dns) = &sample.dns_server {
@@ -184,6 +193,18 @@ mod tests {
         assert!(!r.anomalous, "same server after a failed read is no change");
         let r = m.update(&readings(0.2), &TrafficSample { dns_server: Some("9.9.9.9".into()), ..quiet() });
         assert!(r.anomalous, "a real change still fires");
+    }
+
+    #[test]
+    fn the_tunnels_own_dns_switch_is_not_a_dns_change() {
+        // Member 2, Week 12: THREAT 1.00 on the first full-tunnel tick.
+        let mut m = ThreatMonitor::new();
+        m.update(&readings(0.2), &TrafficSample { dns_server: Some("10.250.64.73".into()), ..quiet() });
+        m.rebaseline_dns(); // the tunnel came up and set 1.1.1.1
+        let r = m.update(&readings(0.2), &TrafficSample { dns_server: Some("1.1.1.1".into()), ..quiet() });
+        assert!(!r.anomalous, "{r:?}");
+        let r = m.update(&readings(0.2), &TrafficSample { dns_server: Some("6.6.6.6".into()), ..quiet() });
+        assert!(r.anomalous, "a later change still fires");
     }
 
     #[test]
