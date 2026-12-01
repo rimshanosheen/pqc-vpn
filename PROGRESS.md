@@ -3262,6 +3262,215 @@ All pass twice in a row. `vpn_core` 96/96 after pulling Member 3's Week 9.
 - An end-to-end soak of the real app (Member 1's tunnel, persistent key,
   automatic re-handshake) waits for her Week 9.
 
+## Week 11 (Member 3 track, 2026-11-30): THREAT false alarms, then does the RL agent have a real job?
+
+Every claim below is backed by a pre-registration frozen before measuring:
+sha256 and git timestamp, with deviations logged. Nothing has been pushed
+without the user's OK.
+
+### 1. THREAT false alarms on Member 2's Windows laptop (fixed on the tuning set)
+
+Detector v11 (`35d8601`; `evaluation/PREREGISTRATION_threat_fp_2.md`,
+`evaluation/THREAT_FP_RESULTS_2.md`):
+- retransmission needs >= 50 segments sent;
+- MitM is a trimmed range plus 6-of-9 persistence;
+- Layer 1 is capped at 0.4;
+- exfiltration gains a sustained 256 KB/s path;
+- the port-scan score saturates.
+
+**Tuning set:** Member 2's benign sessions went from 23.6% and 24.7% of
+ticks elevated to 0.6% and 0.3%, with 0 onsets.
+
+**Held out: met.** Member 2's v3 re-recording (`1fc6852`), replayed with
+the frozen analysis:
+- 30 min eduroam and 30 min Jazz hotspot: **0 of 720 ticks elevated, 0
+  onsets.** The Week 10 detector replayed on the same ticks: 15.3% and
+  55.3%.
+- The scan was caught on its first tick (`port_scan`), and the upload on
+  its last (`exfiltration`).
+- Rust–Python parity: 360/360 and 356/360 ticks exact.
+- **Weak points:**
+  - the hotspot's MitM score peaked at 0.492, a margin of 0.008, on a poor
+    4G session;
+  - the 20 s upload was flagged only 18 s in;
+  - this is one laptop over one hour.
+
+Details: `evaluation/THREAT_FP_RESULTS_2.md` § Held-out.
+
+### 2. The ANOMALOUS badge means THREAT is elevated (`06bf89c`)
+
+The combined `anomalous` is now `THREAT >= 0.5` in both Python and Rust,
+with contract vectors regenerated. Badge-lit benign ticks fell from 35
+and 28 to 2 and 1 of 360.
+
+### 3. Response specification (`contracts/RESPONSE_SPEC.md`)
+
+- When the agent should change its cryptography, and when it should not.
+- Decisions taken: **D-A** = ML-KEM-768 baseline; **D-B** = the policy's
+  THREAT input carries path (MitM) evidence only, held 10 minutes
+  (`PathThreat`). D-B is pending Members 1 and 2.
+- R4 (rotate at the 1-hour cap) became a timer in the decision gate
+  (`key_due`), as WireGuard's own rekey timer is.
+
+### 4. Two pre-registered retrains: both failed, nothing promoted
+
+- **The world:** trace-driven (`client/rl_agent/world_w11.py`). The old
+  simulator had THREAT >= 0.5 on 90% of ticks against 3.3% in real
+  traces.
+- **Attempt 1** (`evaluation/RETRAIN_W11_RESULTS.md`): the policy couldn't
+  learn the rekey at the age cap (due states are 0.12% of training).
+- **Attempt 2** (`evaluation/RETRAIN_W11B_RESULTS.md`): with the cap as a
+  timer, it placed the 768 -> 1024 switch at 0.485–0.515 against +/-0.01
+  gates. More training made it worse.
+
+The shipped policy is unchanged.
+
+### 5. Step 0: is there a learning problem at all?
+
+The retrains failed because the training world gave actions no
+consequences, so the only thing to learn was a threshold. Step 0 asked
+whether a real decision exists before building again.
+
+**0a. Deliverability** (`evaluation/STEP0A_DELIVERABILITY.md`): ML-KEM-1024's
+2 s campus stall is a TCP path-MTU black hole.
+- The path MTU is 1438 B, with no ICMP coming back.
+- 64/64 1024 ClientHellos lost their 1448 B head segment, re-sent at
+  MSS 1200 after a median 1.98 s by macOS black-hole detection.
+- 0/128 at 512 or 768 lost anything.
+- Fix: MSS clamp 1200 on the handshake socket (Member 2's server). This is
+  engineering, not something to learn.
+
+**0b. What a switch costs** (`evaluation/PREREGISTRATION_switch_cost.md`):
+- **Testbed:** two containers on one kernel (one clock), Member 2's
+  server image built unmodified, the product's exact `rotate_psk`
+  command, netem RTT and loss, a 100 Hz echo through the tunnel, and a
+  server-side pcap.
+- **Predictions, read from the code before measuring:**
+  - no traffic gap;
+  - the new PSK protects only from WireGuard's *next* handshake, 0–120 s
+    later, because `rotate_psk` never forces one;
+  - a PSK-mismatch window costs about 5 s of protection, not traffic.
+- **Results** (`evaluation/STEP0B_SWITCH_COST.md`): **all three predictions
+  hold** on 1,250 switches, with 0 failures.
+  - **P1, no traffic gap:** median excess within ±1.3 ms at every RTT.
+  - **P2, protection only from WireGuard's next handshake:** mean 63 s, up
+    to 120 s (KS p = 0.89).
+  - **P3, the mismatch window:** costs 5.0 s of protection and no traffic
+    (20/20).
+  - **Handshake time is identical at 512, 768 and 1024.**
+  - **Forcing a WireGuard handshake** (phase E) protects within one RTT,
+    for a pause of about 2 RTTs.
+  - **The real-path confirmation aborted:** the Mac's network blocks
+    WireGuard UDP (evidence in the deviations log). Not done yet.
+
+**0c. Headroom** (`evaluation/STEP0C_HEADROOM.md`): an exact clairvoyant
+optimum (dynamic programme, checked equal to brute force) against tuned
+threshold and CUSUM rules.
+- **"Always ML-KEM-1024" is within 1–4% of the clairvoyant** at every
+  handshake weight (10^-2 to 10^4) and every protection latency (0, 60,
+  120 s). The bar was 10%.
+- 1024 costs +1.4% handshake time and +864 B, once an hour.
+- Switching rules are 25–60 times worse at small weights: they pay for
+  detection.
+- **Verdict: a learned KEM policy is not justified.** Per the Week 11
+  prompt, steps 1–5 were not built for this decision.
+- **A correction is logged:** the pre-registration's claim about
+  prevalence was partly wrong. At realistic prevalence the gap reaches
+  about 13%, but only from 1024's hourly bytes, and never over a decade.
+
+### 6. Proposal (`evaluation/RL_NEXT_JOB_PROPOSAL.md`, for the team)
+
+- **Revisit D-A:** default to ML-KEM-1024 once the MSS clamp ships.
+- **Candidate jobs for the agent,** each needing its own step 0 test:
+  1. connection-path selection;
+  2. a costly response to a suspected relay (the theory, CUSUM's
+     optimality, predicts little headroom);
+  3. fleet rekey budgeting (an optimisation, not RL).
+- **Report the KEM result as a finding:** it is a rigorous negative
+  result, not a failure to hide.
+
+### 7. The step-down job (`evaluation/STEPDOWN_K2_RESULTS.md`)
+
+With D-A at 1024, the agent's candidate job became when to step down to
+768 (deliverability) and when it must not (downgrade attack).
+Pre-registered: `PREREGISTRATION_stepdown_k2.md`.
+
+**Testbed** (client → router → server, a real PMTU black hole, 1,170
+handshakes):
+- **No clamp, no client black-hole detection:** 1024 fails outright
+  (0/20, 10.3 s).
+- **No clamp, with detection:** 1024 stalls 6.4 s.
+- **Both directions holed:** every level fails.
+- **With the MSS clamp, every level passes everywhere** (360/360).
+- **WireGuard's default tunnel MTU 1420** silently drops 1392 B packets
+  on a 1438 B path; 1358 fixes it.
+- **6 of 7 predictions hold.** K6 failed on a badly chosen median
+  statistic (reported).
+
+**Headroom:**
+- The frozen rule said "yes". That was entirely because my rule set
+  lacked "connect at 768" (k = 0), the policy C1 chose.
+- With it added (post-hoc, both reported): **no learnable headroom in
+  any of 24 settings** (max gap 16.9 vs 60).
+- **The step-down choice is a team preference** (the cost of an outage
+  second against an exposure second), not a learning problem.
+- **Recommendation:** never step down automatically once the clamp
+  ships; fail closed and alert under path evidence.
+
+**Steps 1–5 for this job: recommended not to build.** That is the user's
+decision.
+
+**Where a learner would have real headroom: path selection**, direct UDP
+or relay per network. Tonight's droplet run found a network that blocks
+WireGuard UDP while TCP 443 works. Next step: first-connect recordings
+from more networks, then step 0 for that job.
+
+### Branch state
+
+- `feat/week11-member3`: Python 168/168 and Rust 102/102 pass.
+- The parked Rust D-B wiring and Rust key-age timer were reverted here;
+  both are kept on `wip/week11-db-wiring` for Member 1.
+- No ONNX or contract artifact changed after `06bf89c`.
+
+### What teammates need
+
+- **Member 2:**
+  - the MSS clamp (`TCP_MAXSEG` 1200 on the handshake listener),
+    validated in emulation: it removes every handshake black hole, in
+    both directions, at every level;
+  - the server's `wg0` MTU (and the client's tunnel MTU, Member 1): 1420
+    black-holes 1392 B packets on a 1438 B path, and 1358 passes;
+  - check the WireGuard interface MTU on black-hole networks (unmeasured);
+  - held-out re-recording received and replayed: it passes. The hotspot's
+    MitM margin is thin (0.492), so a few more 4G sessions would firm it up.
+- **Member 1:**
+  - sign-off on D-B, or drop it together with the KEM job;
+  - optional client-side MSS clamp in `core/src/protocol/transport.rs`;
+  - **`rotate_psk` (step 0b, P2 holds):** every rekey or escalation
+    protects traffic only from WireGuard's next handshake, 63 s later on
+    average and up to 2 min.
+    - Suggested fix: force the handshake right after the PSK change (phase
+      E: protected within one RTT, a pause of about 2 RTTs), at least on
+      escalation.
+- **Rimsha:**
+  - `desktop/src/demo.ts:52` still lights the badge at `threat > 0.7`; the
+    client now uses `>= 0.5`;
+  - no policy artifact swap this week;
+  - if D-A changes to 1024, the dashboard's "expected level" changes too.
+- **Team decisions:**
+  - D-A (768 vs 1024 default);
+  - which candidate job, if any, the agent takes next.
+
+### Deliberately not done
+
+- Steps 1–5 of the revised Week 11 plan for the KEM decision: step 0c
+  showed no headroom.
+- The real-path (droplet) confirmation of step 0b: approved, but it
+  aborted by its own check because the Mac's network blocks WireGuard
+  UDP. Re-run on another network or through `wg-relay`.
+- The Member 2 red-team: there is no new policy to attack.
+
+
 ## Week 11 (Member 2 track, 2026-11-30): deployment automation, versioned spec, integration
 
 Member 2 is also the **integration lead** this week. Member 2's Windows

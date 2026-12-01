@@ -7,13 +7,21 @@ Pre-registration: `evaluation/PREREGISTRATION_threat_fp_2.md` (frozen
 consecutive elevated ticks. Targets: ≤ 1% elevated, ≤ 0.5% at ≥ 0.99, 0
 onsets.
 
-## Verdict so far
+## Verdict
 
-**On the tuning set, every benign Windows session meets every target and
-every detection floor holds.** That is the data the change was designed
-on, so it shows the four causes are removed, not that the targets hold on
-new networks. The held-out verdict needs Member 2's Windows re-recording
-(§ Held-out); the Mac held-out run is reported below.
+**Held out: met.** On Member 2's held-out Windows re-recording (recorded
+after the freeze with the v3 recorder, and run through the frozen analysis
+unchanged), both benign sessions meet every target and every detection
+floor holds.
+- **Benign:** 0 of 720 ticks elevated. The Week 10 detector, replayed on the
+  same ticks, elevates 15.3% (eduroam) and 55.3% (hotspot).
+- **Attacks:** the scan was caught on its first tick and the upload on its
+  last.
+- **The margins are thin; § Held-out lists them.**
+
+The tuning-set results below show that the four causes are removed. The
+held-out results show that the targets hold on new recordings from the
+same laptop and networks.
 
 ## Tuning set: benign sessions
 
@@ -66,9 +74,62 @@ fires on benign bursts).
 
 ## Held-out
 
-1. **Member 2, Windows (primary): not recorded yet.** Needs the v3 recorder
-   from this commit (`tcp_segments_sent` per tick), same protocol as their
-   first run: 30 min hotspot, 30 min eduroam, then scan + upload.
+1. **Member 2, Windows (primary): passes.**
+
+   **Data:** `evaluation/raw/member2/*-heldout.jsonl` (commit `1fc6852`).
+   The header is v3, every tick logs `tcp_segments_sent`, and the
+   recordings started at 12:28:57Z, 12:59:22Z and 15:31:10Z. The freeze was
+   11:30:54Z.
+
+   **How it was replayed:** `attribute_threat.py`, per section 7. Two
+   checks:
+   - the replay at the frozen commit `35d8601` and at this branch's HEAD
+     gave byte-identical JSON (the detector edits since then don't touch
+     THREAT);
+   - the extra columns come from `evaluation/analysis/heldout_w11_readout.py`
+     (output in `evaluation/results/heldout_w11_readout.json`), which
+     imports the frozen script and changes nothing.
+
+   **A label to read carefully:** on v3 traces, `attribute_threat.py`'s
+   "before (logged)" column is the live **Week 11** Rust client. The Week
+   10 column below is the read-out's replay of `397d973`.
+
+   | session (ticks) | Week 10 replay: elevated / ≥0.99 / onsets/h | **Week 11**: elevated / ≥0.99 / onsets/h | Week 11 max THREAT (layer) | Rust–Python parity |
+   |---|---|---|---|---|
+   | eduroam, 30 min (360) | 15.3% / 6.4% / 16 (retransmission 29, layer1 26) | **0.0% / 0.0% / 0** | 0.400 (layer1, at its cap) | 356/360 exact, max diff 0.036 ¹ |
+   | Jazz 4G hotspot, 30 min (360) | 55.3% / 16.9% / 62 (mitm 98, retransmission 79, layer1 22) | **0.0% / 0.0% / 0** | **0.492 (mitm_latency)** | 360/360 exact |
+   | targets | | ≤ 1% / ≤ 0.5% / 0 | | |
+
+   ¹ Ticks 2–3 and 50–51: the replay's stand-in for the unlogged warm-up
+   sample (note a), and Layer 1 becoming ready on that baseline. All are
+   below 0.04.
+
+   **Attack session:**
+
+   | floor | result |
+   |---|---|
+   | scan elevated on its first tick, credited to `port_scan` | **met**: tick 12 (13:00:22, the scan's first tick), 41 ports / 40 failed, `port_scan` 0.952 |
+   | upload elevated on ≥ 1 tick | **met**: ticks 38–40 (13:02:33–42), `exfiltration` 1.0 via the sustained path |
+   | other 68 ticks | max THREAT 0.367 (tick 13, the scan's tail; tick 37, the upload building up), never elevated |
+
+   **Weak points:**
+   - **The hotspot margin is 0.008.** That session was poor (median
+     latency 275 ms, 72/360 probes lost, a ~50 s outage), and
+     `mitm_latency` reached 0.492: ≥ 0.45 on 5 ticks, ≥ 0.4 on 16. A
+     somewhat worse 4G session could cross 0.5.
+   - **The upload was caught late.** It started at 13:02:15 and was first
+     elevated at 13:02:33, 18 s into a 20 s upload, so the floor (≥ 1
+     tick) is met only near the end. A 10 s upload at this rate would be
+     missed.
+   - **One laptop, two networks, one hour.** 0/720 benign ticks bounds the
+     per-tick false-alarm rate below about 0.4% (95%, rule of three) only
+     if ticks were independent. They aren't: consecutive ticks are
+     correlated, so the true bound is wider.
+   - **Member 2's own read-out agrees** (README, `1fc6852`). The numbers
+     above come from this independent replay, not from that read-out.
+
+   Nothing was tuned on these sessions. The detector is unchanged.
+
 2. **Member 3, Mac (secondary), 5 min** (shortened from 30, deviation 1):
    `evaluation/benign/mac-heldout-w11-5min.jsonl`, 60 ticks, v3 recorder.
    0 elevated ticks, max THREAT 0.353 (Layer 1, ready from tick 49), every
@@ -81,8 +142,13 @@ fires on benign bursts).
 
 ## Still open
 
-- `CONN_TYPE` reads "wired" on Windows (`Wi-Fi` has a hyphen;
-  `classify_connection_type` looks for `wifi`). Member 1 is fixing it.
+- `CONN_TYPE` on Windows: Member 1's fix (`0613a9c`, on `member1/main`)
+  is reported working on Member 2's laptop (`WifiOrUnknown` on Wi-Fi).
+  - Member 2's open note: the VirtualBox host-only adapter is named plain
+    `Ethernet`, so the name filter misses it.
+  - The v3 recorder writes `state[4] = 0.0` as a constant, so these traces
+    can't test it.
 - The `0.85 × THREAT` reward change: Member 2 signed off conditional on a
-  false-alarm fix. It needs a policy retrain; worth doing once the Windows
-  held-out run confirms the fix.
+  false-alarm fix. It needs a policy retrain; the Windows held-out run now
+  confirms the fix. Per Week 11 step 0c, though, retraining the KEM policy
+  has no headroom (`evaluation/STEP0C_HEADROOM.md`).

@@ -462,6 +462,12 @@ pub fn tick_features(
 
 pub const LAYER2_CPU_GATE: f64 = 0.70;
 pub const LAYER3_CPU_GATE: f64 = 0.40;
+/// Week 11: the combined `anomalous` flag is `threat_score >= this`, the
+/// evaluation's "elevated" line. Layer 1's capped score and MitM's persistent
+/// score no longer agree with their own per-tick flags, so "any ready layer
+/// flagged" lit the dashboard's badge on ~9% of benign Windows ticks. See
+/// `anomaly_detector.py` for the measurements.
+pub const ANOMALOUS_THREAT_THRESHOLD: f64 = 0.5;
 
 /// One tick's input to [`AnomalyCombiner::update`]. A plain struct stands
 /// in for Python's keyword arguments -- every field is a plain number (or
@@ -491,6 +497,8 @@ pub struct CombinerInput<'a> {
 /// is the per-layer breakdown (Week 10): which layer set `threat_score`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CombinedReading {
+    /// `threat_score >= ANOMALOUS_THREAT_THRESHOLD` (Week 11), not "any layer
+    /// flagged": per-layer flags stay in `layers`' sources as diagnostics.
     pub anomalous: bool,
     pub threat_score: f64,
     pub ready: bool,
@@ -606,8 +614,8 @@ impl AnomalyCombiner {
         let contributing = ran.iter();
         let ready_layers = contributing.iter().filter_map(|(_, r)| *r).filter(|r| r.ready);
         let threat_score =
-            ready_layers.clone().map(|r| r.threat_score).fold(0.0f64, f64::max);
-        let anomalous = ready_layers.clone().any(|r| r.anomalous);
+            ready_layers.map(|r| r.threat_score).fold(0.0f64, f64::max);
+        let anomalous = threat_score >= ANOMALOUS_THREAT_THRESHOLD;
 
         // Only ready layers are reported as counted (see `LayerScores`).
         let mut layers = ran;

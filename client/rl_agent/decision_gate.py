@@ -113,6 +113,16 @@ REASON_CONFIRMED = "challenger confirmed for the full streak"
 REASON_REKEY = "rekey requested and cooldown clear"
 REASON_REKEY_ESCALATED = "rekey requested; escalating to the policy's top-ranked KEM"
 REASON_REKEY_SUPPRESSED = "rekey suppressed, cooldown still running"
+REASON_KEY_AGE = "key reached the rotation cap; rekey at the algorithm in force"
+
+# Week 11 (Member 3), RESPONSE_SPEC.md R4: rotating the key at the age cap is
+# a rule the client enforces, not a decision the policy learns (retrain
+# attempt 1 couldn't learn a step at one exact value it sees 0.12% of the
+# time; evaluation/RETRAIN_W11_RESULTS.md). Same idea as WireGuard's own
+# rekey timer. The caller passes `key_due` (TIME_SINCE_REKEY at the cap); a
+# due key rekeys at the algorithm in force, before the policy is consulted,
+# subject to the same cooldown, so a server that keeps failing the rekey isn't
+# retried every tick.
 
 
 @dataclass
@@ -146,14 +156,25 @@ class DecisionGate:
     _streak: int = field(default=0, init=False)
     _rekey_blocked_for: int = field(default=0, init=False)
 
-    def update(self, probs) -> Decision:
+    def update(self, probs, key_due: bool = False) -> Decision:
         """Feed one tick of policy output. `probs` is the softmax over the
         ONNX logits — softmax rather than raw logits because the margin test
         is a probability-mass comparison, and the consumer already needs a
         softmax for nothing else, so this is the one place it is required.
+
+        `key_due` (Week 11): the key has reached the rotation cap. The key is
+        then rotated at the algorithm in force, whatever the policy says. The
+        tick also breaks any challenger streak, the same as a policy rekey.
         """
         if self._rekey_blocked_for > 0:
             self._rekey_blocked_for -= 1
+
+        if key_due:
+            self._candidate, self._streak = -1, 0
+            if self._rekey_blocked_for == 0:
+                self._rekey_blocked_for = self.rekey_cooldown_ticks
+                return Decision(self.in_force, False, True, REASON_KEY_AGE)
+            return Decision(self.in_force, False, False, REASON_REKEY_SUPPRESSED)
 
         top = max(range(len(probs)), key=lambda i: probs[i])
 
