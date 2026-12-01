@@ -6,9 +6,27 @@ built that way, what broke and got fixed, and what's still missing.
 Everything here describes code that actually runs; nothing is aspirational
 unless explicitly marked as such under "Not Built Yet."
 
+> **Status as of Week 12 (2026-12-01).** Sections 2–5 and 8 are the
+> Phase 1–2 hand-off and are kept as history. Sections 1, 6, 7, 10 and 11
+> are updated for the final agent. `PROGRESS.md` has the week-by-week
+> detail, and `evaluation/CRYPTOPERIOD_RESULTS.md` has the final results.
+
 ---
 
 ## 1. Executive Summary
+
+**Where it ended up (Week 12).** The VPN runs a hybrid X25519 +
+**ML-KEM-1024** handshake, authenticated with ML-DSA-65, as the PSK of a
+WireGuard tunnel. The Rust client (`vpn_core` in a Tauri app) talks to
+Member 2's server. The RL agent ships as a 4,932-parameter ONNX policy
+behind a decision gate. **Its job is to decide when to rotate the
+post-quantum key**, every 5 s, from the 7-dim live state, with the
+three-layer anomaly detector feeding THREAT. On 100 held-out 4 h
+sessions it is 7.5× better than the Week 3 policy and statistically tied
+with a tuned fixed rotation interval (Section 6, "How the story ended").
+
+The rest of this section is the original Phase 1–2 summary.
+
 
 The project is `RL-PQC-VPN`: a VPN that (a) replaces classical key exchange
 with a hybrid post-quantum handshake, and (b) uses a reinforcement learning
@@ -415,50 +433,129 @@ training curriculum that oversamples the narrow high-need region — not
 something to paper over by picking a longer run because it happened to
 look better on one random seed.
 
+### How the story ended (Weeks 3–12)
+
+The two bugs above were the first of several lessons about reward design.
+The full arc, in order:
+
+1. **Week 2 invented a CPU cost.** The reward charged ML-KEM-1024 for CPU
+   (0.5 / 1.0 / 2.0 per level). The resulting Week 3 policy picked
+   ML-KEM-512 on every live tick, even at THREAT = 1.0, and nothing
+   enforced the 1 h key cap in the Rust client. In the Week 12 replay it
+   kept one key for up to 240 min.
+2. **Week 11 measured the costs instead of assuming them.**
+   - A handshake takes 3 RTT + about 13 ms at every level.
+   - 1024 adds 864 B.
+   - "Always 1024" is within 1–4% of the clairvoyant optimum.
+
+   So choosing the level is not a learning problem. Two pre-registered
+   retrains on that decision failed, and a step-0 headroom test explained
+   why: there was nothing left to learn.
+3. **Week 12 gave the agent a decision with a real trade-off: when to
+   rotate the key.** Rotating limits how much traffic one recovered key
+   exposes, and each rotation costs a handshake. The level is fixed at
+   ML-KEM-1024, and the agent learns the cryptoperiod.
+   - **The world:** a cost model built on recorded traces from two
+     laptops.
+   - **The hazard:** follows the true relay status, not THREAT.
+   - **Training:** PPO with a critic that sees hidden simulator facts and
+     never ships.
+4. **The traps were in the data, not in PPO:**
+   - the CPU level identified which laptop a trace came from, and the
+     agent learned that;
+   - THREAT ≥ 0.5 means a relay only 31% of the time;
+   - the 5 s upload rate hurts timing decisions.
+
+   Each was found and fixed before the held-out run.
+
+**The result (pre-registered, 100 held-out 4 h episodes):**
+
+| policy | cost/h | worst key age | ML-KEM-1024 |
+|---|---|---|---|
+| Week 3 policy | 109.6 | 240 min | never |
+| best fixed interval (10 min) | 14.50 | 14 min | always |
+| **RL agent** | **14.64** | **18.6 min** | **always** |
+| clairvoyant | 8.16 | | |
+
+- **It ties the tuned rule.** RL − best fixed = +0.14 [−0.24, +0.56]. It
+  needs fewer handshakes to do so (4.7 vs 6.1 per hour).
+- **What it learned, with no rule telling it:**
+  - threat shortens a key's life from 14.1 to 9.5 min;
+  - cellular from 15.4 to 12.8 min (wired);
+  - a high THREAT during a big upload counts less (that is usually
+    exfiltration, which a new key can't stop);
+  - CPU and RAM barely matter.
+- **It failed two pre-registered gates:**
+  - network type moved the period by −0.19 against a −0.2 bar;
+  - it does not beat the best fixed rule.
+- **It shipped anyway**, as a logged product decision: it is better on
+  every axis than what shipped before.
+- **The claim stays what the gates support:** it ties a tuned rule.
+
+**Why it can't beat the rule yet.** The remaining gap is knowledge the
+7-dim state doesn't carry: when WireGuard actually adopts a new key
+(0–120 s later), when the next upload burst comes, and when a handshake
+will fail. Near the optimum the cost is also flat (30% off costs about
+4%). The fixes are contract changes:
+- force a WireGuard handshake after each rotation;
+- add "bytes since last rekey" and "time since WireGuard's last
+  handshake" to the state;
+- give the agent path selection as its next job.
+
 ---
 
 ## 7. Live Demo Walkthrough (`demo.py`)
 
-Run with:
+Rewritten in Week 12 for the cryptoperiod agent. Run with:
 
 ```bash
 source venv/bin/activate
 python demo.py
 ```
 
-**What's genuinely live, computed fresh every run:**
-- The Layer 1 Z-score anomaly check (25 calibration samples, then one
-  deliberately spiked sample — the detector actually reacts, it's not a
-  hardcoded "anomalous=True").
-- The agent's forward pass (real neural network inference).
-- The full cryptographic handshake — real key generation, encapsulation,
-  decapsulation, timed as it happens, with an assertion that both sides
-  land on the identical shared secret.
-- Network latency (an actual ICMP ping).
+It loads `client/rl_agent/models/ppo_vpn_agent.onnx`, the same file the
+Rust client runs, and reads it the same way (argmax over the 4 contract
+logits).
 
-**What's staged, and clearly printed as `[STAGED]`:** CPU load, RAM
-available, connection type, and session age, per scenario. Two reasons:
-(1) a short demo can't actually hop onto a cellular network or run a
-45-minute session live, and (2) as explained in Section 6, the ML-KEM-768
-decision boundary is sensitive enough to real CPU noise that staging it
-makes the outcome reproducible instead of leaving it to chance.
+**What's live, every run:**
+- the anomaly combiner: the Layer 1 Z-score always on, and the Layer 2
+  signatures gated by this laptop's real CPU;
+- the latency ping;
+- the agent's inference;
+- a real hybrid X25519 + ML-KEM-1024 handshake, timed, with both sides
+  checked to reach the same secret.
 
-**The four scenarios, verified stable under ±0.15 CPU / ±0.1 RAM jitter
-before being wired in:**
+**What's staged, printed as `[STAGED]`:** CPU, RAM, upload, connection
+type and key age. A demo can't switch to cellular or wait an hour for a
+key to age. THREAT is staged in one scenario only.
 
-1. **Idle laptop, fresh session, trusted wifi** → agent picks
-   **ML-KEM-512** (nothing warrants more).
-2. **Cellular, 45 minutes into the session, calm traffic** → agent
-   escalates to **ML-KEM-768**.
-3. **Cellular + anomalous traffic spike** (Layer 1 fires live) → agent
-   triggers an **immediate rekey**, then runs a fresh handshake.
-4. **Post-rekey, session fresh again** → agent drops back to
-   **ML-KEM-512** — showing it's not a one-way ratchet, it actually
-   responds to the state resetting.
+For each scenario it prints the agent's decision now and **the key
+lifetime the agent picks under those conditions**: the first key age at
+which it says "rotate". The values below are from a run on 2026-12-01:
 
-Also demos ML-DSA-65 server authentication standalone, including a check
-that a forged/substituted public key is correctly rejected — the MitM
-defense actually working, not just asserted.
+| scenario | lifetime | decision |
+|---|---|---|
+| connect, wired, calm | 15.6 min | keep (1024) |
+| cellular, calm | 13.1 min | keep |
+| Wi-Fi, calm | 14.2 min | (summary only) |
+| Wi-Fi + traffic spike (Layer 1 fires live, THREAT 0.40) | 12.8 min | keep |
+| Wi-Fi + port scan (Layer 2 fires live, THREAT 0.67) | 11.5 min | keep |
+| Wi-Fi, key 12 min old, THREAT 1.0 | 9.6 min | **rotate now** |
+| Wi-Fi, CPU 0.9, RAM 0.2 | 12.9 min | keep |
+| key at the 1 h cap | – | **rotate now** |
+
+Every scenario ranks ML-KEM-1024 first.
+
+**Two honest notes if asked:**
+- **A busy CPU shortens the key's life a little** (14.2 → 12.9 min). That
+  is within the pre-registered ±0.2 bar (measured −0.13 on held-out data),
+  but it isn't zero.
+- **A port scan also shortens the key's life slightly,** although a new
+  key does nothing against a scan. The agent only sees THREAT, and THREAT
+  doesn't say which detector fired.
+
+The demo also shows ML-DSA-65 server authentication, including a forged
+public key being rejected.
 
 ---
 
@@ -530,28 +627,46 @@ is corrected to match):
 ## 10. Anticipated Questions
 
 **"Is the RL agent actually good?"**
-Not evaluated yet. What's proven: the pipeline works end-to-end (state →
-decision → real crypto), and the decision-making is genuinely
-state-dependent with a verified-correct reward design (Section 6). What's
-not proven: that it outperforms a static or rule-based baseline — that's
-the next milestone, and the proposal itself scopes it as a later
-deliverable.
+It is as good as a carefully tuned fixed rotation interval, not better:
+14.64 vs 14.50 cost/h, a statistical tie. It is 7.5× better than the
+policy it replaced. It learned the right responses from data:
+- shorter keys under threat and on public networks;
+- CPU and RAM barely matter.
+
+It failed two of our pre-registered gates, and we report that. It needs
+fewer handshakes than the rule to reach the same cost.
+
+**"Then why use RL instead of the rule?"**
+- **The rule had to be tuned by hand on the same data.** The agent
+  learned the schedule, and its sensitivity to threat and network type,
+  on its own.
+- **Its weakness is information, not the method.** Once the state carries
+  bytes since the last rekey and WireGuard's handshake time, the agent
+  can use them. A fixed interval can't.
+- **The new key-age timer is a safety net.** It caps any key at 1 hour
+  whatever the policy says.
+
+**"Why don't you choose the ML-KEM level any more?"**
+Because we measured it, in Week 11:
+- the same handshake time at every level;
+- 1024 costs 864 extra bytes;
+- always using 1024 is within 1–4% of the optimum.
+
+A learned choice there has nothing to gain. The old policy chose 512
+because the Week 2 reward invented a CPU cost.
 
 **"Why does the demo stage some inputs?"**
-Two honest reasons, both explained in Section 7: some conditions (cellular
-network, a 45-minute session) can't be reproduced live in a short demo,
-and the ML-KEM-768 decision boundary is currently sensitive to background
-CPU load in a way that would make the outcome nondeterministic if left
-live. Staging those specific inputs makes the demo reproducible; everything
-else (the anomaly detector, the agent's inference, the crypto handshake) is
-computed fresh every run.
+A short demo can't move to cellular or wait an hour for a key to age.
+The detectors, the agent's inference and the handshake are all live
+(Section 7).
 
 **"What would you do next?"**
-In priority order: (1) more training / better exploration to widen the
-ML-KEM-768 and ML-KEM-1024 decision margins, (2) WireGuard PSK injection
-to get a real tunnel running end-to-end, (3) Layers 2/3 of anomaly
-detection, (4) baseline evaluation now that there's something to compare
-against.
+1. Force a WireGuard handshake right after each rotation, which removes
+   the 0–120 s adoption lag.
+2. Add "bytes since last rekey" and "time since WireGuard's last
+   handshake" to the state.
+3. Path selection (direct UDP or relay) as the agent's next job. We
+   already found a network that blocks WireGuard UDP.
 
 **"Did everything just work first try?"**
 No — and that's worth saying plainly rather than smoothing over. A broken
@@ -568,7 +683,11 @@ by actually running and querying the code, not by inspection.
 ```bash
 source venv/bin/activate
 pip install -r requirements.txt   # liboqs-python must be built separately, see file comment
-pytest tests/ -v                  # 19/19
-python demo.py                    # live end-to-end walkthrough
-python -m client.rl_agent.train   # retrain the PPO agent from scratch
+pytest tests/ -v                  # 188/188 (Week 12)
+cargo test --workspace            # vpn_core, server, desktop
+python demo.py                    # live end-to-end walkthrough (Week 12 agent)
+python -m client.rl_agent.train_cryptoperiod --seed 1 --steps 30000000 --ent 0.01 \
+    --lr-decay --n-steps 4096 --batch 4096 --tag final    # the shipped final_s1, ~43 min
+python -m client.rl_agent.evaluate_cryptoperiod \
+    client/rl_agent/models/runs/final_s1/best_model.zip   # held-out gates and baselines
 ```

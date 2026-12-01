@@ -1,7 +1,8 @@
 # client/rl_agent/cryptoperiod_export.py
 """
 How a keep/rotate cryptoperiod model becomes the frozen 4-logit ONNX
-contract, should one ever pass its gates (Week 12: it did not,
+contract. Week 12: final_s1 failed two gates and was shipped anyway as a
+logged deviation (evaluation/PREREGISTRATION_cryptoperiod.md section 8;
 evaluation/CRYPTOPERIOD_RESULTS.md).
 
 `contract_head` rewrites the trained 2-output head into the contract's
