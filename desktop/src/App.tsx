@@ -35,6 +35,8 @@ const LEVEL_NOTE: Record<string, string> = {
 const STATE_NAMES = ["CPU", "RAM free", "Latency", "Upload", "Link", "Key age", "Threat"];
 /** WireGuard re-handshakes about every 2 min; core re-keys after 180 s
  *  without one (core::session::DEAD_TUNNEL_AFTER). */
+// `core::anomaly::ANOMALOUS_THREAT_THRESHOLD`: the badge and THREAT "elevated".
+const THREAT_ELEVATED = 0.5;
 const WG_STALE_S = 150;
 const WG_DEAD_S = 180;
 const HISTORY = 60;
@@ -425,7 +427,7 @@ function AlgorithmCard({ tick }: { tick: TickView }) {
 }
 
 function ThreatCard({ tick, history }: { tick: TickView; history: Point[] }) {
-  const tone = tick.threat >= 0.7 ? "bad" : tick.threat >= 0.3 ? "warn" : "ok";
+  const tone = tick.threat >= THREAT_ELEVATED ? "bad" : tick.threat >= 0.3 ? "warn" : "ok";
   return (
     <section className="card">
       <div className="card__head">
@@ -472,7 +474,7 @@ function Sparkline({ points }: { points: Point[] }) {
   const area = `${line} L${xy[xy.length - 1][0].toFixed(1)},${h} L${xy[0][0].toFixed(1)},${h} Z`;
   return (
     <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="threat, last 5 minutes">
-      <line x1="0" x2={w} y1={h - 2 - 0.7 * (h - 4)} y2={h - 2 - 0.7 * (h - 4)} className="spark__limit" />
+      <line x1="0" x2={w} y1={h - 2 - THREAT_ELEVATED * (h - 4)} y2={h - 2 - THREAT_ELEVATED * (h - 4)} className="spark__limit" />
       <path d={area} className="spark__area" />
       <path d={line} className="spark__line" />
       {points.map((p, i) =>

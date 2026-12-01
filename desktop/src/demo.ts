@@ -49,7 +49,7 @@ function tickAt(n: number): TickView {
     keys_changed: renegotiated || rekeyed,
     state: [0.31, 0.42, 0.18, 0.05, 0.5, keyAge / 3600, threat],
     threat,
-    anomalous: threat > 0.7,
+    anomalous: threat >= 0.5, // core::anomaly::ANOMALOUS_THREAT_THRESHOLD
     layer1_ready: n >= 3,
     layer2_active: true,
     layer3_active: n % 7 !== 0,
