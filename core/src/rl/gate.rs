@@ -45,6 +45,7 @@ pub const REASON_REKEY: &str = "rekey requested and cooldown clear";
 pub const REASON_REKEY_ESCALATED: &str =
     "rekey requested; escalating to the policy's top-ranked KEM";
 pub const REASON_REKEY_SUPPRESSED: &str = "rekey suppressed, cooldown still running";
+pub const REASON_KEY_AGE: &str = "key reached the rotation cap; rekey at the algorithm in force";
 
 /// One of the policy's four outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,8 +183,27 @@ impl DecisionGate {
 
     /// Feed one tick of policy output: the softmax over the ONNX logits
     /// (see [`softmax`]).
-    pub fn update(&mut self, probs: &[f32; ACTION_COUNT]) -> Decision {
+    ///
+    /// `key_due`: the key has reached the rotation cap (`TIME_SINCE_REKEY`
+    /// = 1.0, 3600 s; RESPONSE_SPEC R4). The key is then rotated at the
+    /// algorithm in force whatever the policy says, never escalated, subject
+    /// to the same cooldown so a server that keeps failing the rekey is not
+    /// retried every tick, and the tick breaks any challenger streak. Same
+    /// idea as WireGuard's own rekey timer: a safety net under the policy,
+    /// which the Week 12 agent rotates well inside of (worst case 18.6 min on
+    /// held-out traces, `evaluation/CRYPTOPERIOD_RESULTS.md`).
+    pub fn update(&mut self, probs: &[f32; ACTION_COUNT], key_due: bool) -> Decision {
         self.rekey_blocked_for = self.rekey_blocked_for.saturating_sub(1);
+
+        if key_due {
+            self.candidate = None;
+            self.streak = 0;
+            if self.rekey_blocked_for == 0 {
+                self.rekey_blocked_for = self.rekey_cooldown_ticks;
+                return self.decision(false, true, REASON_KEY_AGE);
+            }
+            return self.decision(false, false, REASON_REKEY_SUPPRESSED);
+        }
 
         let top = argmax(probs, 0..ACTION_COUNT);
         let in_force_idx = self.in_force.wire_code() as usize;
@@ -296,7 +316,8 @@ mod tests {
             let mut gate = DecisionGate::new(MlKemLevel::from_wire_code(initial).unwrap());
 
             for (i, tick) in case["ticks"].as_array().unwrap().iter().enumerate() {
-                let d = gate.update(&probs(&tick["probs"]));
+                let key_due = tick["key_due"].as_bool().unwrap_or(false);
+                let d = gate.update(&probs(&tick["probs"]), key_due);
                 let want = &tick["expect"];
                 let at = format!("{name} tick {i}");
                 assert_eq!(d.in_force.wire_code() as u64, want["in_force"].as_u64().unwrap(), "{at}");
@@ -322,8 +343,8 @@ mod tests {
     fn rekey_cooldown_expires_after_the_full_cooldown() {
         let mut gate = DecisionGate::new(MlKemLevel::MlKem768);
         let rekey = [0.05, 0.10, 0.05, 0.80];
-        assert!(gate.update(&rekey).rekey);
-        let fired: Vec<bool> = (0..REKEY_COOLDOWN_TICKS).map(|_| gate.update(&rekey).rekey).collect();
+        assert!(gate.update(&rekey, false).rekey);
+        let fired: Vec<bool> = (0..REKEY_COOLDOWN_TICKS).map(|_| gate.update(&rekey, false).rekey).collect();
         assert!(!fired[..fired.len() - 1].iter().any(|&f| f));
         assert!(fired[fired.len() - 1], "cooldown should expire after REKEY_COOLDOWN_TICKS");
     }
@@ -333,9 +354,25 @@ mod tests {
         let mut gate = DecisionGate::with_params(
             MlKemLevel::MlKem512, CONFIRM_TICKS, MIN_MARGIN, REKEY_COOLDOWN_TICKS, false,
         );
-        let d = gate.update(&[0.02, 0.10, 0.28, 0.60]);
+        let d = gate.update(&[0.02, 0.10, 0.28, 0.60], false);
         assert!(d.rekey);
         assert_eq!(d.in_force, MlKemLevel::MlKem512);
+    }
+
+    /// The timer's three properties, independent of the vector file: it
+    /// fires at the algorithm in force against a policy that wants another
+    /// one, and only once per cooldown.
+    #[test]
+    fn a_due_key_rekeys_at_the_algorithm_in_force_once_per_cooldown() {
+        let mut gate = DecisionGate::new(MlKemLevel::MlKem768);
+        let wants_1024 = [0.0, 0.05, 0.95, 0.0];
+        let d = gate.update(&wants_1024, true);
+        assert!(d.rekey && !d.change_algorithm);
+        assert_eq!(d.in_force, MlKemLevel::MlKem768, "the timer never escalates");
+        assert_eq!(d.reason, REASON_KEY_AGE);
+        let fired: Vec<bool> = (0..REKEY_COOLDOWN_TICKS).map(|_| gate.update(&wants_1024, true).rekey).collect();
+        assert!(!fired[..fired.len() - 1].iter().any(|&f| f));
+        assert!(fired[fired.len() - 1]);
     }
 
     #[test]

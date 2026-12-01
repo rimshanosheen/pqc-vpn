@@ -6,7 +6,7 @@
 //! this module stays free of I/O and is testable on fixed states.
 
 use crate::crypto::MlKemLevel;
-use crate::state::STATE_DIM;
+use crate::state::{STATE_DIM, TIME_SINCE_REKEY};
 
 use super::gate::{softmax, Decision, DecisionGate, PolicyAction, ACTION_COUNT, REKEY_ACTION_INDEX};
 use super::policy::{argmax, Policy, PolicyError};
@@ -90,12 +90,15 @@ impl Agent {
     }
 
     /// One tick: run the policy on `state` and debounce it through the gate.
+    /// A key at the rotation cap (`TIME_SINCE_REKEY` saturated at 1.0, i.e.
+    /// 3600 s) is rotated by the gate's timer whatever the policy says.
     pub fn step(&mut self, state: &[f32; STATE_DIM]) -> Result<AgentStep, PolicyError> {
         let logits = self.policy.logits(state)?;
         let probs = softmax(&logits);
         let raw_choice = PolicyAction::from_index(argmax(&logits, 0..ACTION_COUNT))
             .expect("argmax is always below ACTION_COUNT");
-        let decision = self.gate.update(&probs);
+        let key_due = state[TIME_SINCE_REKEY] >= 1.0;
+        let decision = self.gate.update(&probs, key_due);
         Ok(AgentStep {
             state: *state,
             logits,
@@ -125,15 +128,21 @@ pub fn best_kem(logits: &[f32; ACTION_COUNT]) -> MlKemLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rl::gate::{CONFIRM_TICKS, REASON_AGREES};
+    use crate::rl::gate::{CONFIRM_TICKS, REASON_AGREES, REASON_KEY_AGE, REASON_REKEY};
 
     fn policy() -> Policy {
         Policy::from_embedded().expect("embedded policy loads")
     }
 
-    // First vector in contracts/policy_test_vectors.json: the model picks
-    // ML-KEM-512 with a large margin (logits 25.3 / 6.9 / -18.9 / -27.0).
-    const LOW_NEED: [f32; STATE_DIM] = [0.625096, 0.897214, 0.775686, 0.225207, 0.300166, 0.873553, 0.005265];
+    // State order: CPU, RAM, LATENCY, UPLOAD, CONN_TYPE, TIME_SINCE_REKEY,
+    // THREAT (contracts/state_vector.json). A laptop on Wi-Fi with no threat.
+    // The Week 12 cryptoperiod agent keeps a fresh key at ML-KEM-1024 and
+    // rotates one at the hour cap, whatever else is going on
+    // (tests/test_phase12.py checks the same on 200 random states).
+    const FRESH_KEY: [f32; STATE_DIM] = [0.3, 0.6, 0.2, 0.002, 0.5, 0.0, 0.0];
+    const KEY_AT_CAP: [f32; STATE_DIM] = [0.3, 0.6, 0.2, 0.002, 0.5, 1.0, 0.0];
+    // Half an hour old: inside the cap, so only the policy can rotate it.
+    const KEY_30_MIN: [f32; STATE_DIM] = [0.3, 0.6, 0.2, 0.002, 0.5, 0.5, 0.0];
 
     #[test]
     fn action_from_decision_covers_all_three_cases() {
@@ -148,46 +157,71 @@ mod tests {
 
     #[test]
     fn connect_algorithm_comes_from_the_policy() {
-        let (agent, level) = Agent::for_connect(policy(), &LOW_NEED).unwrap();
-        assert_eq!(level, MlKemLevel::MlKem512);
-        assert_eq!(agent.in_force(), MlKemLevel::MlKem512);
+        // Decision D-A: the agent ranks ML-KEM-1024 first on every state.
+        for state in [&FRESH_KEY, &KEY_30_MIN, &KEY_AT_CAP] {
+            let (agent, level) = Agent::for_connect(policy(), state).unwrap();
+            assert_eq!(level, MlKemLevel::MlKem1024);
+            assert_eq!(agent.in_force(), MlKemLevel::MlKem1024);
+        }
     }
 
     #[test]
     fn steady_state_agrees_and_stays() {
-        let (mut agent, _) = Agent::for_connect(policy(), &LOW_NEED).unwrap();
-        let step = agent.step(&LOW_NEED).unwrap();
-        assert_eq!(step.raw_choice, PolicyAction::Kem(MlKemLevel::MlKem512));
+        let (mut agent, _) = Agent::for_connect(policy(), &FRESH_KEY).unwrap();
+        let step = agent.step(&FRESH_KEY).unwrap();
+        assert_eq!(step.raw_choice, PolicyAction::Kem(MlKemLevel::MlKem1024));
         assert_eq!(step.decision.reason, REASON_AGREES);
         assert_eq!(step.action, Action::Stay);
         assert!((step.probs.iter().sum::<f32>() - 1.0).abs() < 1e-5);
     }
 
-    /// A session wrongly running at 1024 on a state the policy clearly
-    /// wants 512 for: the gate holds for CONFIRM_TICKS-1 ticks, then the
-    /// agent asks for a renegotiation down to 512.
+    /// The agent's own decision: a key half an hour old, on Wi-Fi, is
+    /// rotated now, at 1024, and the cooldown stops it re-firing next tick.
+    #[test]
+    fn the_policy_rotates_an_old_key_once() {
+        let (mut agent, _) = Agent::for_connect(policy(), &FRESH_KEY).unwrap();
+        let step = agent.step(&KEY_30_MIN).unwrap();
+        assert_eq!(step.raw_choice, PolicyAction::RekeyNow);
+        assert_eq!(step.decision.reason, REASON_REKEY);
+        assert_eq!(step.action, Action::Rekey(MlKemLevel::MlKem1024));
+        assert_eq!(agent.step(&KEY_30_MIN).unwrap().action, Action::Stay);
+    }
+
+    /// The safety net: a key at the cap is rotated by the timer, at the
+    /// algorithm in force, whatever the policy would do.
+    #[test]
+    fn a_key_at_the_cap_is_rotated_by_the_timer() {
+        let mut agent = Agent::new(policy(), MlKemLevel::MlKem768);
+        let step = agent.step(&KEY_AT_CAP).unwrap();
+        assert_eq!(step.decision.reason, REASON_KEY_AGE);
+        assert_eq!(step.action, Action::Rekey(MlKemLevel::MlKem768));
+    }
+
+    /// A session left at a weaker level (an old server, a fallback) on a
+    /// fresh key: the gate holds for CONFIRM_TICKS-1 ticks, then the agent
+    /// asks for a renegotiation up to 1024.
     #[test]
     fn a_confirmed_challenger_becomes_a_renegotiation() {
-        let mut agent = Agent::new(policy(), MlKemLevel::MlKem1024);
+        let mut agent = Agent::new(policy(), MlKemLevel::MlKem512);
         for _ in 1..CONFIRM_TICKS {
-            assert_eq!(agent.step(&LOW_NEED).unwrap().action, Action::Stay);
+            assert_eq!(agent.step(&FRESH_KEY).unwrap().action, Action::Stay);
         }
-        let step = agent.step(&LOW_NEED).unwrap();
-        assert_eq!(step.action, Action::Renegotiate(MlKemLevel::MlKem512));
-        assert_eq!(agent.in_force(), MlKemLevel::MlKem512);
+        let step = agent.step(&FRESH_KEY).unwrap();
+        assert_eq!(step.action, Action::Renegotiate(MlKemLevel::MlKem1024));
+        assert_eq!(agent.in_force(), MlKemLevel::MlKem1024);
     }
 
     #[test]
     fn a_failed_action_restores_the_real_algorithm() {
-        let mut agent = Agent::new(policy(), MlKemLevel::MlKem1024);
+        let mut agent = Agent::new(policy(), MlKemLevel::MlKem512);
         for _ in 0..CONFIRM_TICKS {
-            agent.step(&LOW_NEED).unwrap();
+            agent.step(&FRESH_KEY).unwrap();
         }
-        assert_eq!(agent.in_force(), MlKemLevel::MlKem512);
-        agent.action_failed(MlKemLevel::MlKem1024);
         assert_eq!(agent.in_force(), MlKemLevel::MlKem1024);
+        agent.action_failed(MlKemLevel::MlKem512);
+        assert_eq!(agent.in_force(), MlKemLevel::MlKem512);
         // The streak was cleared, so it takes a full confirm run again.
-        assert_eq!(agent.step(&LOW_NEED).unwrap().action, Action::Stay);
+        assert_eq!(agent.step(&FRESH_KEY).unwrap().action, Action::Stay);
     }
 
     #[test]

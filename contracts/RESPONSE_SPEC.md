@@ -6,6 +6,17 @@ measurements, not from the earlier write-ups. Status: **D-A and D-B chosen
 by Member 3 (2026-11-30); D-B changes the meaning of `state_vector.json`
 dimension 6 and still needs Member 1 and Member 2 to sign off.**
 
+> **Week 12 (Member 3, 2026-12-01):**
+> - **The shipped agent is the cryptoperiod agent.** It connects at
+>   ML-KEM-1024 on every state (D-A) and decides, every tick, whether to
+>   rotate the key. That replaces "rekey only at the age cap" (R4's MUST
+>   NOT, "the policy asking for a rekey at all").
+> - **The age cap is kept** as the gate's timer, now also in the Rust
+>   client.
+> - **Needs Members 1 and 2 to sign off.** See
+>   `evaluation/CRYPTOPERIOD_RESULTS.md`, including why it shipped despite
+>   missing two pre-registered gates.
+
 ## What the tunnel's cryptography actually protects
 
 - The PQC handshake derives a WireGuard preshared key:
@@ -57,7 +68,7 @@ dimension 6 and still needs Member 1 and Member 2 to sign off.**
 | R1 | No path evidence, any connection type, CPU, RAM, port-scan / exfiltration / retransmission / DNS / Layer 1 score | Keep ML-KEM-768 in force (D-A) | Change the algorithm; rekey before the age cap |
 | R2 | Path evidence appears | Escalate to ML-KEM-1024 through the confirmed path, within `CONFIRM_TICKS` (3 ticks, 15 s) of the path threat crossing 0.5 (the detector itself needs ~45 s of sustained jitter, `test_phase10.py`; step 5a derives the bound) | Escalate by repeated rekeys: a rekey-driven escalation re-arms every 60 s while the evidence lasts, against R4 |
 | R3 | Path evidence persists, then clears | Hold 1024 while it persists and for 10 min after it was last seen; implemented in the policy's input (`PathThreat`, `PATH_HOLD_TICKS` = 120), then return to 768 through the confirmed (3-tick) path | Downgrade on one quiet tick |
-| R4 | Key age reaches the 3600 s cap | Rekey at the level in force, enforced by the client's timer (decision gate `key_due`, as WireGuard's own rekey timer), not learned: retrain attempt 1 couldn't learn it (`evaluation/RETRAIN_W11_RESULTS.md`) | Escalate because of age; the policy asking for a rekey at all |
+| R4 | Key age reaches the 3600 s cap | Rekey at the level in force, enforced by the client's timer (decision gate `key_due`, as WireGuard's own rekey timer), not learned: retrain attempt 1 couldn't learn it (`evaluation/RETRAIN_W11_RESULTS.md`). **Week 12 amendment (pending Member 1 and 2 sign-off):** the timer is now in the Rust gate too; *before* the cap, the agent decides when to rotate (`evaluation/CRYPTOPERIOD_RESULTS.md`) | Escalate because of age |
 | R5 | Host signals (port scan, exfiltration, Layer 3 when live) | Show them: badge and event log (`anomalous` = THREAT ≥ 0.5) | Change the algorithm or rekey |
 | R6 | A 1024 handshake fails or stalls on this path | Finish at 768 and report it; retry no more than once per rekey interval | Loop retrying 1024, or drop the tunnel |
 

@@ -213,6 +213,17 @@ _GATE_SCENARIOS = [
     # them all and still carry the bug.
     ("an escalating rekey resets a challenger streak", 0,
      [_CHALLENGE_768, _CHALLENGE_768, _REKEY_PREFERRING_1024, _CHALLENGE_768]),
+    # Week 12: the key-age timer (RESPONSE_SPEC R4, decision_gate `key_due`),
+    # ported to the client. A tick is (probs, key_due); a bare probs list is
+    # key_due = False. The timer rekeys at the algorithm in force whatever
+    # the policy says, never escalates, waits out the cooldown when the rekey
+    # just ran, and breaks a challenger streak.
+    ("a due key rekeys at the algorithm in force, never escalating", 1,
+     [(_CHALLENGE_1024, True)]),
+    ("a due key waits out the rekey cooldown", 1,
+     [(_REKEY, False)] + [(_CHALLENGE_768, True)] * decision_gate.REKEY_COOLDOWN_TICKS),
+    ("a due key breaks a challenger streak", 0,
+     [_CHALLENGE_768, _CHALLENGE_768, (_CHALLENGE_768, True), _CHALLENGE_768]),
 ]
 
 
@@ -221,10 +232,12 @@ def build_decision_gate_vectors() -> dict:
     for name, initial, ticks in _GATE_SCENARIOS:
         gate = decision_gate.DecisionGate(in_force=initial)
         steps = []
-        for probs in ticks:
-            d = gate.update(probs)
+        for tick in ticks:
+            probs, key_due = tick if isinstance(tick, tuple) else (tick, False)
+            d = gate.update(probs, key_due=key_due)
             steps.append({
                 "probs": [round(float(x), 6) for x in probs],
+                "key_due": bool(key_due),
                 "expect": {
                     "in_force": d.in_force,
                     "in_force_name": d.in_force_name,
@@ -242,8 +255,9 @@ def build_decision_gate_vectors() -> dict:
         "purpose": (
             "Verify a port of the decision gate tick-for-tick. Feed each "
             "case's `probs` (softmax over the ONNX logits) to the gate in "
-            "order, starting from `initial_in_force`, and assert every "
-            "`expect` field after every tick (`reason` is one of the gate's "
+            "order, with each tick's `key_due` (the key reached the rotation "
+            "cap: TIME_SINCE_REKEY = 1.0), starting from `initial_in_force`, "
+            "and assert every `expect` field after every tick (`reason` is one of the gate's "
             "fixed strings, so a port can compare it exactly). The gate is stateful, so a "
             "case only means anything replayed in sequence from a fresh gate."
         ),

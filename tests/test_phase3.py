@@ -274,7 +274,10 @@ WEEK2_FLOORS = {
     "decisiveness": 0.60,
 }
 
-MODEL_ZIP = REPO_ROOT / "client" / "rl_agent" / "models" / "ppo_vpn_agent.zip"
+# These floors describe the Week 2/3 policy, trained on vpn_env's reward. It
+# was replaced in Week 12 by the cryptoperiod agent (tests/test_phase12.py)
+# and kept, unchanged, as a legacy artifact: the floors still check it.
+MODEL_ZIP = REPO_ROOT / "client" / "rl_agent" / "models" / "legacy" / "ppo_vpn_agent_week3.zip"
 
 
 @pytest.fixture(scope="module")

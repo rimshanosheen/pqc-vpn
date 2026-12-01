@@ -3726,16 +3726,177 @@ connections would help further but is not needed now.
   its SHA-256 with Member 1 before allowing it.
 - **First CI run on GitHub** after push.
 
+## Week 12 (Member 3 track, 2026-12-01): the RL agent times key rotation
+
+Pre-registered in `evaluation/PREREGISTRATION_cryptoperiod.md` (frozen
+before training, deviations logged in its section 8). Results:
+`evaluation/CRYPTOPERIOD_RESULTS.md`, raw numbers
+`evaluation/results/cryptoperiod_heldout.json`. Commit `5e7a248` on
+`feat/week12-member3`, merged with team `main` (`18d46c3`).
+
+### 1. The agent's new job
+
+Week 11 showed the ML-KEM level is not a trade-off: the same handshake
+time at every level, +864 B for 1024, and "always 1024" within 1–4% of
+the clairvoyant optimum. So the level is now fixed at **ML-KEM-1024**.
+
+Key rotation is a real trade-off. Each PSK comes from its own ML-KEM
+instance, so whoever recovers one key gets only the traffic sent under
+it. Rotating often shrinks that loss and costs handshakes. **Every 5 s
+the agent decides: keep the key, or rotate it now.** The inputs are the
+same 7-dim state; the factors are the ones NIST SP 800-57 Part 1 §5.3
+names for a cryptoperiod:
+- threat on the path (THREAT);
+- operating environment (CONN_TYPE);
+- volume (UPLOAD);
+- whether a rekey can complete (LATENCY);
+- key age (TIME_SINCE_REKEY).
+
+CPU and RAM should not matter: a handshake is about 13 ms of computing
+(STEP0B M1).
+
+**The training world** (`client/rl_agent/world_cryptoperiod.py`):
+- Recorded traces from the Mac and Member 2's Windows laptop, replayed
+  through the current detector, so THREAT is what the client computes.
+- Cost per tick = holding cost (hazard × exposure under the current key)
+  + a constant cost per handshake. Under constant conditions the optimum
+  is the square-root law.
+- The hazard follows the simulation's ground truth (is a relay really on
+  the path?), not THREAT. The agent must learn how far THREAT is
+  evidence.
+- Measured effects are included: WireGuard adopts a new PSK 0–120 s
+  later, the gate's cooldown, and failed handshakes.
+
+**Training:**
+- PPO with an asymmetric actor-critic. The actor is the shipped 7-input,
+  64×64 network (4,932 parameters). The critic also sees hidden facts
+  from the simulator and never ships.
+- The trained keep/rotate head is exported into the frozen 4-logit
+  contract (`cryptoperiod_export.py`). ML-KEM-1024 always ranks first, so
+  no Rust interface changed.
+
+### 2. Traps found on the way (they apply to any future agent here)
+
+- **CPU identifies the machine.** The Mac trace runs at CPU 0.43 against
+  about 0.07 for Windows, and has more traffic. A dev run learned "busy
+  CPU → rotate sooner" from that. Fixed by re-levelling CPU per augmented
+  variant.
+- **THREAT ≥ 0.5 means a relay only 31% of the time.** Exfiltration
+  fires THREAT on big uploads, and a new key does nothing against it.
+  Pricing THREAT directly would teach the agent to fight exfiltration
+  with rotation.
+- **The 5 s upload rate is useless for timing.** Rules that use it lose
+  4–30%. Only "bytes since the last rekey" helps, and that is a new state
+  input (a contract change).
+
+### 3. Held-out results (100 unseen episodes × 4 h)
+
+| policy | cost/h | rotations/h | worst key age | 1024 share |
+|---|---|---|---|---|
+| shipped Week 3 policy | 109.6 | 1.8 | **240 min** | 0.000 |
+| fixed 60 min (R4 as written) | 41.6 | 0.8 | 63 min | 1.000 |
+| best fixed (10 min) | 14.50 | 6.1 | 14 min | 1.000 |
+| per network type | 14.73 | 5.9 | 22 min | 1.000 |
+| square-root rule | 14.42 | 5.9 | 45 min | 1.000 |
+| **RL agent (`final_s1`)** | **14.64** | **4.7** | **18.6 min** | **1.000** |
+| clairvoyant | 8.16 | | | |
+
+- **7.5× cheaper than the Week 3 policy.** That policy connected at
+  ML-KEM-512 and let some sessions run 4 h on one key.
+- **Statistically tied with the tuned rules.** RL − best fixed = +0.14
+  [−0.24, +0.56]. It gets there with fewer handshakes (4.7 vs about
+  6/h) and fewer failed ones.
+- **What it learned, without being told:**
+  - THREAT 0 → 1 shortens the key's life from 14.1 to 9.5 min;
+  - wired → cellular: 15.4 to 12.8 min;
+  - a high THREAT during a big upload counts less (that is usually
+    exfiltration, not a relay);
+  - CPU and RAM barely matter.
+
+**Gates:** G3 (1024 always, 0 renegotiations) and G4 (worst key age
+≤ 65 min) pass. G2 against hourly passes, and the G1 checks on THREAT,
+CPU and RAM pass. Two gates fail:
+- **G1:** CONN_TYPE log ratio −0.19, against a bar of −0.2;
+- **G2:** it ties the best fixed interval instead of beating it.
+
+**Decision:** shipped anyway as a product decision, logged as deviation 2.
+- **Why:** against what ships today it is better on every axis measured.
+- **The research claim stays limited:** it ties a tuned rule and adapts
+  to threat and network type. It does not beat a tuned rule.
+- **G5 (export parity), run for the promotion:**
+  - ONNX 1.9e-6, argmax 63/63;
+  - the shipped ONNX matches the evaluated actor to 3.8e-6;
+  - the Rust vector test passes.
+
+**Why it ties:**
+1. The rest of the gap to the clairvoyant is future knowledge: when
+   WireGuard will next handshake, the next upload burst, the next failed
+   handshake. None of these is in the state.
+2. The cost is flat near the optimum: a period 30% off costs about 4%.
+
+### 4. Client changes
+
+- **New model.** `models/ppo_vpn_agent.{zip,onnx}` is `final_s1`. The Week
+  3 policy is kept in `models/legacy/`.
+- **Contracts regenerated:** `policy_test_vectors.json`,
+  `decision_gate_vectors.json` (3 new `key_due` cases), `manifest.json`.
+- **R4 key-age timer in the Rust gate.** `DecisionGate::update(probs,
+  key_due)`, where `Agent::step` passes `TIME_SINCE_REKEY >= 1.0`. A key
+  at the 1 h cap is rotated whatever the policy says. Until now this
+  existed only in the Python gate.
+- **Mac Wi-Fi fix (`desktop/src-tauri/src/device_state.rs`).** A Mac on
+  Wi-Fi (`en0`) reported CONN_TYPE = 0.0 (wired). It now reads
+  `networksetup -listallhardwareports` once and classifies by hardware
+  port. 3 tests added.
+- **`demo.py` rewritten for the new agent.** It reads the shipped ONNX
+  the way the Rust client does. For each scenario it prints the decision
+  and the key lifetime the agent picks:
+  - wired 15.6 min, cellular 13.1, Wi-Fi 14.2;
+  - Wi-Fi + Layer 1 spike 12.8, Wi-Fi + port scan 11.5, Wi-Fi + maximum
+    threat 9.6;
+  - a key at the cap is always rotated.
+
+  The old demo crashed on the new checkpoint, whose critic takes 18
+  inputs.
+
+### Tests
+
+- Python: 188/188, including the new `tests/test_phase12.py`.
+- `vpn_core`: 105/105.
+- Desktop unit tests: 44/44.
+
+### What teammates need
+
+- **Member 1:**
+  - review the rewritten Rust tests (`core/src/rl/agent.rs`,
+    `core/src/session/tests.rs`) and the `device_state.rs` fix;
+  - `state_observer.py::_connection_type` (Python reference) still reads
+    `en0` as wired.
+- **Members 1 and 2:** sign off on the `RESPONSE_SPEC.md` R4 amendment
+  (timer in the Rust gate; before the cap, the agent decides).
+- **Rimsha (dashboard):** the expected level is now always ML-KEM-1024,
+  and rotations, not level changes, are what the agent does.
+
+### Future work (what would give the agent real headroom)
+
+1. **Force a WireGuard handshake right after `rotate_psk`** (STEP0B phase
+   E). This removes the 0–120 s adoption lag, the largest piece of the
+   clairvoyant gap.
+2. **New state inputs:** bytes since the last rekey, and time since
+   WireGuard's last handshake. Both are `state_vector.json` changes.
+3. **Path selection as the agent's next job** (`RL_NEXT_JOB_PROPOSAL.md`).
+
+
 ## How to reproduce
 
 ```bash
 source venv/bin/activate
 pip install -r requirements.txt   # liboqs-python must be built separately (see liboqs-python.org)
-pytest tests/ -v                  # 127/127
+pytest tests/ -v                  # 188/188
 cargo test --workspace            # vpn_core, handshake-server, desktop
 cargo run -p handshake-server --bin emit-vectors   # regenerate server/handshake-vectors.json
 
-python demo.py                            # end-to-end walkthrough
+python demo.py                            # end-to-end walkthrough (Week 12 agent)
 python -m client.rl_agent.evaluate        # return vs baselines and the oracle
 python -m client.rl_agent.analyze_boundary  # the four before/after metrics
 python -m client.rl_agent.export_contracts  # regenerate contracts/ + the .onnx + anomaly_vectors.json
@@ -3773,6 +3934,10 @@ cd core/fuzz && cargo fuzz run anomaly_forest -- -max_total_time=120
 cd core/fuzz && cargo fuzz run anomaly_combiner -- -max_total_time=120
 cargo build --profile profiling --example anomaly_bench -p vpn_core
 samply record ./target/profiling/examples/anomaly_bench
+
+# Week 12: the cryptoperiod agent
+python -m client.rl_agent.train_cryptoperiod --seed 1 --steps 30000000 --ent 0.01 --lr-decay --n-steps 4096 --batch 4096 --tag final   # final_s1, ~43 min
+python -m client.rl_agent.evaluate_cryptoperiod client/rl_agent/models/runs/final_s1/best_model.zip --json evaluation/results/cryptoperiod_heldout.json
 
 python -m client.rl_agent.train             # single run, Week 2 defaults
 python -m client.rl_agent.train --sweep --promote            # the Week 2 experiment

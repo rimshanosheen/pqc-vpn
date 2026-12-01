@@ -316,9 +316,76 @@ fn adapter_info() -> std::collections::HashMap<String, AdapterInfo> {
     HashMap::new()
 }
 
-#[cfg(not(windows))]
+/// Device name → adapter facts on macOS, from `networksetup
+/// -listallhardwareports`.
+///
+/// A Mac's Wi-Fi is `en0`, which the name rule alone reads as wired (`en*`),
+/// so every Mac on Wi-Fi reported CONN_TYPE = 0.0 (wired). The hardware
+/// port names the medium ("Wi-Fi",
+/// "Thunderbolt Ethernet", "iPhone USB"). The list only changes when an
+/// adapter is added, and an adapter added later still falls back to the name
+/// rule, so it is read once per process rather than every 5 s tick.
+#[cfg(target_os = "macos")]
+fn adapter_info() -> std::collections::HashMap<String, AdapterInfo> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+
+    static PORTS: OnceLock<HashMap<String, AdapterInfo>> = OnceLock::new();
+    PORTS
+        .get_or_init(|| {
+            Command::new("networksetup")
+                .arg("-listallhardwareports")
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| parse_hardware_ports(&String::from_utf8_lossy(&o.stdout)))
+                .unwrap_or_default()
+        })
+        .clone()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn adapter_info() -> std::collections::HashMap<String, AdapterInfo> {
     std::collections::HashMap::new()
+}
+
+/// Parses `networksetup -listallhardwareports` output: blocks of
+/// `Hardware Port: Wi-Fi` / `Device: en0` / `Ethernet Address: ...`.
+/// `up` is not in the listing; the busiest interface decides anyway.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn parse_hardware_ports(text: &str) -> std::collections::HashMap<String, AdapterInfo> {
+    let mut out = std::collections::HashMap::new();
+    let mut port: Option<String> = None;
+    for line in text.lines() {
+        if let Some(p) = line.strip_prefix("Hardware Port:") {
+            port = Some(p.trim().to_string());
+        } else if let Some(d) = line.strip_prefix("Device:") {
+            let device = d.trim();
+            if let (Some(p), false) = (port.take(), device.is_empty()) {
+                out.insert(
+                    device.to_string(),
+                    AdapterInfo { if_type: mac_port_type(&p), description: p, up: true },
+                );
+            }
+        }
+    }
+    out
+}
+
+/// The IANA ifType a macOS hardware port name implies (0 = says nothing,
+/// e.g. "Thunderbolt Bridge").
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn mac_port_type(port: &str) -> u32 {
+    let p = port.to_lowercase();
+    if p.contains("wi-fi") || p.contains("wifi") || p.contains("airport") {
+        IF_TYPE_IEEE80211
+    } else if ["iphone", "ipad", "cellular", "wwan"].iter().any(|k| p.contains(k)) {
+        IF_TYPE_WWANPP
+    } else if ["ethernet", "lan", "thunderbolt"].iter().any(|k| p.contains(k)) && !p.contains("bridge") {
+        IF_TYPE_ETHERNET
+    } else {
+        0
+    }
 }
 
 fn tie_priority(kind: ConnectionType) -> u8 {
@@ -437,6 +504,64 @@ mod tests {
             ]),
             ConnectionType::WifiOrUnknown
         );
+    }
+
+    /// `networksetup -listallhardwareports` on a MacBook (Week 12).
+    const MAC_PORTS: &str = "\nHardware Port: Ethernet Adapter (en3)\nDevice: en3\nEthernet Address: de:5e:c2:21:23:8f\n\n\
+        Hardware Port: Thunderbolt Bridge\nDevice: bridge0\nEthernet Address: 36:94:e4:22:9d:c0\n\n\
+        Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: cc:08:fa:b0:d2:49\n\n\
+        Hardware Port: Thunderbolt 1\nDevice: en1\nEthernet Address: 36:94:e4:22:9d:c0\n\n\
+        Hardware Port: iPhone USB\nDevice: en7\nEthernet Address: 02:11:22:33:44:55\n\n\
+        VLAN Configurations\n===================\n";
+
+    fn mac(name: &str, bytes: u64) -> Iface {
+        Iface { name: name.into(), bytes, os: super::parse_hardware_ports(MAC_PORTS).remove(name) }
+    }
+
+    #[test]
+    fn macos_hardware_ports_are_parsed() {
+        let ports = super::parse_hardware_ports(MAC_PORTS);
+        assert_eq!(ports["en0"].if_type, IF_TYPE_IEEE80211);
+        assert_eq!(ports["en0"].description, "Wi-Fi");
+        assert_eq!(ports["en3"].if_type, IF_TYPE_ETHERNET);
+        assert_eq!(ports["en7"].if_type, IF_TYPE_WWANPP);
+        assert_eq!(ports["bridge0"].if_type, 0);
+        assert_eq!(ports.len(), 5);
+    }
+
+    #[test]
+    fn a_macbook_on_wifi_is_not_wired() {
+        // en0 is a Mac's Wi-Fi; by name alone (`en*`) it read as wired, so
+        // a Mac on Wi-Fi reported CONN_TYPE = 0.0.
+        let macbook = [
+            mac("en0", 900_000_000),
+            mac("en1", 0),
+            mac("bridge0", 0),
+            mac("utun3", 5_000_000),
+            mac("awdl0", 20_000),
+            mac("llw0", 0),
+            mac("lo0", 80_000_000),
+        ];
+        assert_eq!(classify_connection_type(&macbook), ConnectionType::WifiOrUnknown);
+        // Docked: the Ethernet adapter carries the traffic.
+        assert_eq!(
+            classify_connection_type(&[mac("en0", 3_000), mac("en3", 800_000_000)]),
+            ConnectionType::Wired
+        );
+        // USB tethering to a phone is a cellular link.
+        assert_eq!(
+            classify_connection_type(&[mac("en0", 3_000), mac("en7", 50_000_000)]),
+            ConnectionType::Cellular
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn this_mac_reports_its_wifi_port() {
+        // Smoke test against the real command: a Mac lists at least one
+        // hardware port, and a Wi-Fi one if it has Wi-Fi.
+        let map = super::adapter_info();
+        assert!(!map.is_empty());
     }
 
     #[cfg(windows)]
