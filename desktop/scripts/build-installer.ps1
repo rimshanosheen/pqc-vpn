@@ -15,9 +15,13 @@
 #   - tauri.installer.conf.json adds the staged DLLs as resources. It is
 #     only passed here, so `npm run tauri dev` doesn't need them to exist.
 #
-# Needs ~3 GB free on the drive holding target\. Not needed on the target
-# PC: WireGuard for Windows must be installed there (the app links to it
-# if missing).
+#   - WireGuard for Windows is downloaded here, checked, and shipped inside
+#     the installer, which installs it on a PC that lacks it
+#     (installer-hooks.nsh). The WebView2 setup is embedded the same way.
+#
+# Needs Rust (MSVC), the Visual Studio C++ Build Tools, Node, internet, and
+# ~5 GB free on the drive holding target\. The target PC needs nothing
+# beforehand: 64-bit Windows 10 or 11, and an administrator to approve setup.
 
 $ErrorActionPreference = "Stop"
 $desktop = Split-Path -Parent $PSScriptRoot
@@ -25,14 +29,28 @@ $repo = Split-Path -Parent $desktop
 $tauri = Join-Path $desktop "src-tauri"
 $stage = Join-Path $tauri "installer-dlls"
 
-Write-Host "1/3 compiling the app (release) so ort places DirectML.dll in target\release ..."
+# To update: take the new name from https://download.wireguard.com/windows-client/
+# and its Get-FileHash.
+$wgUrl = "https://download.wireguard.com/windows-client/wireguard-amd64-1.1.1.msi"
+$wgSha256 = "7BFED60AD61B785C914B38B61555A975488E1D3EC472DBFB2FCDF498FCA75242"
+
+Write-Host "1/4 building the interface ..."
+Push-Location $desktop
+try {
+    npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw "npm run build failed" }
+} finally { Pop-Location }
+
+Write-Host "2/4 compiling the app (release) so ort places DirectML.dll in target\release ..."
 Push-Location $repo
 try {
     cargo build -p desktop --release
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally { Pop-Location }
 
-Write-Host "2/3 staging DLLs in $stage ..."
+Write-Host "3/4 staging DLLs and WireGuard in $stage ..."
 New-Item -ItemType Directory -Force $stage | Out-Null
 Get-ChildItem $stage -File | Remove-Item -Force
 $directml = Join-Path $repo "target\release\DirectML.dll"
@@ -42,9 +60,16 @@ foreach ($dll in "msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntim
     $src = Join-Path $env:WINDIR "System32\$dll"
     if (Test-Path $src) { Copy-Item $src $stage } else { Write-Warning "$dll not found; the target PC will need the VC++ redistributable" }
 }
+$msi = Join-Path $stage "wireguard.msi"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Invoke-WebRequest -UseBasicParsing $wgUrl -OutFile $msi
+if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $wgSha256) {
+    Remove-Item $msi
+    throw "the WireGuard download does not match the pinned SHA-256"
+}
 Get-ChildItem $stage | ForEach-Object { Write-Host "   $($_.Name)" }
 
-Write-Host "3/3 building the installer ..."
+Write-Host "4/4 building the installer ..."
 Push-Location $desktop
 try {
     npx tauri build --bundles nsis --config src-tauri/tauri.installer.conf.json

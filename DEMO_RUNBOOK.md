@@ -30,12 +30,14 @@ first drops every tunnel; the second loads the production server.
 1. **Server first (30 s).** Run `scripts\status.ps1`.
    - **Say:** "This is the post-quantum handshake server on DigitalOcean.
      It's healthy and running commit X."
-2. **Connect (1 min).** Open QryptVPN, leave "Send WireGuard over the TCP
-   relay" ticked, and click **Connect**.
+2. **Connect (1 min).** Open QryptVPN and click the big **Connect** button
+   on Home. ("Send WireGuard over the TCP relay" in **Settings** is on by
+   default; leave it on.)
    - **Say:** "The client does a hybrid X25519 + ML-KEM-1024 handshake and
      verifies the server's ML-DSA-65 signature against a pinned key. The
      result becomes WireGuard's preshared key."
-   - **Point at:** the algorithm and tunnel IP in the app.
+   - **Point at:** the ML-KEM-1024 badge on Home, and the tunnel IP on the
+     **Connection** tab.
    - **If Connect fails:** see "When things go wrong".
 3. **The tunnel works (30 s).** Run `ping -n 5 10.8.0.1`. Replies come
    back at about 150–300 ms on campus Wi-Fi through the relay.
@@ -56,8 +58,12 @@ first drops every tunnel; the second loads the production server.
    A `rekey` event with `escalated: true` appears on the status page.
    `test-client` prints a throwaway private key and PSK: **keep that
    terminal off the projector.**
-6. **Full tunnel (2 min).** Click **Disconnect**, tick **Route all traffic
-   through the VPN**, then **Connect**.
+   - **RL agent switch:** on Home, turn **RL agent** off. Key changes move to
+     a fixed timer (every hour; **Settings → Rekey interval** offers 10, 15,
+     30 or 60 min). Turn it back on and the agent decides again. Neither
+     needs a reconnect; each applies on the next 5 s tick.
+6. **Full tunnel (2 min).** Nothing to turn on: the app always routes all
+   IPv4 traffic through the VPN.
    - `curl.exe https://ifconfig.me` prints `168.144.73.113`: the laptop's
      internet now leaves from the server.
    - `nslookup example.com` is answered by 1.1.1.1 through the tunnel.
@@ -67,8 +73,8 @@ first drops every tunnel; the second loads the production server.
      they carry."
 7. **A threat (1–2 min).** Run `python scripts\demo_portscan.py`, which
    scans 50 closed ports on our own server.
-   - Within ~5 s the app's event log shows `anomalous traffic`, with the
-     port-scan layer near 1.0.
+   - Within ~5 s the **Threats** tab gets a red dot and its score jumps, and
+     the **Activity** tab logs `anomalous traffic`.
    - **Say:** "The detector flags it. The response spec says host threats are
      *shown*, not answered by changing the cryptography: the key is already
      ML-KEM-1024."
@@ -85,8 +91,8 @@ first drops every tunnel; the second loads the production server.
 | "already connected; disconnect first" while the app shows Disconnected, and there's no Disconnect button | app bug after a failed connect (reported to Member 1) | quit from the tray icon, reopen the app, Connect |
 | A `ping.exe` window flashes every few seconds | app bug in the release build (reported to Member 1) | harmless; ignore it |
 | THREAT 1.00 on the first tick of a full tunnel | the app's own DNS switch to 1.1.1.1 looks like a DNS change (reported) | it clears on the next tick |
-| Full-tunnel pages slow | campus path to the server is lossy; the relay is one TCP stream | expected: about 4 s for YouTube's home page since BBR (was 26 s). Split tunnel is unaffected |
-| Ping 10.8.0.1 times out after connecting | the relay unticked on a network that blocks WireGuard's UDP | tick "Send WireGuard over the TCP relay", reconnect |
+| Full-tunnel pages slow | campus path to the server is lossy; the relay is one TCP stream | expected: about 4 s for YouTube's home page since BBR (was 26 s). The app always uses the full tunnel |
+| Ping 10.8.0.1 times out after connecting | the relay turned off on a network that blocks WireGuard's UDP | turn on "Send WireGuard over the TCP relay" in Settings, reconnect |
 | Campus network misbehaving | | switch to the phone hotspot; the relay works there too |
 | App won't start, or WireGuard driver trouble | | fall back to the CLI, which runs the same connect loop, in an admin PowerShell: `cargo run -p desktop --example vertical_slice -- 24` |
 | `status.ps1` shows a FAIL | | `scripts\deploy.ps1` (doesn't drop tunnels), then `status.ps1` again |

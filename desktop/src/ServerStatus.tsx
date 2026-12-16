@@ -121,7 +121,7 @@ export function ServerCard({ info }: { info: ConnectedInfo }) {
   };
 
   return (
-    <section className="card card--wide">
+    <section className="card">
       <div className="card__head">
         <h2>Server</h2>
         <button className="ghost" onClick={open}>

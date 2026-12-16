@@ -273,6 +273,57 @@ fn the_agent_rotates_an_ageing_key_on_the_same_session() {
     assert_eq!(srv.server_algo(), MlKemLevel::MlKem1024);
 }
 
+/// The agent switched off: nothing but the timer rotates the key, even where
+/// the agent would have (half an hour old), and it does so at 1024.
+#[test]
+fn with_the_agent_off_only_the_timer_rotates() {
+    const MIN: u64 = 60;
+    let srv = server();
+    let mut session = VpnSession::connect_with(
+        srv.endpoint.clone(),
+        SharedDevice::new(low_need()),
+        SharedTraffic::new(quiet_traffic()),
+        MockTunnelHandle::default(),
+        Policy::from_embedded().unwrap(),
+        KeyRotation::Timer(Duration::from_secs(60 * MIN)),
+    )
+    .expect("connect");
+    assert_eq!(session.in_force(), MlKemLevel::MlKem1024);
+    let sid = session.session_id();
+
+    assert_eq!(session.tick(Duration::from_secs(30 * MIN)).unwrap().outcome, Outcome::Unchanged);
+    assert_eq!(session.tick(Duration::from_secs(29 * MIN)).unwrap().outcome, Outcome::Unchanged);
+    let r = session.tick(Duration::from_secs(MIN)).unwrap();
+    assert_eq!(r.outcome, Outcome::Rekeyed(MlKemLevel::MlKem1024));
+    assert_eq!(r.step.decision.reason, crate::rl::gate::REASON_TIMER_DUE);
+    assert_eq!(r.key_age, Duration::ZERO);
+    assert_eq!(session.session_id(), sid);
+}
+
+/// Switching modes mid-session takes effect on the next tick, without a
+/// reconnect.
+#[test]
+fn the_rotation_mode_switches_live() {
+    let srv = server();
+    let (mut session, _) = connect(&srv, SharedDevice::new(low_need()));
+    assert_eq!(session.rotation(), KeyRotation::Agent);
+
+    session.set_rotation(KeyRotation::Timer(Duration::from_secs(3600)));
+    assert_eq!(session.tick(Duration::from_secs(1800)).unwrap().outcome, Outcome::Unchanged);
+
+    // A shorter interval than the key's age: due straight away.
+    session.set_rotation(KeyRotation::Timer(Duration::from_secs(600)));
+    assert_eq!(session.tick(TICK).unwrap().outcome, Outcome::Rekeyed(MlKemLevel::MlKem1024));
+
+    // Back to the agent: it decides again.
+    session.set_rotation(KeyRotation::Agent);
+    for _ in 0..REKEY_COOLDOWN_TICKS {
+        session.tick(TICK).unwrap();
+    }
+    let r = session.tick(Duration::from_secs(1800)).unwrap();
+    assert_eq!(r.step.decision.reason, crate::rl::gate::REASON_REKEY);
+}
+
 #[test]
 fn rekey_now_rotates_keys_on_the_same_session_then_cools_down() {
     let srv = server();

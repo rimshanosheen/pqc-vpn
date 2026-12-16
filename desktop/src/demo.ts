@@ -13,6 +13,7 @@ import type { ClientConfig, ConnectionStatus, RouteMode, TickView } from "./type
 const TICK_S = 5;
 let status: ConnectionStatus = "disconnected";
 let timers: number[] = [];
+let rotation = { rlAgent: true, intervalMin: 60 };
 
 function setStatus(s: ConnectionStatus) {
   status = s;
@@ -24,6 +25,28 @@ function setStatus(s: ConnectionStatus) {
  *  to rotate, the gate confirms it after 3 ticks, the key rotates, and the
  *  cooldown then runs down; a second rotation follows later. */
 function tickAt(n: number): TickView {
+  return rotation.rlAgent ? agentTick(n) : timerTick(n);
+}
+
+/** The agent switched off: the same traffic, but only the timer rotates. */
+function timerTick(n: number): TickView {
+  return {
+    ...agentTick(n),
+    raw_choice: "ML-KEM-1024",
+    gate_reason: "agent off: waiting for the rotation timer",
+    action: "stay",
+    outcome: "unchanged",
+    keys_changed: false,
+    key_age_s: n * TICK_S,
+    psk_rotations: 0,
+    rekey_cooldown_ticks: 0,
+    challenger_streak: 0,
+    rl_agent: false,
+    rekey_interval_s: rotation.intervalMin * 60,
+  };
+}
+
+function agentTick(n: number): TickView {
   const hostile = n >= 5 && n <= 16;
   const threat = hostile ? Math.min(1, 0.35 + (n - 5) * 0.09) : 0.03 + 0.02 * Math.sin(n);
   const wantRotate = (n >= 7 && n <= 9) || n === 22;
@@ -55,6 +78,8 @@ function tickAt(n: number): TickView {
     distinct_ports: hostile ? 4 : 2,
     retransmit_rate: hostile ? 0.18 + 0.01 * (n % 4) : 0.01,
     dns_server: "10.250.64.73",
+    upload_bytes_per_sec: 18_400 + 900 * (n % 5),
+    download_bytes_per_sec: 1_240_000 + 52_000 * (n % 4),
     session_id: n >= 22 ? "2b4d6f8a0c1e3a5b7d9f1b3d5f7a9c0e" : n >= 9 ? "7c1e0b9a44d2f6e18a3b5c7d9e0f1a2b" : "f5d56108612dc4bf5b2bd0b8e52ef655",
     psk_rotations: n >= 22 ? 2 : n >= 9 ? 1 : 0,
     tunnel_up: true,
@@ -66,6 +91,8 @@ function tickAt(n: number): TickView {
     challenger_streak: wantRotate && !rotated ? n - 6 : 0,
     confirm_ticks: 3,
     tick_seconds: TICK_S,
+    rl_agent: true,
+    rekey_interval_s: null,
   };
 }
 
@@ -106,7 +133,9 @@ const defaultConfig: ClientConfig = {
   verifying_key_hex: "472e194b…(demo)",
   tunnel: "wireguard",
   relay_addr: "168.144.73.113:443",
-  routing: "split",
+  routing: "full",
+  rl_agent: true,
+  rekey_interval_min: 60,
 };
 
 mockIPC(
@@ -116,9 +145,17 @@ mockIPC(
         return status;
       case "default_config":
         return defaultConfig;
-      case "connect":
-        startSession((payload as { config: ClientConfig }).config.routing);
+      case "connect": {
+        const { config } = payload as { config: ClientConfig };
+        rotation = { rlAgent: config.rl_agent, intervalMin: config.rekey_interval_min };
+        startSession(config.routing);
         return "connecting";
+      }
+      case "set_key_rotation":
+        rotation = payload as typeof rotation;
+        return null;
+      case "plugin:app|version":
+        return "0.1.0";
       case "disconnect":
         stopSession();
         return "disconnected";
