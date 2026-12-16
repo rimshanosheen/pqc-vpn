@@ -17,6 +17,10 @@ export type ClientConfig = {
   tunnel: TunnelMode;
   relay_addr: string | null;
   routing: RouteMode;
+  /** Whether the RL agent times key rotation; off means a fixed timer. */
+  rl_agent: boolean;
+  /** That timer, in minutes: one of settings.ts's REKEY_INTERVALS_MIN. */
+  rekey_interval_min: number;
 };
 
 /** `vpn::TickView`: one 5-second control-loop tick. */
@@ -42,6 +46,8 @@ export type TickView = {
   distinct_ports: number;
   retransmit_rate: number;
   dns_server: string | null;
+  upload_bytes_per_sec: number;
+  download_bytes_per_sec: number;
   session_id: string;
   psk_rotations: number;
   tunnel_up: boolean;
@@ -53,6 +59,9 @@ export type TickView = {
   challenger_streak: number;
   confirm_ticks: number;
   tick_seconds: number;
+  /** Who decided this tick: the agent, or (false) the fixed timer. */
+  rl_agent: boolean;
+  rekey_interval_s: number | null;
 };
 
 export type ConnectedInfo = {

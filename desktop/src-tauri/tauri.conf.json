@@ -14,7 +14,9 @@
       {
         "title": "QryptVPN",
         "width": 1100,
-        "height": 820
+        "height": 820,
+        "minWidth": 640,
+        "minHeight": 560
       }
     ],
     "security": {

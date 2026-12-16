@@ -97,9 +97,12 @@ fn set_status(app: &AppHandle, status: ConnectionStatus) {
 
 /// The server address and pinned key the app ships with, for the
 /// frontend's connection form.
+///
+/// The app always routes all traffic through the VPN. `ClientConfig`'s own
+/// default stays split, for the headless examples and test scripts.
 #[tauri::command]
 fn default_config() -> ClientConfig {
-    ClientConfig::default()
+    ClientConfig { routing: vpn::RouteMode::Full, ..ClientConfig::default() }
 }
 
 /// Starts a session: the handshake and the 5-second loop run on a
@@ -167,6 +170,19 @@ fn disconnect(app: AppHandle, state: State<AppState>) -> ConnectionStatus {
     ConnectionStatus::Disconnected
 }
 
+/// Who times key rotation: the RL agent, or a fixed timer of one of
+/// `vpn::REKEY_INTERVALS_MIN`. Applies to a running session from its next
+/// tick; with none running it only validates, since `connect` carries the
+/// choice in its config.
+#[tauri::command]
+fn set_key_rotation(state: State<AppState>, rl_agent: bool, interval_min: u32) -> Result<(), String> {
+    let rotation = vpn::key_rotation(rl_agent, interval_min)?;
+    if let Some(running) = state.session.lock().expect("session mutex poisoned").as_ref() {
+        running.set_rotation(rotation);
+    }
+    Ok(())
+}
+
 /// Lets the frontend read the current status without changing it — used on
 /// startup and whenever the window regains focus.
 #[tauri::command]
@@ -224,7 +240,8 @@ pub fn run() {
             disconnect,
             connection_status,
             device_snapshot,
-            default_config
+            default_config,
+            set_key_rotation
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

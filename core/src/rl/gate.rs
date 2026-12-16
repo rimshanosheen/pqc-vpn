@@ -46,6 +46,10 @@ pub const REASON_REKEY_ESCALATED: &str =
     "rekey requested; escalating to the policy's top-ranked KEM";
 pub const REASON_REKEY_SUPPRESSED: &str = "rekey suppressed, cooldown still running";
 pub const REASON_KEY_AGE: &str = "key reached the rotation cap; rekey at the algorithm in force";
+// Fixed-timer mode only ([`DecisionGate::update_timer`]). Not in the Python
+// reference or the vectors: there the agent always decides.
+pub const REASON_TIMER_WAIT: &str = "agent off: waiting for the rotation timer";
+pub const REASON_TIMER_DUE: &str = "agent off: rotation timer reached its interval";
 
 /// One of the policy's four outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,6 +262,24 @@ impl DecisionGate {
         self.decision(false, false, REASON_ON_STREAK)
     }
 
+    /// One tick with the agent switched off: the policy has no say, and the
+    /// key rotates at the algorithm in force once `due`. Same cooldown as
+    /// [`update`](Self::update), so a failing server is not retried every
+    /// tick and switching modes cannot cause back-to-back rotations.
+    pub fn update_timer(&mut self, due: bool) -> Decision {
+        self.rekey_blocked_for = self.rekey_blocked_for.saturating_sub(1);
+        self.candidate = None;
+        self.streak = 0;
+        if !due {
+            return self.decision(false, false, REASON_TIMER_WAIT);
+        }
+        if self.rekey_blocked_for > 0 {
+            return self.decision(false, false, REASON_REKEY_SUPPRESSED);
+        }
+        self.rekey_blocked_for = self.rekey_cooldown_ticks;
+        self.decision(false, true, REASON_TIMER_DUE)
+    }
+
     fn decision(&self, change_algorithm: bool, rekey: bool, reason: &'static str) -> Decision {
         Decision {
             in_force: self.in_force,
@@ -347,6 +369,21 @@ mod tests {
         let fired: Vec<bool> = (0..REKEY_COOLDOWN_TICKS).map(|_| gate.update(&rekey, false).rekey).collect();
         assert!(!fired[..fired.len() - 1].iter().any(|&f| f));
         assert!(fired[fired.len() - 1], "cooldown should expire after REKEY_COOLDOWN_TICKS");
+    }
+
+    #[test]
+    fn the_timer_rotates_only_when_due_and_once_per_cooldown() {
+        let mut gate = DecisionGate::new(MlKemLevel::MlKem1024);
+        let wait = gate.update_timer(false);
+        assert!(!wait.rekey && !wait.change_algorithm);
+        assert_eq!(wait.reason, REASON_TIMER_WAIT);
+        let due = gate.update_timer(true);
+        assert!(due.rekey);
+        assert_eq!((due.reason, due.in_force), (REASON_TIMER_DUE, MlKemLevel::MlKem1024));
+        for _ in 1..REKEY_COOLDOWN_TICKS {
+            assert!(!gate.update_timer(true).rekey);
+        }
+        assert!(gate.update_timer(true).rekey, "still due after the cooldown: retried");
     }
 
     #[test]

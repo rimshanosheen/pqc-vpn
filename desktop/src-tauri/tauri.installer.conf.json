@@ -3,6 +3,17 @@
   "bundle": {
     "resources": {
       "installer-dlls/*": "./"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer-art/header.bmp",
+        "sidebarImage": "installer-art/sidebar.bmp"
+      }
     }
   }
 }

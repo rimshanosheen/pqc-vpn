@@ -1,7 +1,52 @@
-# Tauri + React + Typescript
+# QryptVPN desktop app
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Tauri 2 (Rust, `src-tauri/`) with a React + TypeScript interface (`src/`).
+For macOS, see [MACOS.md](MACOS.md).
 
-## Recommended IDE Setup
+## Look at the interface without a server
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+```bash
+npm install
+npm run dev     # then open http://localhost:1420/?demo
+```
+
+`?demo` plays a scripted session (`src/demo.ts`), so it needs no server,
+WireGuard, admin rights or Rust.
+
+## Run the real app
+
+```bash
+npm run tauri dev
+```
+
+The WireGuard tunnel needs WireGuard installed and an elevated terminal.
+
+## Windows installer
+
+Every push builds it in CI: open the run on GitHub, then **Artifacts →
+QryptVPN-windows-x64**. To build it yourself (Rust MSVC, Visual Studio C++
+Build Tools and Node needed), from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\scripts\build-installer.ps1
+```
+
+It runs on 64-bit Windows 10 and 11 and installs WireGuard and WebView2 if
+the PC lacks them. It isn't code-signed, so SmartScreen warns on first run:
+**More info → Run anyway**.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/App.tsx` | the window: sidebar and the open tab |
+| `src/pages/` | one file per tab |
+| `src/useVpn.ts` | all talk with the Rust side: commands and the 5 s tick events |
+| `src/settings.ts` | saved choices and the theme |
+| `src/App.css` | styles; the colours are the variables at the top |
+| `branding/` | the brand's original files |
+| `src/Logo.tsx` | the mark and wordmark used in the app |
+| `public/logo.svg` | the app icon |
+
+After changing the app icon, run `npx tauri icon public/logo.svg` to rebuild
+`src-tauri/icons`. The `ios` and `android` folders it adds aren't used.

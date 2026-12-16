@@ -93,12 +93,27 @@ impl Agent {
     /// A key at the rotation cap (`TIME_SINCE_REKEY` saturated at 1.0, i.e.
     /// 3600 s) is rotated by the gate's timer whatever the policy says.
     pub fn step(&mut self, state: &[f32; STATE_DIM]) -> Result<AgentStep, PolicyError> {
+        let key_due = state[TIME_SINCE_REKEY] >= 1.0;
+        self.run(state, |gate, probs| gate.update(probs, key_due))
+    }
+
+    /// One tick with the agent switched off: the key rotates only when `due`.
+    /// The policy still runs so the report keeps its shape, but its output
+    /// decides nothing.
+    pub fn step_timer(&mut self, state: &[f32; STATE_DIM], due: bool) -> Result<AgentStep, PolicyError> {
+        self.run(state, |gate, _| gate.update_timer(due))
+    }
+
+    fn run(
+        &mut self,
+        state: &[f32; STATE_DIM],
+        decide: impl FnOnce(&mut DecisionGate, &[f32; ACTION_COUNT]) -> Decision,
+    ) -> Result<AgentStep, PolicyError> {
         let logits = self.policy.logits(state)?;
         let probs = softmax(&logits);
         let raw_choice = PolicyAction::from_index(argmax(&logits, 0..ACTION_COUNT))
             .expect("argmax is always below ACTION_COUNT");
-        let key_due = state[TIME_SINCE_REKEY] >= 1.0;
-        let decision = self.gate.update(&probs, key_due);
+        let decision = decide(&mut self.gate, &probs);
         Ok(AgentStep {
             state: *state,
             logits,

@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use vpn_core::protocol::VERIFYING_KEY_LEN;
 use vpn_core::rl::gate::{CONFIRM_TICKS, TICK_SECONDS};
 use vpn_core::rl::{Action, Policy, PolicyAction};
-use vpn_core::session::{Outcome, ServerEndpoint, TickReport, VpnSession};
+use vpn_core::session::{KeyRotation, Outcome, ServerEndpoint, TickReport, VpnSession};
 use vpn_core::state::{SessionPsk, TunnelConfig, TunnelError, TunnelHandle, TunnelStatus};
 
 use crate::device_state::SysinfoDeviceState;
@@ -49,6 +49,32 @@ pub const DEFAULT_RELAY_ADDR: &str = "168.144.73.113:443";
 /// That server's ML-DSA-65 key, pinned in the client
 /// (`server/PROTOCOL.md` §5.2: shipped with the installer, never fetched).
 pub const DEFAULT_VERIFYING_KEY_HEX: &str = include_str!("../../../server-vk.hex");
+
+/// The rekey intervals the user may pick when the agent is off, in minutes.
+/// Nothing above 60: that is the rotation cap (RESPONSE_SPEC R4).
+pub const REKEY_INTERVALS_MIN: [u32; 4] = [10, 15, 30, 60];
+pub const DEFAULT_REKEY_INTERVAL_MIN: u32 = 60;
+
+fn default_rl_agent() -> bool {
+    true
+}
+
+fn default_rekey_interval() -> u32 {
+    DEFAULT_REKEY_INTERVAL_MIN
+}
+
+/// The user's choice as core's [`KeyRotation`]. Rejects any interval that is
+/// not on the list, whatever the frontend sent.
+pub fn key_rotation(rl_agent: bool, interval_min: u32) -> Result<KeyRotation, String> {
+    if !REKEY_INTERVALS_MIN.contains(&interval_min) {
+        return Err(format!("rekey interval must be one of {REKEY_INTERVALS_MIN:?} minutes, not {interval_min}"));
+    }
+    Ok(if rl_agent {
+        KeyRotation::Agent
+    } else {
+        KeyRotation::Timer(Duration::from_secs(u64::from(interval_min) * 60))
+    })
+}
 
 /// Whether the session configures a real WireGuard interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -88,6 +114,12 @@ pub struct ClientConfig {
     /// Split (default) or full tunnel. Ignored in dry-run mode.
     #[serde(default)]
     pub routing: RouteMode,
+    /// Whether the RL agent times key rotation. Off: a fixed timer does.
+    #[serde(default = "default_rl_agent")]
+    pub rl_agent: bool,
+    /// The timer when the agent is off; one of [`REKEY_INTERVALS_MIN`].
+    #[serde(default = "default_rekey_interval")]
+    pub rekey_interval_min: u32,
 }
 
 impl Default for ClientConfig {
@@ -98,6 +130,8 @@ impl Default for ClientConfig {
             tunnel: TunnelMode::WireGuard,
             relay_addr: Some(DEFAULT_RELAY_ADDR.to_string()),
             routing: RouteMode::Split,
+            rl_agent: true,
+            rekey_interval_min: DEFAULT_REKEY_INTERVAL_MIN,
         }
     }
 }
@@ -284,6 +318,10 @@ pub struct TickView {
     pub challenger_streak: u32,
     pub confirm_ticks: u32,
     pub tick_seconds: u32,
+    /// Whether the agent decided this tick, or the fixed timer did.
+    pub rl_agent: bool,
+    /// The timer's interval; `None` while the agent decides.
+    pub rekey_interval_s: Option<f64>,
 }
 
 fn action_name(a: PolicyAction) -> &'static str {
@@ -313,7 +351,14 @@ fn describe_outcome(o: &Outcome) -> String {
 }
 
 impl TickView {
-    fn new(tick: u64, r: &TickReport, session_id: [u8; 16], psk_rotations: u32, relay: Option<&RelayClient>) -> Self {
+    fn new(
+        tick: u64,
+        r: &TickReport,
+        session_id: [u8; 16],
+        psk_rotations: u32,
+        relay: Option<&RelayClient>,
+        rotation: KeyRotation,
+    ) -> Self {
         let tunnel = r.tunnel.as_ref();
         Self {
             tick,
@@ -356,6 +401,11 @@ impl TickView {
             challenger_streak: r.challenger_streak,
             confirm_ticks: CONFIRM_TICKS,
             tick_seconds: TICK_SECONDS,
+            rl_agent: rotation == KeyRotation::Agent,
+            rekey_interval_s: match rotation {
+                KeyRotation::Agent => None,
+                KeyRotation::Timer(d) => Some(d.as_secs_f64()),
+            },
         }
     }
 }
@@ -384,6 +434,7 @@ pub enum SessionEvent {
 /// A running session thread.
 pub struct Running {
     stop: Arc<AtomicBool>,
+    rotation: Arc<Mutex<KeyRotation>>,
     handle: JoinHandle<()>,
 }
 
@@ -391,6 +442,12 @@ impl Running {
     /// Whether the session thread has already ended (failed or stopped).
     pub fn is_finished(&self) -> bool {
         self.handle.is_finished()
+    }
+
+    /// Switches between the agent and a fixed timer; the loop picks it up on
+    /// its next tick.
+    pub fn set_rotation(&self, rotation: KeyRotation) {
+        *self.rotation.lock().expect("rotation mutex poisoned") = rotation;
     }
 
     /// Asks the loop to stop and waits for it (at most one tick's work,
@@ -413,6 +470,7 @@ pub fn start(
 ) -> Result<Running, String> {
     let pinned = config.verifying_key()?;
     let routing = config.routing()?;
+    let rotation = Arc::new(Mutex::new(key_rotation(config.rl_agent, config.rekey_interval_min)?));
     let identity = WgIdentity::load_or_create(&data_dir)
         .map_err(|e| format!("WireGuard identity in {}: {e}", data_dir.display()))?;
     let endpoint = ServerEndpoint {
@@ -424,15 +482,17 @@ pub fn start(
 
     let stop = Arc::new(AtomicBool::new(false));
     let stop_flag = Arc::clone(&stop);
+    let rotation_choice = Arc::clone(&rotation);
 
     let handle = std::thread::Builder::new()
         .name("vpn-session".into())
-        .spawn(move || run(config, routing, endpoint, identity, data_dir, stop_flag, on_event))
+        .spawn(move || run(config, routing, endpoint, identity, data_dir, stop_flag, rotation_choice, on_event))
         .map_err(|e| format!("could not start the session thread: {e}"))?;
 
-    Ok(Running { stop, handle })
+    Ok(Running { stop, rotation, handle })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     config: ClientConfig,
     routing: Routing,
@@ -440,6 +500,7 @@ fn run(
     identity: WgIdentity,
     data_dir: PathBuf,
     stop: Arc<AtomicBool>,
+    rotation: Arc<Mutex<KeyRotation>>,
     on_event: impl Fn(SessionEvent),
 ) {
     let policy = match Policy::from_embedded() {
@@ -469,12 +530,13 @@ fn run(
         TunnelMode::DryRun => DesktopTunnel::DryRun(PendingTunnel::default()),
     };
 
-    let mut session = match VpnSession::connect(
+    let mut session = match VpnSession::connect_with(
         endpoint,
         SysinfoDeviceState::new(),
         SystemTrafficSignals::new(),
         tunnel,
         policy,
+        *rotation.lock().expect("rotation mutex poisoned"),
     ) {
         Ok(s) => s,
         Err(e) => return on_event(SessionEvent::Error { message: format!("connect failed: {e}") }),
@@ -506,6 +568,7 @@ fn run(
         last = Instant::now();
         tick += 1;
 
+        session.set_rotation(*rotation.lock().expect("rotation mutex poisoned"));
         match session.tick(elapsed) {
             Ok(report) => on_event(SessionEvent::Tick(TickView::new(
                 tick,
@@ -513,6 +576,7 @@ fn run(
                 session.session_id(),
                 session.tunnel().rotations(),
                 relay.as_ref(),
+                session.rotation(),
             ))),
             Err(e) => {
                 on_event(SessionEvent::Error { message: format!("tick failed: {e}") });
@@ -581,6 +645,19 @@ mod tests {
     }
 
     #[test]
+    fn only_the_listed_rekey_intervals_are_accepted() {
+        assert_eq!(key_rotation(true, 60).unwrap(), KeyRotation::Agent);
+        for m in REKEY_INTERVALS_MIN {
+            let want = KeyRotation::Timer(Duration::from_secs(u64::from(m) * 60));
+            assert_eq!(key_rotation(false, m).unwrap(), want);
+        }
+        for m in [0, 1, 20, 61, 120, u32::MAX] {
+            assert!(key_rotation(false, m).is_err(), "{m} min");
+            assert!(key_rotation(true, m).is_err(), "{m} min");
+        }
+    }
+
+    #[test]
     fn bad_keys_are_rejected_before_any_network() {
         let dir = std::env::temp_dir().join(format!("qrypt-vpn-test-{}", std::process::id()));
         let short = ClientConfig { verifying_key_hex: "abcd".into(), ..ClientConfig::default() };
@@ -599,6 +676,8 @@ mod tests {
             serde_json::from_str(r#"{"server_addr":"h:1","verifying_key_hex":"00"}"#).unwrap();
         assert_eq!(c.tunnel, TunnelMode::WireGuard);
         assert_eq!(c.relay_addr, None);
+        assert!(c.rl_agent, "configs from before the switch keep the agent on");
+        assert_eq!(c.rekey_interval_min, DEFAULT_REKEY_INTERVAL_MIN);
         let d: ClientConfig = serde_json::from_str(
             r#"{"server_addr":"h:1","verifying_key_hex":"00","tunnel":"dry_run","relay_addr":"h:443"}"#,
         )

@@ -54,6 +54,16 @@ pub const RECOVERY_RETRY: Duration = Duration::from_secs(30);
 /// The longest wait between recovery attempts.
 pub const MAX_RECOVERY_RETRY: Duration = Duration::from_secs(300);
 
+/// Who decides when the key rotates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KeyRotation {
+    /// The RL agent (with the gate's hourly cap under it).
+    #[default]
+    Agent,
+    /// The agent is off: rotate whenever the key reaches this age.
+    Timer(Duration),
+}
+
 /// Where the handshake server is and how to trust it.
 #[derive(Clone)]
 pub struct ServerEndpoint {
@@ -195,6 +205,7 @@ pub struct VpnSession<D: DeviceState, S: TrafficSignals, T: TunnelHandle> {
     threat: ThreatMonitor,
     tunnel: T,
     agent: Agent,
+    rotation: KeyRotation,
     session_id: [u8; 16],
     in_force: MlKemLevel,
     assigned_ip: std::net::Ipv4Addr,
@@ -215,12 +226,31 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         tunnel: T,
         policy: Policy,
     ) -> Result<Self, SessionError> {
+        Self::connect_with(endpoint, device, traffic, tunnel, policy, KeyRotation::Agent)
+    }
+
+    /// [`connect`](Self::connect), choosing who decides key rotation. With
+    /// [`KeyRotation::Timer`] the policy doesn't pick the connect algorithm
+    /// either: it is ML-KEM-1024.
+    pub fn connect_with(
+        endpoint: ServerEndpoint,
+        device: D,
+        traffic: S,
+        tunnel: T,
+        policy: Policy,
+        rotation: KeyRotation,
+    ) -> Result<Self, SessionError> {
         let pipeline = StatePipeline::new(device);
         let mut threat = ThreatMonitor::new();
         let readings = pipeline.read();
         let reading = threat.update(&readings, &traffic.sample());
         let state = pipeline.vector(&readings, reading.threat_score as f32);
-        let (agent, level) = Agent::for_connect(policy, &state)?;
+        let (agent, level) = match rotation {
+            KeyRotation::Agent => Agent::for_connect(policy, &state)?,
+            KeyRotation::Timer(_) => {
+                (Agent::new(policy, MlKemLevel::MlKem1024), MlKemLevel::MlKem1024)
+            }
+        };
 
         let established = endpoint.handshake(level)?;
         tunnel.bring_up(&established.tunnel)?;
@@ -234,12 +264,25 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
             threat,
             tunnel,
             agent,
+            rotation,
             session_id: established.session_id,
             in_force: established.algo,
             assigned_ip: established.tunnel.assigned_ip,
             since_recovery: None,
             recovery_failures: 0,
         })
+    }
+
+    /// Switches between the agent and a fixed timer from the next tick on.
+    /// The key and its age carry over, so a key already older than a new
+    /// timer rotates on that tick.
+    pub fn set_rotation(&mut self, rotation: KeyRotation) {
+        self.rotation = rotation;
+    }
+
+    /// Who decides when the key rotates.
+    pub fn rotation(&self) -> KeyRotation {
+        self.rotation
     }
 
     /// The algorithm in use.
@@ -285,7 +328,12 @@ impl<D: DeviceState, S: TrafficSignals, T: TunnelHandle> VpnSession<D, S, T> {
         let traffic = self.traffic.sample();
         let threat = self.threat.update(&readings, &traffic);
         let state = self.pipeline.vector(&readings, threat.threat_score as f32);
-        let step = self.agent.step(&state)?;
+        let step = match self.rotation {
+            KeyRotation::Agent => self.agent.step(&state)?,
+            KeyRotation::Timer(interval) => {
+                self.agent.step_timer(&state, self.pipeline.key_age().0 >= interval)?
+            }
+        };
         let mut outcome = self.carry_out(step.action);
 
         let mut tunnel = self.tunnel.status().ok();
