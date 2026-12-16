@@ -4,16 +4,18 @@
 //!
 //! The official WireGuard tools do the work; this module drives them:
 //!
-//! | | Windows (WireGuard for Windows) | Linux (`wireguard-tools`) |
-//! |---|---|---|
-//! | up | `wireguard.exe /installtunnelservice <dir>\qrypt0.conf` | `wg-quick up <dir>/qrypt0.conf` |
-//! | rekey | `wg.exe set qrypt0 peer <server> preshared-key <file>` | same, `wg` |
-//! | status | `wg.exe show qrypt0 latest-handshakes` | same, `wg` |
-//! | down | `wireguard.exe /uninstalltunnelservice qrypt0` | `wg-quick down <dir>/qrypt0.conf` |
+//! | | Windows (WireGuard for Windows) | Linux (`wireguard-tools`) | macOS (bundled `wireguard-go`) |
+//! |---|---|---|---|
+//! | up | `wireguard.exe /installtunnelservice <dir>\qrypt0.conf` | `wg-quick up <dir>/qrypt0.conf` | helper `up <conf>` |
+//! | rekey | `wg.exe set qrypt0 peer <server> preshared-key <file>` | same, `wg` | same args, to the helper |
+//! | status | `wg.exe show qrypt0 latest-handshakes` | same, `wg` | same args, to the helper |
+//! | down | `wireguard.exe /uninstalltunnelservice qrypt0` | `wg-quick down <dir>/qrypt0.conf` | helper `down` |
 //!
 //! All of these need administrator rights (root / `CAP_NET_ADMIN` on
 //! Linux). Without them every call fails with [`TunnelError::NotPermitted`],
-//! and the app says so rather than pretending the tunnel is up.
+//! and the app says so rather than pretending the tunnel is up. On macOS
+//! the commands go to a root helper the app starts with one password
+//! prompt (`macos_helper`), since a Mac app cannot ask to run as root.
 //!
 //! **What touches disk.** `wg` only takes a pre-shared key from a file, and
 //! the Windows tunnel service reads its config from one. So:
@@ -97,6 +99,9 @@ pub enum Tools {
     Windows { wireguard: PathBuf, wg: PathBuf },
     /// `wireguard-tools`: `wg-quick` and `wg`.
     Unix { wg_quick: PathBuf, wg: PathBuf },
+    /// macOS: every command goes to the root helper (`macos_helper`); the
+    /// path only names it in errors and tests.
+    Mac { helper: PathBuf },
 }
 
 impl Tools {
@@ -108,6 +113,10 @@ impl Tools {
                 .unwrap_or_else(|| PathBuf::from(r"C:\Program Files"))
                 .join("WireGuard");
             Tools::Windows { wireguard: base.join("wireguard.exe"), wg: base.join("wg.exe") }
+        } else if cfg!(target_os = "macos") {
+            // Not `wg-quick`: a Finder-launched app's PATH is
+            // /usr/bin:/bin:/usr/sbin:/sbin, and macOS's bash 3 can't run it.
+            Tools::Mac { helper: PathBuf::from(crate::macos_helper::HELPER_PROGRAM) }
         } else {
             Tools::Unix { wg_quick: PathBuf::from("wg-quick"), wg: PathBuf::from("wg") }
         }
@@ -116,7 +125,21 @@ impl Tools {
     fn wg(&self) -> &Path {
         match self {
             Tools::Windows { wg, .. } | Tools::Unix { wg, .. } => wg,
+            Tools::Mac { helper } => helper,
         }
+    }
+}
+
+/// The command runner for this OS: on macOS the root helper, elsewhere the
+/// programs themselves.
+pub fn default_runner() -> Box<dyn Runner> {
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(crate::macos_helper::HelperRunner)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Box::new(SystemRunner)
     }
 }
 
@@ -337,6 +360,8 @@ impl WgTunnel {
                 let _ = self.runner.run(wg_quick, &["down".into(), conf.clone()]);
                 self.run(wg_quick, &["up".into(), conf]).map(|_| ())
             }
+            // The helper replaces any interface it already has.
+            Tools::Mac { helper } => self.run(helper, &["up".into(), conf]).map(|_| ()),
         }
     }
 
@@ -348,6 +373,7 @@ impl WgTunnel {
             Tools::Unix { wg_quick, .. } => {
                 self.run(wg_quick, &["down".into(), Self::arg(&self.conf_path())]).map(|_| ())
             }
+            Tools::Mac { helper } => self.run(helper, &["down".into()]).map(|_| ()),
         }
     }
 }
@@ -524,7 +550,7 @@ fn classify(program: &Path, out: &CmdOutput) -> TunnelError {
         .any(|p| lower.contains(p))
     {
         TunnelError::NotPermitted(format!(
-            "{what}: {} (run the app as administrator, or with sudo on Linux)",
+            "{what}: {} (run the app as administrator, with sudo on Linux, or accept the password prompt on macOS)",
             text.trim()
         ))
     } else if lower.contains("no such device") || lower.contains("unable to access interface") {
@@ -809,6 +835,34 @@ mod tests {
             runner.calls(),
             [format!("wg-quick down {conf_s}"), format!("wg-quick up {conf_s}"), format!("wg-quick down {conf_s}")]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// macOS (Week 12): the same four operations, as helper requests, with
+    /// the config and PSK files in place while the helper reads them.
+    #[test]
+    fn mac_sends_up_set_show_down_to_the_helper() {
+        let dir = temp_dir("mac");
+        let runner = FakeRunner::default();
+        let tools = Tools::Mac { helper: PathBuf::from("qrypt-helper") };
+        let t = tunnel(&dir, tools, &runner, Some("127.0.0.1:50123".parse().unwrap()));
+        t.bring_up(&config(1)).unwrap();
+        t.rotate_psk(&Zeroizing::new([2u8; 32])).unwrap();
+        assert!(t.status().unwrap().up);
+        t.tear_down().unwrap();
+
+        let conf_s = dir.join("qrypt0.conf").to_string_lossy().into_owned();
+        let calls = runner.calls();
+        let server = B64.encode([0x5a; 32]);
+        assert_eq!(calls[0], format!("qrypt-helper up {conf_s}"));
+        assert!(calls[1].starts_with(&format!("qrypt-helper set qrypt0 peer {server} preshared-key ")));
+        assert_eq!(calls[2], "qrypt-helper show qrypt0 latest-handshakes");
+        assert_eq!(calls[3], "qrypt-helper down");
+        assert_eq!(calls.len(), 4);
+        let seen = runner.seen_files.lock().unwrap().clone();
+        assert!(seen[0].contains("Endpoint = 127.0.0.1:50123"), "the helper got the config");
+        assert_eq!(seen[1].trim(), B64.encode([2u8; 32]), "and the new PSK");
+        assert!(!dir.join("qrypt0.conf").exists() && !dir.join("qrypt0.psk").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

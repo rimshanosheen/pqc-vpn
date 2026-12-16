@@ -13,6 +13,7 @@
 //! WireGuard-over-TCP relay in-process.
 
 pub mod device_state;
+pub mod macos_helper;
 pub mod relay_client;
 pub mod traffic;
 pub mod vpn;
@@ -44,6 +45,12 @@ struct AppState {
     status: Mutex<ConnectionStatus>,
     device: SysinfoDeviceState,
     session: Mutex<Option<Running>>,
+    /// The thread stopping the last disconnected session. Its tear-down
+    /// removes the one `qrypt0` interface every session shares, so a new
+    /// session must not start until it has finished (live finding on
+    /// macOS, Week 12: Disconnect during the password prompt, then Connect,
+    /// and the old session's tear-down removed the new session's tunnel).
+    stopping: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 /// A `DeviceState` reading, shaped for the frontend. Plain fields rather
@@ -117,6 +124,11 @@ fn connect(
     if slot.is_some() {
         return Err("already connected; disconnect first".into());
     }
+    if state.stopping.lock().expect("stopping mutex poisoned").as_ref().is_some_and(|h| !h.is_finished()) {
+        return Err("the previous session is still shutting down (if a password prompt is open, \
+                    finish or cancel it first); try again in a moment"
+            .into());
+    }
 
     // The client's WireGuard identity and (while up) its tunnel config live
     // in the per-user app data directory.
@@ -148,7 +160,8 @@ fn connect(
 #[tauri::command]
 fn disconnect(app: AppHandle, state: State<AppState>) -> ConnectionStatus {
     if let Some(running) = state.session.lock().expect("session mutex poisoned").take() {
-        std::thread::spawn(move || running.stop());
+        let handle = std::thread::spawn(move || running.stop());
+        *state.stopping.lock().expect("stopping mutex poisoned") = Some(handle);
     }
     set_status(&app, ConnectionStatus::Disconnected);
     ConnectionStatus::Disconnected
@@ -169,8 +182,21 @@ pub fn run() {
             status: Mutex::new(ConnectionStatus::Disconnected),
             device: SysinfoDeviceState::new(),
             session: Mutex::new(None),
+            stopping: Mutex::new(None),
         })
         .setup(|app| {
+            // macOS: a session killed outright (kill -9, power loss) leaves
+            // qrypt0.conf (private key + last PSK) behind; its root helper
+            // already removed the interface. No session is running yet, so
+            // shred the leftover. Not on Windows, where a tunnel service
+            // left by a crash may still be reading it until bring_up
+            // replaces it.
+            #[cfg(target_os = "macos")]
+            if let Ok(dir) = app.path().app_local_data_dir() {
+                wg_identity::shred(&dir.join(format!("{}.conf", wg_tunnel::TUNNEL_NAME)));
+                wg_identity::shred(&dir.join(format!("{}.psk", wg_tunnel::TUNNEL_NAME)));
+            }
+
             // System tray: an icon plus a minimal Quit menu.
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
 
@@ -200,6 +226,19 @@ pub fn run() {
             device_snapshot,
             default_config
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Quit (tray, Cmd+Q, last window closed) ends the process without
+            // dropping AppState, so a running session never tore its tunnel
+            // down or shredded qrypt0.conf (private key + current PSK). Found
+            // on macOS (Week 12), where the root helper removed the interface
+            // but the config file stayed in the app data directory.
+            if let tauri::RunEvent::Exit = event {
+                let running = app.state::<AppState>().session.lock().ok().and_then(|mut s| s.take());
+                if let Some(running) = running {
+                    running.stop();
+                }
+            }
+        });
 }

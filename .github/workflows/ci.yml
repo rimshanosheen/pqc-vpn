@@ -52,6 +52,40 @@ jobs:
       - name: vpn_core (Windows)
         run: cargo test -p vpn_core
 
+  # Week 12: the desktop crate's macOS path (root helper, wireguard-go) and
+  # the DMG teammates install from (desktop/MACOS.md). Apple Silicon runner:
+  # the DMG is aarch64-only (no Intel ONNX Runtime for the pinned `ort`).
+  macos-dmg:
+    name: macOS - desktop tests and DMG
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # tauri's generate_context! needs the built frontend (desktop/dist).
+      - name: Frontend
+        working-directory: desktop
+        run: npm ci && npm run build
+      - name: desktop tests
+        run: cargo test -p desktop
+      - name: DMG
+        run: bash desktop/scripts/build-macos-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QryptVPN-macos-arm64
+          path: target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   python:
     name: Python - RL agent and anomaly detector
     runs-on: ubuntu-24.04

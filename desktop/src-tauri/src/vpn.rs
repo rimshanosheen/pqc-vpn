@@ -40,7 +40,7 @@ use crate::device_state::SysinfoDeviceState;
 use crate::relay_client::RelayClient;
 use crate::traffic::SystemTrafficSignals;
 use crate::wg_identity::WgIdentity;
-use crate::wg_tunnel::{Routing, SystemRunner, Tools, WgTunnel, FULL_TUNNEL_DNS};
+use crate::wg_tunnel::{default_runner, Routing, Tools, WgTunnel, FULL_TUNNEL_DNS};
 
 /// Member 2's droplet (`server/CONNECTING.md`), handshake port.
 pub const DEFAULT_SERVER_ADDR: &str = "168.144.73.113:51821";
@@ -463,7 +463,7 @@ fn run(
             identity.private_base64(),
             relay.as_ref().map(RelayClient::local_addr),
             Tools::detect(),
-            Box::new(SystemRunner),
+            default_runner(),
         )
         .with_routing(routing)),
         TunnelMode::DryRun => DesktopTunnel::DryRun(PendingTunnel::default()),
