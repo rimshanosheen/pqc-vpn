@@ -27,7 +27,7 @@
 # desktop/MACOS.md for the one-time bypass.
 #
 # Needs: Xcode command line tools, Rust (aarch64-apple-darwin), Go >= 1.23,
-# Node/npm. Run on an Apple Silicon Mac or a macos-14 GitHub runner.
+# Node/npm. Run on an Apple Silicon Mac or a macos-15 GitHub runner.
 
 set -euo pipefail
 
