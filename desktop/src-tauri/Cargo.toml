@@ -44,6 +44,10 @@ base64 = "0.22"
 zeroize = "1.9"
 handshake-server = { path = "../../server/handshake-server" }
 
+# Week 12: macOS root helper (geteuid/kill) for the tunnel (macos_helper.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
 # Week 8: Layer 2 live inputs on Windows (TCP connection table, TCP
 # retransmit counters, DNS server) via the IP Helper API. Linux reads the
 # same facts from /proc and /etc/resolv.conf and needs nothing extra.
