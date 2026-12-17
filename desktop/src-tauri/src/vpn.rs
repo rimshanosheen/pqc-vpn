@@ -793,7 +793,7 @@ mod tests {
     #[test]
     fn the_session_allows_only_its_own_server_and_relay() {
         let c = ClientConfig { routing: RouteMode::Full, ..ClientConfig::default() };
-        let ip = Ipv4Addr::new(168, 144, 73, 113);
+        let ip = Ipv4Addr::new(188, 166, 56, 32);
         let r = c.firewall_rules().unwrap();
         assert_eq!(
             r.servers,

@@ -9,6 +9,9 @@ detector's 5 s connection-table snapshot sees many failed attempts to distinct
 ports), then closes them. Prints UTC timestamps to line up with the app's
 event log or a recorded trace.
 
+The scan goes through the tunnel: the app's kill switch blocks any other port
+on the server's public address, so the probes would never leave this computer.
+
 Used for Member 3's held-out evaluation (evaluation/raw/member2/, Week 11):
 the scan was caught on its first tick, credited to `port_scan` (0.95).
 
@@ -20,7 +23,7 @@ import socket
 import sys
 import time
 
-HOST = "188.166.56.32"  # the team's own droplet, and nothing else
+HOST = "10.8.0.1"  # the team's own server, inside the tunnel (connect first), and nothing else
 FIRST_PORT = 20000
 HOLD_S = 12
 
