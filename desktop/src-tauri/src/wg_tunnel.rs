@@ -154,6 +154,8 @@ struct UpState {
     /// when `endpoint` is the local relay).
     server_endpoint: SocketAddr,
     since: Instant,
+    /// The interface identity the kill switch allows (`Firewall::interface_id`).
+    allowed_id: Option<u64>,
 }
 
 /// Which traffic goes through the tunnel.
@@ -246,7 +248,7 @@ impl WgTunnel {
     }
 
     /// Puts the kill switch in force, with or without the tunnel interface.
-    fn guard(&self, s: &UpState, interface_up: bool) -> Result<(), TunnelError> {
+    fn guard(&self, s: &mut UpState, interface_up: bool) -> Result<(), TunnelError> {
         let Some((firewall, base)) = &self.firewall else { return Ok(()) };
         let mut rules = base.clone();
         // Without the relay, WireGuard's UDP goes straight to the server.
@@ -254,7 +256,20 @@ impl WgTunnel {
             rules.servers.push(Allowed { ip: *a.ip(), proto: Proto::Udp, port: a.port() });
         }
         rules.tunnel = interface_up.then(|| self.name.clone());
+        // Read before applying: if it changes in between, the next status
+        // check sees a difference and applies again.
+        s.allowed_id = if interface_up { firewall.interface_id(&self.name) } else { None };
         firewall.apply(&rules).map_err(TunnelError::Backend)
+    }
+
+    /// Applies the rules again if the interface behind the tunnel's name is
+    /// no longer the one they allow. Otherwise the tunnel would look healthy
+    /// (WireGuard's own packets still pass) while carrying nothing.
+    fn follow_interface(&self, s: &mut UpState) {
+        let now = self.firewall.as_ref().and_then(|(f, _)| f.interface_id(&self.name));
+        if now.is_some() && now != s.allowed_id && self.guard(s, true).is_err() {
+            s.allowed_id = None; // try again on the next check
+        }
     }
 
     /// Sets which traffic the tunnel carries (default: [`Routing::Split`]).
@@ -363,7 +378,8 @@ impl WgTunnel {
                 if leftover {
                     let _ = self.uninstall_and_wait(wireguard);
                 }
-                let mut unproven = replacing || leftover;
+                let unproven = replacing || leftover;
+                let mut reinstalls = 0;
                 let install = || self.run(wireguard, &["/installtunnelservice".into(), conf.clone()]);
                 if let Err(e) = install() {
                     // Still racing a service that is on its way out: wait
@@ -380,8 +396,12 @@ impl WgTunnel {
                 for _ in 0..80 {
                     match self.runner.run(wg, &["show".into(), self.name.clone()]) {
                         Ok(o) if o.success => {
-                            if std::mem::take(&mut unproven) && !self.stays_up(wg) {
+                            if unproven && !self.stays_up(wg) {
                                 last = "the interface appeared, then went away".into();
+                                reinstalls += 1;
+                                if reinstalls > 2 {
+                                    break;
+                                }
                                 let _ = self.uninstall_and_wait(wireguard);
                                 install()?;
                                 continue;
@@ -453,15 +473,16 @@ impl WgTunnel {
 impl TunnelHandle for WgTunnel {
     fn bring_up(&self, config: &TunnelConfig) -> Result<(), TunnelError> {
         let mut state = self.state.lock().unwrap();
-        let up = UpState {
+        let mut up = UpState {
             server_pub_b64: B64.encode(config.server_wg_pubkey),
             assigned_ip: config.assigned_ip,
             endpoint: self.endpoint_override.unwrap_or(config.server_endpoint),
             server_endpoint: config.server_endpoint,
             since: Instant::now(),
+            allowed_id: None,
         };
         // Before the old interface goes, so replacing it opens no gap.
-        self.guard(&up, false)?;
+        self.guard(&mut up, false)?;
         // Reconfiguring (a recovery, or a new address): start clean.
         let replacing = state.take().is_some();
         if replacing {
@@ -472,7 +493,7 @@ impl TunnelHandle for WgTunnel {
             shred(&self.conf_path());
             return Err(e);
         }
-        if let Err(e) = self.guard(&up, true) {
+        if let Err(e) = self.guard(&mut up, true) {
             let _ = self.interface_down();
             shred(&self.conf_path());
             return Err(e);
@@ -517,8 +538,8 @@ impl TunnelHandle for WgTunnel {
     }
 
     fn status(&self) -> Result<TunnelStatus, TunnelError> {
-        let state = self.state.lock().unwrap();
-        let Some(s) = state.as_ref() else {
+        let mut state = self.state.lock().unwrap();
+        let Some(s) = state.as_mut() else {
             return Ok(TunnelStatus { up: false, assigned_ip: None, last_handshake_age: None });
         };
         let out = match self.run(self.tools.wg(), &["show".into(), self.name.clone(), "latest-handshakes".into()]) {
@@ -532,6 +553,7 @@ impl TunnelHandle for WgTunnel {
             }
             Err(e) => return Err(e),
         };
+        self.follow_interface(s);
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         let age = match latest_handshake(&out.stdout, &s.server_pub_b64) {
             Some(at) => now.saturating_sub(at),
@@ -1087,6 +1109,40 @@ mod tests {
                 "/uninstalltunnelservice",
             ]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Windows gave the interface a new identity behind the same name: the
+    /// next status check allows the new one, and only then.
+    #[test]
+    fn the_kill_switch_follows_a_recreated_interface() {
+        struct Ids(Arc<Mutex<(u64, u32)>>);
+        impl Firewall for Ids {
+            fn apply(&self, r: &Rules) -> Result<(), String> {
+                self.0.lock().unwrap().1 += u32::from(r.tunnel.is_some());
+                Ok(())
+            }
+            fn release(&self) -> Result<(), String> {
+                Ok(())
+            }
+            fn engaged(&self) -> Result<bool, String> {
+                Ok(true)
+            }
+            fn interface_id(&self, _: &str) -> Option<u64> {
+                Some(self.0.lock().unwrap().0)
+            }
+        }
+        let dir = temp_dir("ids");
+        let seen = Arc::new(Mutex::new((7, 0)));
+        let t = tunnel(&dir, windows_tools(), &FakeRunner::default(), None)
+            .with_firewall(Arc::new(Ids(seen.clone())), Rules::default());
+        t.bring_up(&config(1)).unwrap();
+        t.status().unwrap();
+        assert_eq!(seen.lock().unwrap().1, 1, "nothing changed, nothing reapplied");
+        seen.lock().unwrap().0 = 8;
+        t.status().unwrap();
+        t.status().unwrap();
+        assert_eq!(seen.lock().unwrap().1, 2, "reapplied once for the new interface");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

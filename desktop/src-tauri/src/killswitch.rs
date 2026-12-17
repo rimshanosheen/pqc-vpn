@@ -60,6 +60,11 @@ pub trait Firewall: Send + Sync {
     fn release(&self) -> Result<(), String>;
     /// Whether rules are in force, including ones an earlier run left.
     fn engaged(&self) -> Result<bool, String>;
+    /// The identity `apply` would allow for this interface right now, if it
+    /// exists. A re-created interface can get a new one under the same name.
+    fn interface_id(&self, _name: &str) -> Option<u64> {
+        None
+    }
 }
 
 /// This OS's kill switch, or `None` where there is none yet.
@@ -419,6 +424,10 @@ mod wfp {
             check(rc, &[], "reading its state")?;
             unsafe { FwpmFreeMemory0((&raw mut found).cast()) };
             Ok(true)
+        }
+
+        fn interface_id(&self, name: &str) -> Option<u64> {
+            luid_of(name).ok()
         }
     }
 }

@@ -155,8 +155,13 @@ export function useVpn() {
 
   return {
     status,
-    /** Connected, but the tunnel is down and the core is bringing it back. */
-    tunnelDown: status === "connected" && info?.tunnel === "wireguard" && tick !== null && !tick.tunnel_up,
+    /** Connected, but nothing is getting through: the tunnel is down, or the
+     *  relay that carries it has lost the server. The core is retrying. */
+    reconnecting:
+      status === "connected" &&
+      info?.tunnel === "wireguard" &&
+      tick !== null &&
+      (!tick.tunnel_up || tick.relay_connected === false),
     pending,
     defaults,
     config,

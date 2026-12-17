@@ -142,6 +142,9 @@ impl Default for ClientConfig {
     }
 }
 
+/// Remembers the last address of each server name, in the data directory.
+const ADDRESSES_FILE: &str = "server-addresses.json";
+
 /// `host:port` with the host resolved to its first IPv4 address.
 fn resolve_v4(addr: &str) -> Result<(Ipv4Addr, u16), String> {
     addr.to_socket_addrs()
@@ -156,11 +159,43 @@ fn resolve_v4(addr: &str) -> Result<(Ipv4Addr, u16), String> {
 impl ClientConfig {
     /// The same config with the server and relay as addresses. The kill
     /// switch blocks name lookups outside the tunnel, so names are looked up
-    /// once, before it goes on.
-    fn resolved(mut self) -> Result<Self, String> {
+    /// before it goes on, and the answers are kept in `dir`: reconnecting
+    /// while it is already on (`blocked`) reuses them. An old address is
+    /// safe to try, since the server has to prove its pinned key.
+    fn resolved(
+        mut self,
+        dir: &std::path::Path,
+        blocked: bool,
+        lookup: impl Fn(&str) -> Result<(Ipv4Addr, u16), String>,
+    ) -> Result<Self, String> {
+        let path = dir.join(ADDRESSES_FILE);
+        let mut known: BTreeMap<String, Ipv4Addr> =
+            std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let mut learned = false;
         for addr in std::iter::once(&mut self.server_addr).chain(self.relay_addr.as_mut()) {
-            let (ip, port) = resolve_v4(addr)?;
+            if addr.parse::<SocketAddr>().is_ok_and(|a| a.is_ipv4()) {
+                continue;
+            }
+            let (host, port) = addr.rsplit_once(':').ok_or_else(|| format!("{addr} is not host:port"))?;
+            let (ip, port) = if blocked {
+                let ip = known.get(host).ok_or_else(|| {
+                    format!(
+                        "the address of {host} can't be looked up while the internet is blocked. \
+                         Choose \"Restore internet without the VPN\", then connect again"
+                    )
+                })?;
+                (*ip, port.parse().map_err(|_| format!("{addr} has no valid port"))?)
+            } else {
+                let (ip, port) = lookup(addr)?;
+                learned |= known.insert(host.to_string(), ip) != Some(ip);
+                (ip, port)
+            };
             *addr = format!("{ip}:{port}");
+        }
+        if learned {
+            // Best effort: without it, a later Reconnect explains itself.
+            let _ = std::fs::create_dir_all(dir);
+            let _ = serde_json::to_string(&known).map(|t| std::fs::write(&path, t));
         }
         Ok(self)
     }
@@ -521,8 +556,10 @@ fn start_with(
 ) -> Result<Running, String> {
     let pinned = config.verifying_key()?;
     let full = config.tunnel == TunnelMode::WireGuard && config.routing == RouteMode::Full;
-    let config = if full { config.resolved()? } else { config };
-    let guard = match firewall.filter(|_| full) {
+    let firewall = firewall.filter(|_| full);
+    let blocked = firewall.as_ref().is_some_and(|f| f.engaged().unwrap_or(false));
+    let config = if full { config.resolved(&data_dir, blocked, resolve_v4)? } else { config };
+    let guard = match firewall {
         Some(f) => Some((f, config.firewall_rules()?)),
         None => None,
     };
@@ -788,6 +825,35 @@ mod tests {
             running.stop();
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// Reconnecting while the kill switch is on: no lookup is possible, so
+    /// the address from the last connect is used, or the error says what to do.
+    #[test]
+    fn a_server_name_survives_reconnecting_while_blocked() {
+        let dir = std::env::temp_dir().join(format!("qrypt-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let config = || ClientConfig {
+            server_addr: "vpn.example:51821".into(),
+            relay_addr: Some("vpn.example:443".into()),
+            ..ClientConfig::default()
+        };
+        let never = |_: &str| -> Result<(Ipv4Addr, u16), String> { panic!("looked up while blocked") };
+
+        let err = config().resolved(&dir, true, never).unwrap_err();
+        assert!(err.contains("vpn.example") && err.contains("Restore internet"), "{err}");
+
+        let ip = Ipv4Addr::new(203, 0, 113, 9);
+        let answer = |a: &str| Ok((ip, a.rsplit_once(':').unwrap().1.parse().unwrap()));
+        for c in [config().resolved(&dir, false, answer), config().resolved(&dir, true, never)] {
+            let c = c.unwrap();
+            assert_eq!(c.server_addr, "203.0.113.9:51821");
+            assert_eq!(c.relay_addr.as_deref(), Some("203.0.113.9:443"));
+        }
+        // A plain address needs neither a lookup nor the file.
+        let plain = ClientConfig::default().resolved(&dir, true, never).unwrap();
+        assert_eq!(plain.server_addr, DEFAULT_SERVER_ADDR);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -33,7 +33,7 @@ const STATUS = { disconnected: "Not connected", connecting: "Connecting…", con
 function App() {
   const vpn = useVpn();
   const now = useNow(500);
-  const statusText = vpn.tunnelDown ? "Tunnel down" : STATUS[vpn.status];
+  const statusText = vpn.reconnecting ? "Reconnecting…" : STATUS[vpn.status];
   const [tab, setTab] = useState<Tab>("home");
   const [collapsed, setCollapsed] = useState(false);
   const content = useRef<HTMLElement>(null);
@@ -71,7 +71,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className={`sidebar__status sidebar__status--${vpn.tunnelDown ? "blocked" : vpn.status}`} title={statusText}>
+        <div className={`sidebar__status sidebar__status--${vpn.reconnecting ? "connecting" : vpn.status}`} title={statusText}>
           <i />
           <span className="sidebar__label">{statusText}</span>
         </div>

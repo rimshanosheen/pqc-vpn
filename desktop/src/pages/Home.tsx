@@ -18,10 +18,10 @@ function subtitle(vpn: Vpn): string {
   if (vpn.status === "blocked")
     return "The VPN stopped unexpectedly, so QryptVPN is keeping your traffic from going out unprotected.";
   const guarded = vpn.info?.kill_switch;
-  if (vpn.tunnelDown)
+  if (vpn.reconnecting)
     return guarded
-      ? "The tunnel is down. Your traffic is blocked while it reconnects."
-      : "The tunnel is down. Your traffic may not be protected.";
+      ? "The connection to the server was lost. Your traffic is blocked until it is back."
+      : "The connection to the server was lost. Your traffic may not be protected.";
   // Only the kill switch makes "all" true (killswitch.rs).
   if (!guarded) return "IPv4 internet traffic is sent to the encrypted tunnel. Other traffic is not blocked.";
   return vpn.info?.allow_lan
@@ -44,13 +44,17 @@ export function Home({ vpn, now, openSettings }: { vpn: Vpn; now: number; openSe
       )}
 
       {/* One button: the brand Q, with what pressing it does underneath. */}
-      <button className={`power power--${status}`} onClick={vpn.toggleConnection} disabled={vpn.pending || !vpn.config}>
+      <button
+        className={`power power--${vpn.reconnecting ? "connecting" : status}`}
+        onClick={vpn.toggleConnection}
+        disabled={vpn.pending || !vpn.config}
+      >
         <LogoMark size={210} ringClass="power__ring" />
         <span className="power__label">{verb}</span>
       </button>
 
       <div className="home__status" aria-live="polite">
-        <h1>{vpn.tunnelDown ? "Reconnecting…" : HEADING[status]}</h1>
+        <h1>{vpn.reconnecting ? "Reconnecting…" : HEADING[status]}</h1>
         <p>{subtitle(vpn)}</p>
         {status === "blocked" && (
           <button className="ghost" onClick={vpn.restoreInternet} disabled={vpn.pending}>

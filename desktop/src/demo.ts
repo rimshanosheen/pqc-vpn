@@ -85,7 +85,8 @@ function agentTick(n: number): TickView {
     psk_rotations: n >= 22 ? 2 : n >= 9 ? 1 : 0,
     tunnel_up: true,
     wg_handshake_age_s: (n * TICK_S) % 120,
-    relay_connected: true,
+    // ?demo&relaydown: the relay loses the server after the first minute.
+    relay_connected: !(location.search.includes("relaydown") && n > 12),
     key_age_s: keyAge,
     key_age_cap_s: 3600,
     rekey_cooldown_ticks: n >= 22 ? Math.max(0, 12 - (n - 22)) : n >= 9 ? Math.max(0, 12 - (n - 9)) : 0,
