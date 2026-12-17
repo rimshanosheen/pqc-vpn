@@ -14,19 +14,20 @@
 //! made-up value.
 //!
 //! **Known limits, stated plainly:**
-//! - Connections are seen by snapshotting the TCP table once a tick. A
-//!   connection that opens and closes between two snapshots is invisible,
-//!   which includes a scan probe to a *closed* port (refused within one
-//!   round trip). Probes to filtered ports sit in `SYN_SENT` and are seen.
-//!   Catching every probe needs OS event tracing or packet capture.
+//! - Connections are seen by snapshotting the TCP table: once a tick for
+//!   the per-tick counts ([`ConnTracker`]), every [`POLL`] for the 60 s
+//!   counts ([`WindowTracker`]). A connection that opens and closes between
+//!   two snapshots is invisible. Catching every one needs OS event tracing
+//!   or packet capture.
 //! - No packet capture, so [`TrafficSample::packets`] stays empty and
 //!   Layer 3 reports not-ready (it contributes nothing rather than a guess).
 //!   Capture needs admin rights or Npcap/libpcap; that's a separate decision.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use sysinfo::Networks;
 use vpn_core::state::{TrafficSample, TrafficSignals};
@@ -37,6 +38,10 @@ pub enum TcpState {
     Listen,
     SynSent,
     Established,
+    /// Gone, but still listed: a pending connection that ends here never
+    /// connected.
+    Closed,
+    /// Any state a connection can only reach after connecting.
     Other,
 }
 
@@ -56,16 +61,157 @@ pub struct ConnStats {
     pub distinct_ports: u32,
 }
 
-/// How many ticks [`WindowCounts`] covers: 60 s of 5 s ticks.
-pub const WINDOW_TICKS: usize = 12;
+/// What [`WindowCounts`] covers.
+pub const WINDOW: Duration = Duration::from_secs(60);
 
-/// Distinct destinations among the new outbound connections of the last
-/// [`WINDOW_TICKS`] ticks. A union, not a sum: a port or host seen in
-/// several ticks counts once. Counts only; the addresses stay in the tracker.
+/// How often the TCP table is read for [`WindowCounts`]. Every 5 s missed
+/// most of a slow scan's connections (`evaluation/SCAN_COUNT_RESULTS.md`).
+pub const POLL: Duration = Duration::from_millis(500);
+
+/// The outbound connections opened in the last [`WINDOW`]. Counts only; the
+/// addresses stay in the tracker.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WindowCounts {
+    /// Different remote ports, each counted once.
     pub distinct_ports: u32,
+    /// Different remote hosts, each counted once.
     pub distinct_hosts: u32,
+    pub new_connections: u32,
+    /// Of those, the ones that went away without ever connecting, or have
+    /// not connected yet.
+    pub failed: u32,
+}
+
+/// One outbound connection seen opening.
+#[derive(Debug)]
+struct Attempt {
+    at: Instant,
+    host: IpAddr,
+    port: u16,
+    connected: bool,
+}
+
+/// Follows every outbound connection from first sight to its outcome, for
+/// [`WindowCounts`]. Works on time, not ticks, so it can be fed at any rate.
+#[derive(Debug, Default)]
+pub struct WindowTracker {
+    /// Every listed connection; `Some(n)` while its attempt is undecided.
+    open: HashMap<(SocketAddr, SocketAddr), Option<u64>>,
+    primed: bool,
+    /// Attempts in order of first sight; the front one has number `first`.
+    attempts: VecDeque<Attempt>,
+    first: u64,
+}
+
+impl WindowTracker {
+    /// Feeds one snapshot taken at `now`. As in [`ConnTracker::update`], the
+    /// first one only primes, and connections to our own listening ports are
+    /// not ours.
+    pub fn observe(&mut self, snapshot: &[TcpConn], now: Instant) {
+        self.expire(now);
+        let listening: HashSet<u16> =
+            snapshot.iter().filter(|c| c.state == TcpState::Listen).map(|c| c.local.port()).collect();
+        let mut open = HashMap::new();
+        for c in snapshot {
+            if c.state == TcpState::Listen || c.remote.ip().is_unspecified() {
+                continue;
+            }
+            let key = (c.local, c.remote);
+            let mut undecided = match self.open.get(&key) {
+                Some(known) => *known,
+                None if !self.primed || listening.contains(&c.local.port()) => None,
+                None => {
+                    self.attempts.push_back(Attempt {
+                        at: now,
+                        // One host, whether listed as IPv4 or IPv4-mapped IPv6.
+                        host: c.remote.ip().to_canonical(),
+                        port: c.remote.port(),
+                        connected: false,
+                    });
+                    Some(self.first + self.attempts.len() as u64 - 1)
+                }
+            };
+            match c.state {
+                TcpState::SynSent => {}
+                // It never connected, and no later state can change that.
+                TcpState::Closed => undecided = None,
+                _ => {
+                    // An attempt older than the window has been dropped.
+                    let at = undecided.take().and_then(|n| n.checked_sub(self.first));
+                    if let Some(a) = at.and_then(|i| self.attempts.get_mut(i as usize)) {
+                        a.connected = true;
+                    }
+                }
+            }
+            open.insert(key, undecided);
+        }
+        // Whatever is no longer listed keeps the outcome it had.
+        self.open = open;
+        self.primed = true;
+    }
+
+    fn expire(&mut self, now: Instant) {
+        while self.attempts.front().is_some_and(|a| now.saturating_duration_since(a.at) >= WINDOW) {
+            self.attempts.pop_front();
+            self.first += 1;
+        }
+    }
+
+    /// The counts for the [`WINDOW`] ending at `now`.
+    pub fn counts(&mut self, now: Instant) -> WindowCounts {
+        self.expire(now);
+        let a = &self.attempts;
+        WindowCounts {
+            distinct_ports: a.iter().map(|a| a.port).collect::<HashSet<_>>().len() as u32,
+            distinct_hosts: a.iter().map(|a| a.host).collect::<HashSet<_>>().len() as u32,
+            new_connections: a.len() as u32,
+            failed: a.iter().filter(|a| !a.connected).count() as u32,
+        }
+    }
+}
+
+/// Reads the TCP table every [`POLL`] on its own thread, until dropped.
+struct Poller {
+    stop: Arc<(Mutex<bool>, Condvar)>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Poller {
+    fn start(window: Arc<Mutex<WindowTracker>>) -> std::io::Result<Self> {
+        let stop = Arc::new((Mutex::new(false), Condvar::new()));
+        let signal = Arc::clone(&stop);
+        let thread = std::thread::Builder::new().name("tcp-table".into()).spawn(move || {
+            let (stopped, wake) = &*signal;
+            loop {
+                observe_now(&window);
+                let guard = stopped.lock().expect("stop mutex poisoned");
+                let waited = wake.wait_timeout_while(guard, POLL, |stopped| !*stopped);
+                if *waited.expect("stop mutex poisoned").0 {
+                    return;
+                }
+            }
+        })?;
+        Ok(Self { stop, thread: Some(thread) })
+    }
+}
+
+impl Drop for Poller {
+    fn drop(&mut self) {
+        *self.stop.0.lock().expect("stop mutex poisoned") = true;
+        self.stop.1.notify_all();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Reads the table and feeds it, under one lock: the poller and `sample`
+/// both do this, and a snapshot must never be fed after a newer one.
+fn observe_now(window: &Mutex<WindowTracker>) -> Vec<TcpConn> {
+    let mut w = window.lock().expect("window mutex poisoned");
+    let snapshot = os::tcp_connections();
+    w.observe(&snapshot, Instant::now());
+    snapshot
 }
 
 /// Diffs consecutive TCP-table snapshots into per-tick connection counts.
@@ -74,8 +220,6 @@ pub struct ConnTracker {
     /// Connections in the previous snapshot, keyed by (local, remote).
     previous: HashMap<(SocketAddr, SocketAddr), TcpState>,
     primed: bool,
-    /// Destinations first seen in each of the last [`WINDOW_TICKS`] ticks.
-    recent: VecDeque<HashSet<(IpAddr, u16)>>,
 }
 
 impl ConnTracker {
@@ -106,7 +250,6 @@ impl ConnTracker {
         let mut stats = ConnStats::default();
         if self.primed {
             let mut ports = HashSet::new();
-            let mut opened = HashSet::new();
             for (&(local, remote), &state) in &current {
                 let is_new = !self.previous.contains_key(&(local, remote));
                 if !is_new || listening.contains(&local.port()) {
@@ -114,9 +257,6 @@ impl ConnTracker {
                 }
                 stats.attempts += 1;
                 ports.insert(remote.port());
-                // One host, whether the table shows it as IPv4 or as an
-                // IPv4-mapped IPv6 address.
-                opened.insert((remote.ip().to_canonical(), remote.port()));
                 // Only SYN_SENT means "not connected (yet)". A connection
                 // already in FIN_WAIT / TIME_WAIT / CLOSE_WAIT connected and
                 // finished: a short, ordinary request, not a failure.
@@ -131,24 +271,11 @@ impl ConnTracker {
                 .count() as u32;
             stats.failed = (stats.failed + vanished_pending).min(stats.attempts);
             stats.distinct_ports = ports.len() as u32;
-            self.recent.push_back(opened);
-            if self.recent.len() > WINDOW_TICKS {
-                self.recent.pop_front();
-            }
         }
 
         self.previous = current;
         self.primed = true;
         stats
-    }
-
-    /// Distinct destinations over the last [`WINDOW_TICKS`] updates.
-    pub fn window(&self) -> WindowCounts {
-        let all = || self.recent.iter().flatten();
-        WindowCounts {
-            distinct_ports: all().map(|(_, port)| port).collect::<HashSet<_>>().len() as u32,
-            distinct_hosts: all().map(|(host, _)| host).collect::<HashSet<_>>().len() as u32,
-        }
     }
 }
 
@@ -178,6 +305,11 @@ pub fn retransmit_reading(prev: Option<(u64, u64)>, now: Option<(u64, u64)>) -> 
 /// Desktop's [`TrafficSignals`].
 pub struct SystemTrafficSignals {
     inner: Mutex<Inner>,
+    window: Arc<Mutex<WindowTracker>>,
+    /// Stops with this value, so with the session that owns it. `None` where
+    /// there is no TCP table to read, or the thread could not be started (the
+    /// window is then fed once per `sample`).
+    _poller: Option<Poller>,
 }
 
 struct Inner {
@@ -191,9 +323,13 @@ impl SystemTrafficSignals {
     /// Takes a baseline reading so the first `sample` covers a real
     /// interval.
     pub fn new() -> Self {
+        let window = Arc::new(Mutex::new(WindowTracker::default()));
         let mut conns = ConnTracker::default();
-        conns.update(&os::tcp_connections());
+        conns.update(&observe_now(&window));
+        let has_table = cfg!(any(windows, target_os = "linux"));
         Self {
+            _poller: has_table.then(|| Poller::start(Arc::clone(&window)).ok()).flatten(),
+            window,
             inner: Mutex::new(Inner {
                 networks: Networks::new_with_refreshed_list(),
                 last: Instant::now(),
@@ -205,10 +341,10 @@ impl SystemTrafficSignals {
 }
 
 impl SystemTrafficSignals {
-    /// The 60-second counts as of the last `sample`. Not part of
+    /// The counts for the last 60 seconds, up to now. Not part of
     /// `TrafficSample`: no detector rule reads them yet.
     pub fn window_counts(&self) -> WindowCounts {
-        self.inner.lock().expect("traffic mutex poisoned").conns.window()
+        self.window.lock().expect("window mutex poisoned").counts(Instant::now())
     }
 }
 
@@ -237,7 +373,7 @@ impl TrafficSignals for SystemTrafficSignals {
             pkts += data.packets_transmitted() + data.packets_received();
         }
 
-        let conn = inner.conns.update(&os::tcp_connections());
+        let conn = inner.conns.update(&observe_now(&self.window));
         let counters = os::tcp_segment_counters();
         let (retransmit, segments_sent) = retransmit_reading(inner.tcp_counters, counters);
         inner.tcp_counters = counters;
@@ -275,6 +411,7 @@ pub fn parse_proc_net_tcp(text: &str) -> Vec<TcpConn> {
             let state = match u8::from_str_radix(cols.next()?, 16).ok()? {
                 0x01 => TcpState::Established,
                 0x02 => TcpState::SynSent,
+                0x07 => TcpState::Closed,
                 0x0A => TcpState::Listen,
                 _ => TcpState::Other,
             };
@@ -359,8 +496,8 @@ mod os {
     use windows_sys::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_INSUFFICIENT_BUFFER, NO_ERROR};
     use windows_sys::Win32::NetworkManagement::IpHelper::{
         GetExtendedTcpTable, GetNetworkParams, GetTcp6Table, GetTcpStatisticsEx, FIXED_INFO_W2KSP1,
-        MIB_TCP6TABLE, MIB_TCPSTATS_LH, MIB_TCPTABLE, MIB_TCP_STATE_ESTAB, MIB_TCP_STATE_LISTEN,
-        MIB_TCP_STATE_SYN_SENT, TCP_TABLE_BASIC_ALL,
+        MIB_TCP6TABLE, MIB_TCPSTATS_LH, MIB_TCPTABLE, MIB_TCP_STATE_CLOSED, MIB_TCP_STATE_DELETE_TCB,
+        MIB_TCP_STATE_ESTAB, MIB_TCP_STATE_LISTEN, MIB_TCP_STATE_SYN_SENT, TCP_TABLE_BASIC_ALL,
     };
     use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 
@@ -371,6 +508,7 @@ mod os {
             MIB_TCP_STATE_LISTEN => TcpState::Listen,
             MIB_TCP_STATE_SYN_SENT => TcpState::SynSent,
             MIB_TCP_STATE_ESTAB => TcpState::Established,
+            MIB_TCP_STATE_CLOSED | MIB_TCP_STATE_DELETE_TCB => TcpState::Closed,
             _ => TcpState::Other,
         }
     }
@@ -540,57 +678,147 @@ mod tests {
         assert_eq!(s, ConnStats { attempts: 1, failed: 1, distinct_ports: 1 });
     }
 
-    /// A slow scan: 10 new ports every tick. Each tick looks harmless; the
-    /// window adds them up.
+    /// Feeds a [`WindowTracker`] at chosen times.
+    struct Clock {
+        w: WindowTracker,
+        start: Instant,
+        local: u16,
+    }
+
+    impl Clock {
+        fn new() -> Self {
+            let mut c = Self { w: WindowTracker::default(), start: Instant::now(), local: 40_000 };
+            c.feed(0, &[]); // primes
+            c
+        }
+        fn at(&self, ms: u64) -> Instant {
+            self.start + Duration::from_millis(ms)
+        }
+        fn feed(&mut self, ms: u64, snapshot: &[TcpConn]) {
+            let now = self.at(ms);
+            self.w.observe(snapshot, now);
+        }
+        fn counts(&mut self, ms: u64) -> WindowCounts {
+            let now = self.at(ms);
+            self.w.counts(now)
+        }
+        /// A connection from a fresh local port.
+        fn open(&mut self, remote: &str, state: TcpState) -> TcpConn {
+            self.local += 1;
+            conn(&format!("10.0.0.2:{}", self.local), remote, state)
+        }
+    }
+
+    /// 100 ports, two a second, each refused within half a second. A look
+    /// every 5 s would catch one in ten.
     #[test]
-    fn the_window_is_a_union_over_twelve_ticks() {
-        let mut t = ConnTracker::default();
-        t.update(&[]);
-        assert_eq!(t.window(), WindowCounts::default());
-        let mut local = 40_000;
-        let mut tick = |t: &mut ConnTracker, remotes: &[String]| {
-            let snap: Vec<TcpConn> = remotes
-                .iter()
-                .map(|r| {
-                    local += 1;
-                    conn(&format!("10.0.0.2:{local}"), r, TcpState::SynSent)
-                })
-                .collect();
-            t.update(&snap)
-        };
-        for i in 0..12 {
-            let remotes: Vec<String> = (0..10).map(|p| format!("10.0.0.9:{}", 1 + i * 10 + p)).collect();
-            assert_eq!(tick(&mut t, &remotes).distinct_ports, 10);
+    fn the_window_sees_a_slow_scan_between_ticks() {
+        let mut c = Clock::new();
+        for i in 0..100 {
+            let probe = c.open(&format!("10.0.0.9:{}", i + 1), TcpState::SynSent);
+            c.feed(500 * (i + 1), &[probe]);
         }
-        assert_eq!(t.window(), WindowCounts { distinct_ports: 120, distinct_hosts: 1 });
+        let got = c.counts(50_100);
+        assert_eq!(got, WindowCounts { distinct_ports: 100, distinct_hosts: 1, new_connections: 100, failed: 100 });
+    }
 
-        // The same port again and again is one port, not a sum.
-        for _ in 0..12 {
-            tick(&mut t, &["10.0.0.9:443".into()]);
-        }
-        assert_eq!(t.window(), WindowCounts { distinct_ports: 1, distinct_hosts: 1 }, "the scan has aged out");
+    #[test]
+    fn the_window_is_sixty_seconds_whatever_the_feeding_rate() {
+        let mut c = Clock::new();
+        let early = c.open("10.0.0.9:80", TcpState::Established);
+        c.feed(1_000, &[early]);
+        let late = c.open("10.0.0.8:81", TcpState::Established);
+        c.feed(40_000, &[early, late]);
+        assert_eq!(c.counts(60_999).distinct_ports, 2);
+        assert_eq!(c.counts(61_000).distinct_ports, 1, "the first is now 60 s old");
+        assert_eq!(c.counts(100_000), WindowCounts::default(), "with no new snapshot at all");
+        // Still listed, so not new again.
+        c.feed(101_000, &[early, late]);
+        assert_eq!(c.counts(101_000), WindowCounts::default());
+    }
 
-        // One port on many hosts, and a host listed both ways counts once.
-        let mut hosts: Vec<String> = (1..=50).map(|h| format!("10.0.1.{h}:445")).collect();
-        hosts.push("[::ffff:10.0.1.1]:445".into());
-        tick(&mut t, &hosts);
-        assert_eq!(t.window(), WindowCounts { distinct_ports: 2, distinct_hosts: 51 });
-        for _ in 0..11 {
-            tick(&mut t, &[]);
+    #[test]
+    fn ports_and_hosts_count_once_however_often_they_are_used() {
+        let mut c = Clock::new();
+        for i in 0..20 {
+            let again = c.open("10.0.0.9:443", TcpState::Established);
+            c.feed(500 * (i + 1), &[again]);
         }
-        assert_eq!(t.window().distinct_hosts, 50, "still inside the last 12 ticks");
-        tick(&mut t, &[]);
-        assert_eq!(t.window(), WindowCounts::default(), "gone on the 13th");
+        // The same host, as the IPv6 table lists it.
+        let mapped = c.open("[::ffff:10.0.0.9]:443", TcpState::Established);
+        c.feed(11_000, &[mapped]);
+        let got = c.counts(11_000);
+        assert_eq!(got, WindowCounts { distinct_ports: 1, distinct_hosts: 1, new_connections: 21, failed: 0 });
+    }
+
+    /// Failed: gone without connecting, or not connected yet. Nothing else.
+    #[test]
+    fn only_connections_that_never_connect_are_failures() {
+        let mut c = Clock::new();
+        let slow = c.open("10.0.0.9:1", TcpState::SynSent);
+        let refused = c.open("10.0.0.9:2", TcpState::SynSent);
+        let closed = c.open("10.0.0.9:3", TcpState::SynSent);
+        let short = c.open("10.0.0.9:4", TcpState::Other); // already in TIME_WAIT
+        c.feed(500, &[slow, refused, closed, short]);
+        assert_eq!(c.counts(500).failed, 3, "three are still pending");
+
+        let slow = TcpConn { state: TcpState::Established, ..slow };
+        let closed = TcpConn { state: TcpState::Closed, ..closed };
+        c.feed(1_000, &[slow, closed, short]);
+        assert_eq!(c.counts(1_000).failed, 2, "one connected, one vanished, one closed unconnected");
+
+        c.feed(1_500, &[]);
+        let got = c.counts(1_500);
+        assert_eq!((got.new_connections, got.failed), (4, 2), "closing after connecting is not a failure");
     }
 
     #[test]
     fn the_window_ignores_what_was_already_open_and_inbound_connections() {
-        let mut t = ConnTracker::default();
-        let open = conn("10.0.0.2:50000", "1.1.1.1:443", TcpState::Established);
+        let mut w = WindowTracker::default();
+        let now = Instant::now();
+        let pending = conn("10.0.0.2:50000", "1.1.1.1:443", TcpState::SynSent);
         let listen = conn("0.0.0.0:22", "0.0.0.0:0", TcpState::Listen);
-        t.update(&[open, listen]);
-        t.update(&[open, listen, conn("10.0.0.2:22", "10.0.0.7:51000", TcpState::Established)]);
-        assert_eq!(t.window(), WindowCounts::default());
+        let inbound = conn("10.0.0.2:22", "10.0.0.7:51000", TcpState::Established);
+        w.observe(&[pending, listen], now);
+        w.observe(&[pending, listen, inbound], now);
+        w.observe(&[listen], now);
+        assert_eq!(w.counts(now), WindowCounts::default());
+    }
+
+    /// An attempt that connects only after its entry has left the window
+    /// must not mark a newer one.
+    #[test]
+    fn a_late_answer_does_not_touch_newer_attempts() {
+        let mut c = Clock::new();
+        let old = c.open("10.0.0.9:1", TcpState::SynSent);
+        c.feed(1_000, &[old]);
+        let new = c.open("10.0.0.9:2", TcpState::SynSent);
+        c.feed(62_000, &[old, new]);
+        c.feed(62_500, &[TcpConn { state: TcpState::Established, ..old }, new]);
+        let got = c.counts(62_500);
+        assert_eq!((got.new_connections, got.failed), (1, 1));
+    }
+
+    /// The real thing: connections opened and closed between two `sample`
+    /// calls are counted, and dropping the value ends the thread at once.
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn the_background_reader_counts_live_connections_and_stops() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = server.local_addr().unwrap();
+        let t = SystemTrafficSignals::new();
+        std::thread::sleep(POLL);
+        let open: Vec<_> = (0..5).map(|_| std::net::TcpStream::connect(addr).unwrap()).collect();
+        std::thread::sleep(POLL * 3);
+        let seen = t.window_counts();
+        drop(open);
+        assert!(seen.new_connections >= 5 && seen.distinct_ports >= 1, "{seen:?}");
+
+        let window = Arc::downgrade(&t.window);
+        let began = Instant::now();
+        drop(t);
+        assert!(began.elapsed() < POLL, "stopped without waiting out the interval");
+        assert!(window.upgrade().is_none(), "the thread has let go of the window");
     }
 
     #[test]
