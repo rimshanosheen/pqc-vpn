@@ -37,6 +37,7 @@ use vpn_core::session::{KeyRotation, Outcome, ServerEndpoint, TickReport, VpnSes
 use vpn_core::state::{SessionPsk, TunnelConfig, TunnelError, TunnelHandle, TunnelStatus};
 
 use crate::device_state::SysinfoDeviceState;
+use crate::killswitch::{self, Allowed, Firewall, Proto, Rules};
 use crate::relay_client::RelayClient;
 use crate::traffic::SystemTrafficSignals;
 use crate::wg_identity::WgIdentity;
@@ -120,6 +121,10 @@ pub struct ClientConfig {
     /// The timer when the agent is off; one of [`REKEY_INTERVALS_MIN`].
     #[serde(default = "default_rekey_interval")]
     pub rekey_interval_min: u32,
+    /// Full tunnel only: lets local devices (printers, file shares) be
+    /// reached outside the tunnel. Off by default.
+    #[serde(default)]
+    pub allow_lan: bool,
 }
 
 impl Default for ClientConfig {
@@ -132,11 +137,43 @@ impl Default for ClientConfig {
             routing: RouteMode::Split,
             rl_agent: true,
             rekey_interval_min: DEFAULT_REKEY_INTERVAL_MIN,
+            allow_lan: false,
         }
     }
 }
 
+/// `host:port` with the host resolved to its first IPv4 address.
+fn resolve_v4(addr: &str) -> Result<(Ipv4Addr, u16), String> {
+    addr.to_socket_addrs()
+        .map_err(|e| format!("full tunnel: cannot resolve {addr}: {e}"))?
+        .find_map(|a| match a {
+            SocketAddr::V4(a) => Some((*a.ip(), a.port())),
+            SocketAddr::V6(_) => None,
+        })
+        .ok_or_else(|| format!("full tunnel: {addr} has no IPv4 address"))
+}
+
 impl ClientConfig {
+    /// The same config with the server and relay as addresses. The kill
+    /// switch blocks name lookups outside the tunnel, so names are looked up
+    /// once, before it goes on.
+    fn resolved(mut self) -> Result<Self, String> {
+        for addr in std::iter::once(&mut self.server_addr).chain(self.relay_addr.as_mut()) {
+            let (ip, port) = resolve_v4(addr)?;
+            *addr = format!("{ip}:{port}");
+        }
+        Ok(self)
+    }
+
+    /// What this session needs outside its tunnel.
+    fn firewall_rules(&self) -> Result<Rules, String> {
+        let servers = std::iter::once(&self.server_addr)
+            .chain(self.relay_addr.as_ref())
+            .map(|a| resolve_v4(a).map(|(ip, port)| Allowed { ip, proto: Proto::Tcp, port }))
+            .collect::<Result<_, _>>()?;
+        Ok(Rules { servers, tunnel: None, allow_lan: self.allow_lan })
+    }
+
     /// The tunnel routing this config asks for. A full tunnel bypasses the
     /// handshake server and the relay (resolved to IPv4 here), so neither
     /// connection is routed into the tunnel it carries.
@@ -425,6 +462,11 @@ pub enum SessionEvent {
         relay: Option<String>,
         /// This machine's WireGuard public key (base64): its peer identity.
         client_pubkey: String,
+        /// Whether traffic outside the tunnel is blocked. False where there
+        /// is no kill switch (macOS, Linux, split tunnel, dry run).
+        kill_switch: bool,
+        /// Whether local devices are exempt from that block.
+        allow_lan: bool,
     },
     Tick(TickView),
     Error { message: String },
@@ -468,7 +510,22 @@ pub fn start(
     data_dir: PathBuf,
     on_event: impl Fn(SessionEvent) + Send + 'static,
 ) -> Result<Running, String> {
+    start_with(config, data_dir, killswitch::system(), on_event)
+}
+
+fn start_with(
+    config: ClientConfig,
+    data_dir: PathBuf,
+    firewall: Option<Arc<dyn Firewall>>,
+    on_event: impl Fn(SessionEvent) + Send + 'static,
+) -> Result<Running, String> {
     let pinned = config.verifying_key()?;
+    let full = config.tunnel == TunnelMode::WireGuard && config.routing == RouteMode::Full;
+    let config = if full { config.resolved()? } else { config };
+    let guard = match firewall.filter(|_| full) {
+        Some(f) => Some((f, config.firewall_rules()?)),
+        None => None,
+    };
     let routing = config.routing()?;
     let rotation = Arc::new(Mutex::new(key_rotation(config.rl_agent, config.rekey_interval_min)?));
     let identity = WgIdentity::load_or_create(&data_dir)
@@ -486,16 +543,24 @@ pub fn start(
 
     let handle = std::thread::Builder::new()
         .name("vpn-session".into())
-        .spawn(move || run(config, routing, endpoint, identity, data_dir, stop_flag, rotation_choice, on_event))
+        .spawn(move || run(config, routing, guard, endpoint, identity, data_dir, stop_flag, rotation_choice, on_event))
         .map_err(|e| format!("could not start the session thread: {e}"))?;
 
     Ok(Running { stop, rotation, handle })
 }
 
+/// Runs the session, holding the kill switch around it: on before the first
+/// packet to the server, and off again only when
+/// - the user disconnected, or
+/// - the first connect failed and nothing was blocked before it.
+///
+/// Any other ending leaves it on, so traffic stays blocked until the user
+/// reconnects or chooses to restore normal internet access.
 #[allow(clippy::too_many_arguments)]
 fn run(
     config: ClientConfig,
     routing: Routing,
+    guard: Option<(Arc<dyn Firewall>, Rules)>,
     endpoint: ServerEndpoint,
     identity: WgIdentity,
     data_dir: PathBuf,
@@ -503,44 +568,91 @@ fn run(
     rotation: Arc<Mutex<KeyRotation>>,
     on_event: impl Fn(SessionEvent),
 ) {
-    let policy = match Policy::from_embedded() {
-        Ok(p) => p,
-        Err(e) => return on_event(SessionEvent::Error { message: e.to_string() }),
-    };
+    let mut was_blocked = false;
+    if let Some((firewall, rules)) = &guard {
+        was_blocked = firewall.engaged().unwrap_or(false);
+        // Without it we would be promising protection we can't give.
+        if let Err(message) = firewall.apply(rules) {
+            return on_event(SessionEvent::Error { message });
+        }
+    }
+    let firewall = guard.as_ref().map(|(f, _)| Arc::clone(f));
+    let ended = session_loop(config, routing, guard, endpoint, identity, data_dir, &stop, rotation, &on_event);
+
+    let user_stopped = stop.load(Ordering::Relaxed);
+    let mut errors = Vec::new();
+    if let Some(f) = firewall.filter(|_| user_stopped || (ended.is_err() && !was_blocked)) {
+        errors.extend(f.release().err());
+    }
+    errors.extend(ended.err());
+    for message in errors {
+        on_event(SessionEvent::Error { message });
+    }
+    on_event(SessionEvent::Stopped);
+}
+
+/// Undoes whatever an earlier run left behind: its tunnel, its config file
+/// and the kill switch. Normal internet access afterwards.
+pub fn restore_internet(data_dir: &std::path::Path) -> Result<(), String> {
+    if cfg!(windows) {
+        WgTunnel::remove_leftover(data_dir, &Tools::detect(), default_runner().as_ref());
+    }
+    killswitch::system().map_or(Ok(()), |f| f.release())
+}
+
+/// The session itself. `Err` means it never connected; anything that goes
+/// wrong later is reported as an event.
+#[allow(clippy::too_many_arguments)]
+fn session_loop(
+    config: ClientConfig,
+    routing: Routing,
+    guard: Option<(Arc<dyn Firewall>, Rules)>,
+    endpoint: ServerEndpoint,
+    identity: WgIdentity,
+    data_dir: PathBuf,
+    stop: &AtomicBool,
+    rotation: Arc<Mutex<KeyRotation>>,
+    on_event: &impl Fn(SessionEvent),
+) -> Result<(), String> {
+    let policy = Policy::from_embedded().map_err(|e| e.to_string())?;
+    let (kill_switch, allow_lan) = (guard.is_some(), config.allow_lan);
 
     // The relay must be listening before WireGuard starts sending to it, and
     // must outlive the session (it is dropped after the tunnel comes down).
     let relay = match (config.tunnel, config.relay_addr.as_deref()) {
-        (TunnelMode::WireGuard, Some(addr)) => match RelayClient::start(addr) {
-            Ok(r) => Some(r),
-            Err(e) => return on_event(SessionEvent::Error { message: format!("relay: {e}") }),
-        },
+        (TunnelMode::WireGuard, Some(addr)) => {
+            Some(RelayClient::start(addr).map_err(|e| format!("relay: {e}"))?)
+        }
         _ => None,
     };
 
     let tunnel = match config.tunnel {
-        TunnelMode::WireGuard => DesktopTunnel::WireGuard(WgTunnel::new(
-            data_dir,
-            identity.private_base64(),
-            relay.as_ref().map(RelayClient::local_addr),
-            Tools::detect(),
-            default_runner(),
-        )
-        .with_routing(routing)),
+        TunnelMode::WireGuard => {
+            let t = WgTunnel::new(
+                data_dir,
+                identity.private_base64(),
+                relay.as_ref().map(RelayClient::local_addr),
+                Tools::detect(),
+                default_runner(),
+            )
+            .with_routing(routing);
+            DesktopTunnel::WireGuard(match guard {
+                Some((firewall, rules)) => t.with_firewall(firewall, rules),
+                None => t,
+            })
+        }
         TunnelMode::DryRun => DesktopTunnel::DryRun(PendingTunnel::default()),
     };
 
-    let mut session = match VpnSession::connect_with(
+    let mut session = VpnSession::connect_with(
         endpoint,
         SysinfoDeviceState::new(),
         SystemTrafficSignals::new(),
         tunnel,
         policy,
         *rotation.lock().expect("rotation mutex poisoned"),
-    ) {
-        Ok(s) => s,
-        Err(e) => return on_event(SessionEvent::Error { message: format!("connect failed: {e}") }),
-    };
+    )
+    .map_err(|e| format!("connect failed: {e}"))?;
 
     on_event(SessionEvent::Connected {
         in_force: session.in_force().name(),
@@ -550,6 +662,8 @@ fn run(
         routing: config.routing,
         relay: relay.as_ref().map(|r| r.server().to_string()),
         client_pubkey: base64_key(identity.public_key()),
+        kill_switch,
+        allow_lan,
     });
 
     let period = Duration::from_secs(TICK_SECONDS as u64);
@@ -589,7 +703,7 @@ fn run(
         on_event(SessionEvent::Error { message: format!("tearing the tunnel down: {e}") });
     }
     drop(relay);
-    on_event(SessionEvent::Stopped);
+    Ok(())
 }
 
 fn base64_key(key: [u8; 32]) -> String {
@@ -642,6 +756,50 @@ mod tests {
         )
         .unwrap();
         assert_eq!(old.routing, RouteMode::Split);
+    }
+
+    /// A connect that fails gives the internet back, unless it was already
+    /// blocked (an earlier session ended without the user's say-so).
+    #[test]
+    fn a_failed_connect_restores_the_state_it_found() {
+        use crate::killswitch::tests::FakeFirewall;
+        // A port nothing listens on: the handshake is refused at once.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        for was_blocked in [false, true] {
+            let dir = std::env::temp_dir().join(format!("qrypt-ks-{was_blocked}-{}", std::process::id()));
+            let fw = Arc::new(FakeFirewall::default());
+            if was_blocked {
+                fw.apply(&Rules::default()).unwrap();
+            }
+            let c = ClientConfig {
+                server_addr: format!("127.0.0.1:{port}"),
+                relay_addr: None,
+                routing: RouteMode::Full,
+                ..ClientConfig::default()
+            };
+            let (tx, rx) = std::sync::mpsc::channel();
+            let shared: Arc<dyn Firewall> = fw.clone();
+            let running = start_with(c, dir.clone(), Some(shared), move |e| drop(tx.send(e))).unwrap();
+            let events: Vec<_> = rx.iter().collect();
+            assert!(matches!(events[0], SessionEvent::Error { .. }), "{events:?}");
+            assert!(matches!(events.last(), Some(SessionEvent::Stopped)));
+            assert_eq!(fw.engaged().unwrap(), was_blocked);
+            assert!(fw.log.lock().unwrap().iter().any(Option::is_some), "it was on during the attempt");
+            running.stop();
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn the_session_allows_only_its_own_server_and_relay() {
+        let c = ClientConfig { routing: RouteMode::Full, ..ClientConfig::default() };
+        let ip = Ipv4Addr::new(168, 144, 73, 113);
+        let r = c.firewall_rules().unwrap();
+        assert_eq!(
+            r.servers,
+            [Allowed { ip, proto: Proto::Tcp, port: 51821 }, Allowed { ip, proto: Proto::Tcp, port: 443 }]
+        );
+        assert!(!r.allow_lan, "local devices are the user's choice");
     }
 
     #[test]

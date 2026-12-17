@@ -206,6 +206,9 @@ code {
 .sidebar__status--connecting i {
   background: var(--warn);
 }
+.sidebar__status--blocked i {
+  background: var(--bad);
+}
 .sidebar__status--connected i {
   background: var(--ok);
 }
@@ -333,6 +336,9 @@ code {
   margin-top: 4px;
   color: var(--muted);
   font-size: 1.04rem;
+}
+.home__status .ghost {
+  margin-top: 14px;
 }
 .home__meta {
   display: flex;

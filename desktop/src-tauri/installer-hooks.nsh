@@ -15,3 +15,13 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; The kill switch can outlive the app, so removing the app must remove it too.
+; The app is closed first, or a running session would put it straight back.
+!macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --restore-internet' $0
+  ${If} $0 <> 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "QryptVPN could not restore your internet connection (code $0).$\r$\n$\r$\nIf you are offline, restart this computer." /SD IDOK
+  ${EndIf}
+!macroend

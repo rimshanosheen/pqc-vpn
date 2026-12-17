@@ -60,11 +60,14 @@ fn main() {
 
     for event in rx {
         match event {
-            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, routing, relay, client_pubkey } => {
+            SessionEvent::Connected {
+                in_force, session_id, assigned_ip, tunnel, routing, relay, client_pubkey, kill_switch, ..
+            } => {
                 println!("CONNECTED  {in_force}  session {session_id}  tunnel ip {assigned_ip}");
                 println!(
-                    "           {tunnel:?} tunnel ({routing:?} routing), relay {}, client key {client_pubkey}",
-                    relay.as_deref().unwrap_or("off")
+                    "           {tunnel:?} tunnel ({routing:?} routing), relay {}, kill switch {}, client key {client_pubkey}",
+                    relay.as_deref().unwrap_or("off"),
+                    if kill_switch { "on" } else { "off" },
                 );
             }
             SessionEvent::Tick(t) => {

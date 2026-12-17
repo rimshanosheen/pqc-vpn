@@ -8,19 +8,30 @@ const HEADING: Record<ConnectionStatus, string> = {
   disconnected: "Not connected",
   connecting: "Connecting…",
   connected: "Connected",
+  blocked: "Internet blocked",
 };
 
 function subtitle(vpn: Vpn): string {
   if (vpn.status === "connecting") return "Running the post-quantum handshake with the server.";
   if (vpn.status === "disconnected") return "Your traffic is not going through QryptVPN.";
   if (vpn.info?.tunnel === "dry_run") return "Handshake only. No tunnel is carrying your traffic.";
-  // IPv6 is not tunnelled (wg_tunnel.rs), so don't say "all traffic".
-  return "All your IPv4 traffic goes through the encrypted tunnel.";
+  if (vpn.status === "blocked")
+    return "The VPN stopped unexpectedly, so QryptVPN is keeping your traffic from going out unprotected.";
+  const guarded = vpn.info?.kill_switch;
+  if (vpn.tunnelDown)
+    return guarded
+      ? "The tunnel is down. Your traffic is blocked while it reconnects."
+      : "The tunnel is down. Your traffic may not be protected.";
+  // Only the kill switch makes "all" true (killswitch.rs).
+  if (!guarded) return "IPv4 internet traffic is sent to the encrypted tunnel. Other traffic is not blocked.";
+  return vpn.info?.allow_lan
+    ? "All your internet traffic goes through the encrypted tunnel. Local devices are reached directly."
+    : "All your internet traffic goes through the encrypted tunnel.";
 }
 
 export function Home({ vpn, now, openSettings }: { vpn: Vpn; now: number; openSettings: () => void }) {
   const { status, info, connectedAt } = vpn;
-  const verb = status === "disconnected" ? "Connect" : status === "connecting" ? "Cancel" : "Disconnect";
+  const verb = status === "disconnected" ? "Connect" : status === "blocked" ? "Reconnect" : status === "connecting" ? "Cancel" : "Disconnect";
   return (
     <div className="home">
       {vpn.error && (
@@ -39,8 +50,13 @@ export function Home({ vpn, now, openSettings }: { vpn: Vpn; now: number; openSe
       </button>
 
       <div className="home__status" aria-live="polite">
-        <h1>{HEADING[status]}</h1>
+        <h1>{vpn.tunnelDown ? "Reconnecting…" : HEADING[status]}</h1>
         <p>{subtitle(vpn)}</p>
+        {status === "blocked" && (
+          <button className="ghost" onClick={vpn.restoreInternet} disabled={vpn.pending}>
+            Restore internet without the VPN
+          </button>
+        )}
       </div>
       <p className="home__meta">
         {status === "connected" && info ? (

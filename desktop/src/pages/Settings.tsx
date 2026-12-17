@@ -11,7 +11,7 @@ export function Settings({ vpn }: { vpn: Vpn }) {
 
   const set = (patch: Partial<ClientConfig>) => vpn.updateConfig({ ...config, ...patch });
   // These are read once, at connect.
-  const locked = vpn.status !== "disconnected";
+  const locked = vpn.status === "connecting" || vpn.status === "connected";
   const wireguard = config.tunnel === "wireguard";
   const relayOn = config.relay_addr !== null;
 
@@ -75,6 +75,17 @@ export function Settings({ vpn }: { vpn: Vpn }) {
             label="Send WireGuard over the TCP relay"
           />
         </Row>
+        <Row
+          title="Allow local devices"
+          note="Reach printers and file shares while connected (Windows). Others on the same network can see that traffic."
+        >
+          <Switch
+            checked={config.allow_lan}
+            disabled={locked || !wireguard}
+            onChange={(on) => set({ allow_lan: on })}
+            label="Allow local devices"
+          />
+        </Row>
       </Card>
 
       <details className="card advanced">
@@ -105,22 +116,12 @@ export function Settings({ vpn }: { vpn: Vpn }) {
               />
             </label>
           )}
-          <label className="field">
-            Pinned server key (ML-DSA-65, hex)
-            <textarea
-              rows={3}
-              value={config.verifying_key_hex}
-              onChange={(e) => set({ verifying_key_hex: e.target.value })}
-              spellCheck={false}
-            />
-          </label>
           <button
             className="ghost"
             onClick={() =>
               set({
                 server_addr: defaults.server_addr,
                 relay_addr: defaults.relay_addr,
-                verifying_key_hex: defaults.verifying_key_hex,
                 tunnel: defaults.tunnel,
               })
             }

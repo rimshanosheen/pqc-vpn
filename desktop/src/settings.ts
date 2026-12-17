@@ -32,8 +32,14 @@ function write(key: string, value: string) {
 export function loadConfig(defaults: ClientConfig): ClientConfig {
   try {
     const saved = JSON.parse(read(CONFIG_KEY) ?? "{}") as Partial<ClientConfig>;
-    // Routing is not a choice in the app: always the backend's full tunnel.
-    const config = { ...defaults, ...saved, routing: defaults.routing };
+    // Not choices in the app: always the backend's full tunnel, and the
+    // server key it shipped with (which the backend enforces too).
+    const config = {
+      ...defaults,
+      ...saved,
+      routing: defaults.routing,
+      verifying_key_hex: defaults.verifying_key_hex,
+    };
     if (!REKEY_INTERVALS_MIN.includes(config.rekey_interval_min)) {
       config.rekey_interval_min = defaults.rekey_interval_min;
     }

@@ -11,7 +11,8 @@ import { emit } from "@tauri-apps/api/event";
 import type { ClientConfig, ConnectionStatus, RouteMode, TickView } from "./types";
 
 const TICK_S = 5;
-let status: ConnectionStatus = "disconnected";
+// ?demo&blocked starts as if an earlier run had ended unexpectedly.
+let status: ConnectionStatus = location.search.includes("blocked") ? "blocked" : "disconnected";
 let timers: number[] = [];
 let rotation = { rlAgent: true, intervalMin: 60 };
 
@@ -110,6 +111,8 @@ function startSession(routing: RouteMode) {
         routing,
         relay: "188.166.56.32:443",
         client_pubkey: "hvTrsQ9puttDtXPo9aoHH27c9yGuWunWfseLW+pkFHQ=",
+        kill_switch: true,
+        allow_lan: false,
       });
       // Replay the first ticks quickly so there is history to look at,
       // then run in real time.
@@ -136,6 +139,7 @@ const defaultConfig: ClientConfig = {
   routing: "full",
   rl_agent: true,
   rekey_interval_min: 60,
+  allow_lan: false,
 };
 
 mockIPC(
@@ -156,6 +160,9 @@ mockIPC(
         return null;
       case "plugin:app|version":
         return "0.1.0";
+      case "restore_internet":
+        setStatus("disconnected");
+        return "disconnected";
       case "disconnect":
         stopSession();
         return "disconnected";
