@@ -23,7 +23,7 @@ The WireGuard tunnel needs WireGuard installed and an elevated terminal.
 
 ## Windows installer
 
-Every push builds it in CI: open the run on GitHub, then **Artifacts →
+CI builds it on request: on GitHub, **Actions → CI → Run workflow**, open that run, then **Artifacts →
 QryptVPN-windows-x64**. To build it yourself (Rust MSVC, Visual Studio C++
 Build Tools and Node needed), from the repo root:
 
