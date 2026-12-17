@@ -1,0 +1,90 @@
+[
+ {
+  "mode": "none",
+  "direction": "up",
+  "iperf3_MB": 50.07,
+  "capture_physical_MB": 50.15,
+  "interfaces_MB": {
+   "lo": 0.0,
+   "vcli": 50.15
+  },
+  "detector_MB": 50.15,
+  "agent_upload_input_MB": null,
+  "max_threat": 1.0,
+  "detector_ratio": 1.0
+ },
+ {
+  "mode": "none",
+  "direction": "down",
+  "iperf3_MB": 50.07,
+  "capture_physical_MB": 50.15,
+  "interfaces_MB": {
+   "lo": 0.0,
+   "vcli": 50.15
+  },
+  "detector_MB": 50.15,
+  "agent_upload_input_MB": null,
+  "max_threat": 0.0004175607142857145,
+  "detector_ratio": 1.0
+ },
+ {
+  "mode": "udp",
+  "direction": "up",
+  "iperf3_MB": 50.07,
+  "capture_physical_MB": 54.94,
+  "interfaces_MB": {
+   "lo": 0.0,
+   "vcli": 54.94,
+   "qrypt0": 53.32
+  },
+  "detector_MB": 54.94,
+  "agent_upload_input_MB": 54.8,
+  "max_threat": 1.0,
+  "detector_ratio": 1.1
+ },
+ {
+  "mode": "udp",
+  "direction": "down",
+  "iperf3_MB": 50.07,
+  "capture_physical_MB": 54.94,
+  "interfaces_MB": {
+   "lo": 0.0,
+   "vcli": 54.94,
+   "qrypt0": 53.32
+  },
+  "detector_MB": 54.94,
+  "agent_upload_input_MB": null,
+  "max_threat": 0.0009378785714285716,
+  "detector_ratio": 1.1
+ },
+ {
+  "mode": "relay",
+  "direction": "up",
+  "iperf3_MB": 49.94,
+  "capture_physical_MB": 57.51,
+  "interfaces_MB": {
+   "lo": 56.45,
+   "vcli": 57.51,
+   "qrypt0": 53.39
+  },
+  "detector_MB": 57.51,
+  "agent_upload_input_MB": 57.0,
+  "max_threat": 1.0,
+  "detector_ratio": 1.15
+ },
+ {
+  "mode": "relay",
+  "direction": "down",
+  "iperf3_MB": 50.07,
+  "capture_physical_MB": 57.38,
+  "interfaces_MB": {
+   "lo": 56.4,
+   "vcli": 57.38,
+   "qrypt0": 53.32
+  },
+  "detector_MB": 57.38,
+  "agent_upload_input_MB": null,
+  "max_threat": 0.013343611324681481,
+  "detector_ratio": 1.15
+ }
+]

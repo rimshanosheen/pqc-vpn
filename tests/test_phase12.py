@@ -122,7 +122,57 @@ def test_a_new_key_takes_effect_only_at_wireguards_handshake():
     while env.t <= 10:
         env.begin_tick(); env.advance()
     assert not env.pending                                 # adopted at t=10
-    assert env.x_prot == pytest.approx(6 * per_tick)       # new key: t=5..10 only
+    assert env.x_prot == 0.0                               # t=5..10 went out under the old key
+
+
+def _fixed_rekey_cost(accounting, rekey_at, down=0.0, n=100):
+    seg = W.constant_segment(cpu=0.1, lat_ms=50.0, up_bps=10_000.0, threat=0.0, n=n + 1)
+    seg.down_bps[:] = down
+    env = W.CryptoperiodEnv([seg], episode_len=n, start_levels=(0, 0, 1),
+                            mid_session_share=0.0, ram=0.5, conn=0.5, accounting=accounting)
+    env.reset(seed=0)
+    env.fail_draw[:] = 1.0
+    env.wg_phase = 10
+    while env.t < n:
+        env.begin_tick()
+        if env.t == rekey_at:
+            env.handshake(MLKEM_1024)
+        env.advance()
+    return env
+
+
+def test_rekeys_inside_one_wireguard_interval_cost_the_same():
+    """WireGuard adopts at t=34 whether the rekey ran at t=12 or t=33, so the
+    same traffic is under the same keys and the cost must match. The Week 12
+    accounting charged the earlier rekey more."""
+    cost = lambda a, t: _fixed_rekey_cost(a, t).stats["cost"]  # noqa: E731
+    assert cost("corrected", 12) == pytest.approx(cost("corrected", 33))
+    assert cost("week12", 12) > cost("week12", 33)
+
+
+def test_downloads_are_exposed_by_a_recovered_key_too():
+    quiet, busy = (_fixed_rekey_cost("corrected", 12, down=d) for d in (0.0, 200_000.0))
+    per_tick = W.accrual(10_000.0 + 200_000.0) / W.accrual(10_000.0)
+    assert busy.stats["holding"] == pytest.approx(per_tick * quiet.stats["holding"])
+    week12 = [_fixed_rekey_cost("week12", 12, down=d).stats["cost"] for d in (0.0, 200_000.0)]
+    assert week12[0] == week12[1]
+
+
+def test_no_policy_beats_the_clairvoyant_reference():
+    lib = W.build_segments(W.TRAIN_TRACES[:1], 3, seed=3)
+    for a in W.ACCOUNTINGS:
+        best = W.evaluate("clairvoyant", lib, 3, 720, 5, accounting=a)["cost_per_h_each"]
+        for m in (5, 10, 20):
+            got = W.evaluate(W.fixed_interval(60 * m), lib, 3, 720, 5, accounting=a)["cost_per_h_each"]
+            assert np.all(np.array(got) >= np.array(best) - 1e-9)
+
+
+def test_week12_accounting_reproduces_the_published_heldout_result():
+    published = json.load(open(REPO_ROOT / "evaluation/results/cryptoperiod_heldout.json"))
+    held = W.build_segments(W.HELDOUT_TRACES, 40, seed=2)
+    got = W.evaluate(W.fixed_interval(600), held, 5, 2880, 20_000, accounting="week12")
+    assert got["cost_per_h_each"] == pytest.approx(
+        published["heldout"]["fixed 10 min"]["cost_per_h_each"][:5], rel=1e-9)
 
 
 def test_replayed_threat_is_the_live_clients():
