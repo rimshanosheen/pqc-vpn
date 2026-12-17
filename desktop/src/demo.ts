@@ -108,7 +108,7 @@ function startSession(routing: RouteMode) {
         assigned_ip: "10.8.0.2",
         tunnel: "wireguard",
         routing,
-        relay: "168.144.73.113:443",
+        relay: "188.166.56.32:443",
         client_pubkey: "hvTrsQ9puttDtXPo9aoHH27c9yGuWunWfseLW+pkFHQ=",
       });
       // Replay the first ticks quickly so there is history to look at,
@@ -129,10 +129,10 @@ function stopSession() {
 }
 
 const defaultConfig: ClientConfig = {
-  server_addr: "168.144.73.113:51821",
+  server_addr: "188.166.56.32:51821",
   verifying_key_hex: "472e194b…(demo)",
   tunnel: "wireguard",
-  relay_addr: "168.144.73.113:443",
+  relay_addr: "188.166.56.32:443",
   routing: "full",
   rl_agent: true,
   rekey_interval_min: 60,

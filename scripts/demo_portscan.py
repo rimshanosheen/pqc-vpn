@@ -20,7 +20,7 @@ import socket
 import sys
 import time
 
-HOST = "168.144.73.113"  # the team's own droplet, and nothing else
+HOST = "188.166.56.32"  # the team's own droplet, and nothing else
 FIRST_PORT = 20000
 HOLD_S = 12
 

@@ -5,7 +5,7 @@
 #
 #     bash server/deploy/deploy-docker.sh [DROPLET_IP] [SSH_USER]
 #
-# Defaults: 168.144.73.113  member2
+# Defaults: 188.166.56.32  member2
 #
 # Installs Docker on the droplet if needed, ships the current working tree as the
 # build context (works with uncommitted changes), stops the systemd service, and
@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-IP="${1:-168.144.73.113}"
+IP="${1:-188.166.56.32}"
 SSH_USER="${2:-member2}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 REMOTE_SRC=/opt/pqc-vpn-src
@@ -54,7 +54,7 @@ rm -f /tmp/pqc-ctx.tar.gz
 ssh_do "sudo rm -rf $REMOTE_SRC && sudo mkdir -p $REMOTE_SRC \
     && sudo tar xzf /tmp/pqc-ctx.tar.gz -C $REMOTE_SRC && rm /tmp/pqc-ctx.tar.gz \
     && sudo chown -R $SSH_USER:$SSH_USER $REMOTE_SRC \
-    && find $REMOTE_SRC -path '*/target' -prune -o -type f -newer /dev/null -print0 | xargs -0 touch"
+    && find $REMOTE_SRC -path '*/target' -prune -o -type f -print0 | xargs -0 touch"
 # ^ Every file gets the upload time as its mtime. tar keeps the Windows
 #   mtimes, and the Dockerfile's cargo cache mount compares mtimes: a file
 #   edited shortly before the previous deploy's build could look older than

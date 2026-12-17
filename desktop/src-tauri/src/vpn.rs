@@ -43,9 +43,9 @@ use crate::wg_identity::WgIdentity;
 use crate::wg_tunnel::{default_runner, Routing, Tools, WgTunnel, FULL_TUNNEL_DNS};
 
 /// Member 2's droplet (`server/CONNECTING.md`), handshake port.
-pub const DEFAULT_SERVER_ADDR: &str = "168.144.73.113:51821";
+pub const DEFAULT_SERVER_ADDR: &str = "188.166.56.32:51821";
 /// The same droplet's WireGuard-over-TCP relay.
-pub const DEFAULT_RELAY_ADDR: &str = "168.144.73.113:443";
+pub const DEFAULT_RELAY_ADDR: &str = "188.166.56.32:443";
 /// That server's ML-DSA-65 key, pinned in the client
 /// (`server/PROTOCOL.md` §5.2: shipped with the installer, never fetched).
 pub const DEFAULT_VERIFYING_KEY_HEX: &str = include_str!("../../../server-vk.hex");
@@ -616,7 +616,7 @@ mod tests {
         assert_eq!(c.routing().unwrap(), Routing::Split);
 
         let full = ClientConfig {
-            server_addr: "168.144.73.113:51821".into(),
+            server_addr: "188.166.56.32:51821".into(),
             relay_addr: Some("203.0.113.9:443".into()),
             routing: RouteMode::Full,
             ..ClientConfig::default()
@@ -625,7 +625,7 @@ mod tests {
             Routing::Full { bypass, dns } => {
                 assert_eq!(
                     bypass,
-                    vec![Ipv4Addr::new(168, 144, 73, 113), Ipv4Addr::new(203, 0, 113, 9)]
+                    vec![Ipv4Addr::new(188, 166, 56, 32), Ipv4Addr::new(203, 0, 113, 9)]
                 );
                 assert_eq!(dns, FULL_TUNNEL_DNS.to_vec());
             }

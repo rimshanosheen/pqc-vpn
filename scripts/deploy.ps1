@@ -22,7 +22,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Ip = "168.144.73.113",
+    [string]$Ip = "188.166.56.32",
     [string]$SshUser = "member2",
     [switch]$AllowDirty
 )
