@@ -41,10 +41,10 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Server = "168.144.73.113",
+    [string]$Server = "188.166.56.32",
     [int]$HandshakePort = 51821,
     [int]$RelayPort = 443,
-    [string]$SshTarget = "member2@168.144.73.113",
+    [string]$SshTarget = "member2@188.166.56.32",
     # How SSH is run: "wsl" (ssh inside WSL; the team setup) or "native" (Windows OpenSSH).
     [ValidateSet("wsl", "native")][string]$SshVia = "wsl",
     [string]$SessionLog = "/var/lib/pqc-vpn/sessions.jsonl",

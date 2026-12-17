@@ -8,7 +8,7 @@ The agent's own story (why ML-KEM-1024, the cryptoperiod agent, `demo.py`)
 is in `PROJECT_BRIEFING.md`; run that part from there.
 
 **Reference machine:** Member 2's Windows laptop, with WireGuard for Windows
-and the installed QryptVPN app. **Server:** `168.144.73.113`. The handshake
+and the installed QryptVPN app. **Server:** `188.166.56.32`. The handshake
 is on 51821, the relay on 443, and the status page on `10.8.0.1:8080` (inside
 the tunnel only).
 
@@ -52,7 +52,7 @@ first drops every tunnel; the second loads the production server.
    3's Week 12), so it may not happen live. To show a rekey on demand, in a
    second terminal run:
    ```powershell
-   target\debug\test-client.exe 168.144.73.113:51821 "@server-vk.hex" --algo 768
+   target\debug\test-client.exe 188.166.56.32:51821 "@server-vk.hex" --algo 768
    # then the "--rekey --session ... --wg-key ..." line it prints, with --algo 1024
    ```
    A `rekey` event with `escalated: true` appears on the status page.
@@ -64,7 +64,7 @@ first drops every tunnel; the second loads the production server.
      needs a reconnect; each applies on the next 5 s tick.
 6. **Full tunnel (2 min).** Nothing to turn on: the app always routes all
    IPv4 traffic through the VPN.
-   - `curl.exe https://ifconfig.me` prints `168.144.73.113`: the laptop's
+   - `curl.exe https://ifconfig.me` prints `188.166.56.32`: the laptop's
      internet now leaves from the server.
    - `nslookup example.com` is answered by 1.1.1.1 through the tunnel.
    - Open one website.

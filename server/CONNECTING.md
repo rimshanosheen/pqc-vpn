@@ -6,7 +6,7 @@ eduroam and on a mobile hotspot (2026-11-28).
 
 | | |
 |---|---|
-| Server | `168.144.73.113` |
+| Server | `188.166.56.32` |
 | PQC handshake | TCP `51821` |
 | WireGuard-over-TCP relay | TCP `443` |
 | Server key (pinned) | `server-vk.hex` in the repo root |
@@ -46,9 +46,9 @@ They land in `target/debug/` (`.exe` on Windows).
 
 ```bash
 # Windows
-target\debug\test-client.exe 168.144.73.113:51821 @server-vk.hex --relay --out pqc0.conf
+target\debug\test-client.exe 188.166.56.32:51821 @server-vk.hex --relay --out pqc0.conf
 # macOS / Linux
-./target/debug/test-client 168.144.73.113:51821 @server-vk.hex --relay --out pqc0.conf
+./target/debug/test-client 188.166.56.32:51821 @server-vk.hex --relay --out pqc0.conf
 ```
 
 You should see `server signature verified`, `HANDSHAKE OK` and your
@@ -65,11 +65,11 @@ never share a config.
 In a separate terminal:
 
 ```bash
-target\debug\wg-relay.exe client --server 168.144.73.113:443      # Windows
-./target/debug/wg-relay client --server 168.144.73.113:443        # macOS / Linux
+target\debug\wg-relay.exe client --server 188.166.56.32:443      # Windows
+./target/debug/wg-relay client --server 188.166.56.32:443        # macOS / Linux
 ```
 
-It prints `connected to 168.144.73.113:443`. Keep this terminal open for as
+It prints `connected to 188.166.56.32:443`. Keep this terminal open for as
 long as you want the tunnel. If the network changes it reconnects by itself.
 
 ## 4. Bring the tunnel up

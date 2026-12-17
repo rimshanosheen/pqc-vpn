@@ -47,7 +47,7 @@ bash desktop/scripts/build-macos-dmg.sh
 ```
 
 Needs Xcode command line tools, Rust, Go ≥ 1.23 and Node. CI builds the same
-DMG on every push (`macOS - desktop tests and DMG` job, artifact
+DMG on request (**Actions → CI → Run workflow**; `macOS - desktop tests (DMG on request)` job, artifact
 `QryptVPN-macos-arm64`).
 
 ## Known limits

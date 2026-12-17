@@ -19,13 +19,13 @@ Member 2, Week 9.
 
 ```bash
 # summary (text, or --json for a machine-readable one)
-ssh member2@168.144.73.113 "sudo docker exec pqc-handshake-server session-report /var/lib/pqc-vpn/sessions.jsonl"
+ssh member2@188.166.56.32 "sudo docker exec pqc-handshake-server session-report /var/lib/pqc-vpn/sessions.jsonl"
 
 # the raw log, to your laptop
-ssh member2@168.144.73.113 "sudo cat /var/lib/pqc-vpn/sessions.jsonl" > sessions.jsonl
+ssh member2@188.166.56.32 "sudo cat /var/lib/pqc-vpn/sessions.jsonl" > sessions.jsonl
 
 # follow it live during a demo
-ssh member2@168.144.73.113 "sudo tail -f /var/lib/pqc-vpn/sessions.jsonl"
+ssh member2@188.166.56.32 "sudo tail -f /var/lib/pqc-vpn/sessions.jsonl"
 ```
 
 Locally: `cargo run -p handshake-server --bin session-report -- sessions.jsonl`.

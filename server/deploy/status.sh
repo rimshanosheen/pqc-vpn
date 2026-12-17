@@ -4,14 +4,14 @@
 #     bash server/deploy/status.sh [DROPLET_IP] [SSH_USER]      # from WSL / Linux
 #     scripts\status.ps1                                         # from Windows
 #
-# Defaults: 168.144.73.113  member2
+# Defaults: 188.166.56.32  member2
 #
 # Changes nothing on the server. Prints PASS/WARN/FAIL per check and exits 1 if
 # anything FAILs. No secrets are printed: peers are shown by the first 8
 # characters of their public key; PSKs, the identity seed and session ids never.
 
 set -euo pipefail
-IP="${1:-168.144.73.113}"
+IP="${1:-188.166.56.32}"
 SSH_USER="${2:-member2}"
 
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$SSH_USER@$IP" 'bash -s' <<'REMOTE'

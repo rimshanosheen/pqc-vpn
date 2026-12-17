@@ -2,6 +2,9 @@
 #
 # No secrets are used and nothing is deployed: deploying to the droplet stays a
 # manual step (scripts/deploy.ps1), so CI can never touch production.
+#
+# Installers are built only on request: Actions -> CI -> Run workflow, pick the
+# branch, then download them from that run's Artifacts. Pushes only run tests.
 name: CI
 
 on:
@@ -55,6 +58,7 @@ jobs:
   # The Windows installer, downloadable from the run's page (Artifacts).
   windows-installer:
     name: Windows - installer
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -79,7 +83,7 @@ jobs:
   # the DMG teammates install from (desktop/MACOS.md). Apple Silicon runner:
   # the DMG is aarch64-only (no Intel ONNX Runtime for the pinned `ort`).
   macos-dmg:
-    name: macOS - desktop tests and DMG
+    name: macOS - desktop tests (DMG on request)
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -102,8 +106,10 @@ jobs:
       - name: desktop tests
         run: cargo test -p desktop
       - name: DMG
+        if: github.event_name == 'workflow_dispatch'
         run: bash desktop/scripts/build-macos-dmg.sh
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: QryptVPN-macos-arm64
           path: target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
