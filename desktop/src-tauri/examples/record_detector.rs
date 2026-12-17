@@ -20,7 +20,12 @@
 //! (Windows/Linux: the OS segment counter delta; macOS `--macos-retx`:
 //! delta(bytes_out) / 1448, an MSS-sized estimate), because the
 //! retransmission signature ignores a rate built on fewer than
-//! `RETRANS_MIN_SEGMENTS` segments. Header `v` is 3.
+//! `RETRANS_MIN_SEGMENTS` segments.
+//!
+//! Week 13: `distinct_ports_60s` and `distinct_hosts_60s`, the distinct
+//! destinations among new connections over the last 12 ticks
+//! (`traffic::WindowCounts`). Counts only, never addresses; always 0 on
+//! macOS, which has no connection readings. Header `v` is 4.
 //!
 //!   cargo run -p desktop --example record_detector -- \
 //!       --minutes 30 --label home-wifi --out trace.jsonl [--macos-retx]
@@ -83,7 +88,7 @@ fn main() {
 
     let mut w = BufWriter::new(File::create(&out).expect("create --out"));
     let header = serde_json::json!({
-        "kind": "header", "v": 3, "scenario": "benign-detector-only", "label": label,
+        "kind": "header", "v": 4, "scenario": "benign-detector-only", "label": label,
         "minutes": minutes, "t_unix_ms": unix_ms().to_string(),
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "retransmit_source": if macos_retx { "nettop re-tx bytes / bytes_out (macOS)" } else { "traffic.rs (OS segment counters; zero on macOS)" },
@@ -128,6 +133,7 @@ fn main() {
 
         let readings = DeviceReadings::read(&device);
         let mut s = traffic.sample();
+        let window = traffic.window_counts();
         (s.retransmit_rate, s.tcp_segments_sent) = next_retx(s.retransmit_rate, s.tcp_segments_sent);
         let r = monitor.update(&readings, &s);
 
@@ -149,6 +155,7 @@ fn main() {
                       latency_ms.map_or(1.0, |l| (l / 300.0).min(1.0)), 0.0, 0.0, 0.0, r.threat_score],
             "retransmit_rate": s.retransmit_rate, "tcp_segments_sent": s.tcp_segments_sent,
             "distinct_ports": s.distinct_dest_ports,
+            "distinct_ports_60s": window.distinct_ports, "distinct_hosts_60s": window.distinct_hosts,
             "new_connections": s.connection_attempts, "failed_connections": s.failed_attempts,
             "upload_bytes_per_sec": s.upload_bytes_per_sec, "download_bytes_per_sec": s.download_bytes_per_sec,
             "packet_rate": s.packet_rate, "mean_packet_size": s.mean_packet_size, "dns_server": s.dns_server,

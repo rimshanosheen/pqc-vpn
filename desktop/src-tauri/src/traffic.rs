@@ -23,8 +23,8 @@
 //!   Layer 3 reports not-ready (it contributes nothing rather than a guess).
 //!   Capture needs admin rights or Npcap/libpcap; that's a separate decision.
 
-use std::collections::{HashMap, HashSet};
-use std::net::SocketAddr;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -56,12 +56,26 @@ pub struct ConnStats {
     pub distinct_ports: u32,
 }
 
+/// How many ticks [`WindowCounts`] covers: 60 s of 5 s ticks.
+pub const WINDOW_TICKS: usize = 12;
+
+/// Distinct destinations among the new outbound connections of the last
+/// [`WINDOW_TICKS`] ticks. A union, not a sum: a port or host seen in
+/// several ticks counts once. Counts only; the addresses stay in the tracker.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WindowCounts {
+    pub distinct_ports: u32,
+    pub distinct_hosts: u32,
+}
+
 /// Diffs consecutive TCP-table snapshots into per-tick connection counts.
 #[derive(Debug, Default)]
 pub struct ConnTracker {
     /// Connections in the previous snapshot, keyed by (local, remote).
     previous: HashMap<(SocketAddr, SocketAddr), TcpState>,
     primed: bool,
+    /// Destinations first seen in each of the last [`WINDOW_TICKS`] ticks.
+    recent: VecDeque<HashSet<(IpAddr, u16)>>,
 }
 
 impl ConnTracker {
@@ -92,6 +106,7 @@ impl ConnTracker {
         let mut stats = ConnStats::default();
         if self.primed {
             let mut ports = HashSet::new();
+            let mut opened = HashSet::new();
             for (&(local, remote), &state) in &current {
                 let is_new = !self.previous.contains_key(&(local, remote));
                 if !is_new || listening.contains(&local.port()) {
@@ -99,6 +114,9 @@ impl ConnTracker {
                 }
                 stats.attempts += 1;
                 ports.insert(remote.port());
+                // One host, whether the table shows it as IPv4 or as an
+                // IPv4-mapped IPv6 address.
+                opened.insert((remote.ip().to_canonical(), remote.port()));
                 // Only SYN_SENT means "not connected (yet)". A connection
                 // already in FIN_WAIT / TIME_WAIT / CLOSE_WAIT connected and
                 // finished: a short, ordinary request, not a failure.
@@ -113,11 +131,24 @@ impl ConnTracker {
                 .count() as u32;
             stats.failed = (stats.failed + vanished_pending).min(stats.attempts);
             stats.distinct_ports = ports.len() as u32;
+            self.recent.push_back(opened);
+            if self.recent.len() > WINDOW_TICKS {
+                self.recent.pop_front();
+            }
         }
 
         self.previous = current;
         self.primed = true;
         stats
+    }
+
+    /// Distinct destinations over the last [`WINDOW_TICKS`] updates.
+    pub fn window(&self) -> WindowCounts {
+        let all = || self.recent.iter().flatten();
+        WindowCounts {
+            distinct_ports: all().map(|(_, port)| port).collect::<HashSet<_>>().len() as u32,
+            distinct_hosts: all().map(|(host, _)| host).collect::<HashSet<_>>().len() as u32,
+        }
     }
 }
 
@@ -170,6 +201,14 @@ impl SystemTrafficSignals {
                 tcp_counters: os::tcp_segment_counters(),
             }),
         }
+    }
+}
+
+impl SystemTrafficSignals {
+    /// The 60-second counts as of the last `sample`. Not part of
+    /// `TrafficSample`: no detector rule reads them yet.
+    pub fn window_counts(&self) -> WindowCounts {
+        self.inner.lock().expect("traffic mutex poisoned").conns.window()
     }
 }
 
@@ -499,6 +538,59 @@ mod tests {
         t.update(&[conn("10.0.0.2:50000", "10.0.0.9:25", TcpState::SynSent)]);
         let s = t.update(&[conn("10.0.0.2:50001", "10.0.0.9:443", TcpState::Established)]);
         assert_eq!(s, ConnStats { attempts: 1, failed: 1, distinct_ports: 1 });
+    }
+
+    /// A slow scan: 10 new ports every tick. Each tick looks harmless; the
+    /// window adds them up.
+    #[test]
+    fn the_window_is_a_union_over_twelve_ticks() {
+        let mut t = ConnTracker::default();
+        t.update(&[]);
+        assert_eq!(t.window(), WindowCounts::default());
+        let mut local = 40_000;
+        let mut tick = |t: &mut ConnTracker, remotes: &[String]| {
+            let snap: Vec<TcpConn> = remotes
+                .iter()
+                .map(|r| {
+                    local += 1;
+                    conn(&format!("10.0.0.2:{local}"), r, TcpState::SynSent)
+                })
+                .collect();
+            t.update(&snap)
+        };
+        for i in 0..12 {
+            let remotes: Vec<String> = (0..10).map(|p| format!("10.0.0.9:{}", 1 + i * 10 + p)).collect();
+            assert_eq!(tick(&mut t, &remotes).distinct_ports, 10);
+        }
+        assert_eq!(t.window(), WindowCounts { distinct_ports: 120, distinct_hosts: 1 });
+
+        // The same port again and again is one port, not a sum.
+        for _ in 0..12 {
+            tick(&mut t, &["10.0.0.9:443".into()]);
+        }
+        assert_eq!(t.window(), WindowCounts { distinct_ports: 1, distinct_hosts: 1 }, "the scan has aged out");
+
+        // One port on many hosts, and a host listed both ways counts once.
+        let mut hosts: Vec<String> = (1..=50).map(|h| format!("10.0.1.{h}:445")).collect();
+        hosts.push("[::ffff:10.0.1.1]:445".into());
+        tick(&mut t, &hosts);
+        assert_eq!(t.window(), WindowCounts { distinct_ports: 2, distinct_hosts: 51 });
+        for _ in 0..11 {
+            tick(&mut t, &[]);
+        }
+        assert_eq!(t.window().distinct_hosts, 50, "still inside the last 12 ticks");
+        tick(&mut t, &[]);
+        assert_eq!(t.window(), WindowCounts::default(), "gone on the 13th");
+    }
+
+    #[test]
+    fn the_window_ignores_what_was_already_open_and_inbound_connections() {
+        let mut t = ConnTracker::default();
+        let open = conn("10.0.0.2:50000", "1.1.1.1:443", TcpState::Established);
+        let listen = conn("0.0.0.0:22", "0.0.0.0:0", TcpState::Listen);
+        t.update(&[open, listen]);
+        t.update(&[open, listen, conn("10.0.0.2:22", "10.0.0.7:51000", TcpState::Established)]);
+        assert_eq!(t.window(), WindowCounts::default());
     }
 
     #[test]
