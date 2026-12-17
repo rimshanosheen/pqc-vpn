@@ -24,9 +24,8 @@ Upload figures; download is the same within 0.3 MB.
 relay's traffic: at 1 MB/s through the relay it read **3.3 MB/s**. On macOS,
 `traffic.rs` misses loopback too, because it is named `lo0`, not `lo`.
 
-**Fix.** `patches/member1_byte_count.patch`: both counters use only physical
-adapters, through the existing `is_virtual` check. All 54 desktop tests pass,
-2 of them new. Apply with `git apply evaluation/patches/member1_byte_count.patch`.
+**Fix.** Applied by Member 1 in `5fd9b4d`: both counters use only physical
+adapters, through the existing `is_virtual` check, with 2 new unit tests.
 
 **Still to check.** The fix was measured on Linux only. macOS needs one live
 transfer. On Windows it should change nothing; the unit test covers the names. The

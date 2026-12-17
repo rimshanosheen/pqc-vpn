@@ -60,7 +60,7 @@ fn main() {
 
     for event in rx {
         match event {
-            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, routing, relay, client_pubkey } => {
+            SessionEvent::Connected { in_force, session_id, assigned_ip, tunnel, routing, relay, client_pubkey, .. } => {
                 println!("CONNECTED  {in_force}  session {session_id}  tunnel ip {assigned_ip}");
                 println!(
                     "           {tunnel:?} tunnel ({routing:?} routing), relay {}, client key {client_pubkey}",
