@@ -13,17 +13,20 @@ IF=$(route -n get "$SERVER" | awk '/interface:/{print $2}')
 TUN=$(route -n get 1.1.1.1 | awk '/interface:/{print $2}')
 case "$TUN" in utun*) ;; *) echo "The tunnel is not up (traffic uses $TUN). Connect the app first."; exit 1;; esac
 echo "network card $IF, tunnel $TUN"
+grep -rq "let physical" desktop/src-tauri/src || echo "NOTE: this checkout still counts bytes more than once (about 2x; 3-7x through the relay)"
 cargo build -q -p desktop --example record_detector
 sudo -v
 D=$(mktemp -d); trap 'sudo rm -f "$D"/leak.pcap; rm -rf "$D"' EXIT
 bytes() { netstat -ibnI "$IF" | awk 'NR==2{print $7, $10}'; }
-sudo tcpdump -i "$IF" -s 128 -w "$D/leak.pcap" "not host $SERVER and not arp" 2>/dev/null & TD=$!
+sudo tcpdump -U -i "$IF" -s 128 -w "$D/leak.pcap" "not arp" 2>"$D/tcpdump.err" & TD=$!
 target/debug/examples/record_detector --minutes 1.5 --label mac-check --out "$D/t.jsonl" >/dev/null 2>&1 & RD=$!
 sleep 3; read -r i0 o0 < <(bytes)
 curl -s -o /dev/null "https://speed.cloudflare.com/__down?bytes=25000000" || echo "download failed"
-head -c 25000000 /dev/zero | curl -s -o /dev/null --data-binary @- "https://speed.cloudflare.com/__up" || echo "upload failed"
+head -c 25000000 /dev/zero | curl -sS -m 60 -o /dev/null -w 'upload: sent %{size_upload} bytes in %{time_total} s\n' --data-binary @- "https://speed.cloudflare.com/__up" || echo "upload did not finish"
 for s in example.com example.org wikipedia.org; do dscacheutil -q host -a name "$s" >/dev/null; done
-curl -s -6 -m 5 -o /dev/null https://www.google.com && echo "IPv6 works while connected" || echo "IPv6 does not work while connected (or this network has none)"
+# ::ffff:... is IPv4 in disguise (a network that fakes IPv6 names), not IPv6
+V6=$(curl -s -6 -m 5 -o /dev/null -w '%{remote_ip}' https://www.google.com || true)
+case "$V6" in ""|::ffff:*) echo "this network has no real IPv6, so IPv6 leaks are NOT tested here";; *) echo "IPv6 works while connected";; esac
 wait $RD; read -r i1 o1 < <(bytes); sudo kill $TD; sleep 1
 python3 - "$D/t.jsonl" $((i1-i0)) $((o1-o0)) <<'P'
 import json, sys
@@ -33,7 +36,10 @@ for name,k,c in (("download","download_bytes_per_sec",card[0]),("upload","upload
     app=sum(r[k]*d for r,d in zip(t,dt))/1e6
     print(f"{name}: network card {c:.0f} MB, app {app:.0f} MB, ratio {app/max(c,1e-9):.2f}  (1.0 is right, about 2 is the double count)")
 P
-n() { sudo tcpdump -nr "$D/leak.pcap" "$1" 2>/dev/null | wc -l | tr -d ' '; }
+ok=$(sudo tcpdump -nr "$D/leak.pcap" "host $SERVER" 2>/dev/null | wc -l | tr -d ' ')
+[ "$ok" -gt 100 ] || { echo "CAPTURE FAILED ($ok VPN packets seen), no leak result:"; cat "$D/tcpdump.err"; exit 1; }
+echo "capture works: $ok VPN packets seen"
+n() { sudo tcpdump -nr "$D/leak.pcap" "not host $SERVER and ($1)" 2>/dev/null | wc -l | tr -d ' '; }
 echo "packets seen outside the tunnel:"
 echo "  DNS lookups (port 53):      $(n 'port 53')"
 echo "  internet IPv6:              $(n 'ip6 and not net fe80::/10 and not net ff00::/8 and not net fc00::/7')"

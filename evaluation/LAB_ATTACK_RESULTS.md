@@ -40,8 +40,9 @@ after it, with the rule started fresh so leftovers do not count.
 3. **Volume rules see slow and hidden uploads, and also backups and calls.** That
    supports "large upload" as a notice, not a threat.
 4. **False alarms on normal use:** the current detector gave 2 brief alarms in
-   2 h of Windows recordings. The 30-failure and 20/30 MB rules gave none in
-   2.6 h, which is far too little to show 1 per 24 h.
+   2 h of Windows recordings. The 20/30 MB rule gave none in 2.6 h. The
+   30-failure rule gave none in **2.0 h** (corrected: the Mac recordings have no
+   connection data). Both are far too little to show 1 per 24 h.
 
 ## Isolation Forest: recommend removing it from the product
 

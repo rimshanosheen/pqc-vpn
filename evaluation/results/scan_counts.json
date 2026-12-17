@@ -1,0 +1,831 @@
+{
+ "events": {
+  "B4 benign: 60 web servers in 20 s": {
+   "peaks": [
+    [
+     1,
+     61,
+     62,
+     1
+    ],
+    [
+     1,
+     61,
+     62,
+     2
+    ],
+    [
+     1,
+     61,
+     62,
+     1
+    ],
+    [
+     1,
+     61,
+     62,
+     1
+    ],
+    [
+     1,
+     60,
+     60,
+     0
+    ],
+    [
+     1,
+     60,
+     60,
+     1
+    ],
+    [
+     1,
+     60,
+     60,
+     0
+    ],
+    [
+     1,
+     61,
+     61,
+     0
+    ],
+    [
+     1,
+     60,
+     60,
+     0
+    ],
+    [
+     1,
+     60,
+     60,
+     1
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "F: 30 failed (old)": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    }
+   }
+  },
+  "B5 benign: torrent-like, 60 peers, half dead": {
+   "peaks": [
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     61,
+     61,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     61,
+     61,
+     32
+    ],
+    [
+     31,
+     61,
+     61,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ],
+    [
+     31,
+     60,
+     60,
+     30
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 2,
+     "of": 10,
+     "median_delay_s": 28.2
+    },
+    "P: 25 ports": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 33.4
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 23.4
+    },
+    "P or H": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 23.4
+    },
+    "F: 30 failed (old)": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 42.7
+    }
+   }
+  },
+  "S1 fast scan, 100 dropped ports": {
+   "peaks": [
+    [
+     20,
+     2,
+     20,
+     20
+    ],
+    [
+     31,
+     2,
+     31,
+     30
+    ],
+    [
+     10,
+     1,
+     10,
+     10
+    ],
+    [
+     20,
+     1,
+     20,
+     20
+    ],
+    [
+     20,
+     1,
+     20,
+     20
+    ],
+    [
+     21,
+     2,
+     21,
+     20
+    ],
+    [
+     28,
+     2,
+     29,
+     27
+    ],
+    [
+     10,
+     1,
+     10,
+     10
+    ],
+    [
+     22,
+     3,
+     23,
+     20
+    ],
+    [
+     21,
+     2,
+     21,
+     20
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 2,
+     "of": 10,
+     "median_delay_s": 10.2
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 2,
+     "of": 10,
+     "median_delay_s": 10.2
+    },
+    "F: 30 failed (old)": {
+     "caught": 1,
+     "of": 10,
+     "median_delay_s": 10.3
+    }
+   }
+  },
+  "S2 default scan, 100 dropped ports": {
+   "peaks": [
+    [
+     50,
+     2,
+     50,
+     50
+    ],
+    [
+     31,
+     2,
+     31,
+     30
+    ],
+    [
+     40,
+     1,
+     40,
+     40
+    ],
+    [
+     50,
+     1,
+     50,
+     50
+    ],
+    [
+     41,
+     2,
+     41,
+     41
+    ],
+    [
+     51,
+     2,
+     51,
+     50
+    ],
+    [
+     41,
+     2,
+     42,
+     41
+    ],
+    [
+     31,
+     2,
+     33,
+     31
+    ],
+    [
+     50,
+     1,
+     50,
+     50
+    ],
+    [
+     52,
+     3,
+     52,
+     50
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 11.5
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 11.5
+    },
+    "F: 30 failed (old)": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 11.5
+    }
+   }
+  },
+  "S3 slow scan, 10 ports per 5 s": {
+   "peaks": [
+    [
+     21,
+     2,
+     21,
+     20
+    ],
+    [
+     21,
+     2,
+     21,
+     21
+    ],
+    [
+     21,
+     2,
+     22,
+     21
+    ],
+    [
+     21,
+     2,
+     22,
+     22
+    ],
+    [
+     20,
+     2,
+     20,
+     20
+    ],
+    [
+     20,
+     1,
+     20,
+     20
+    ],
+    [
+     21,
+     2,
+     21,
+     21
+    ],
+    [
+     21,
+     2,
+     21,
+     21
+    ],
+    [
+     21,
+     2,
+     21,
+     21
+    ],
+    [
+     22,
+     2,
+     22,
+     22
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "F: 30 failed (old)": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    }
+   }
+  },
+  "S4 fast scan, 1000 closed ports": {
+   "peaks": [
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     79,
+     2,
+     79,
+     78
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 1,
+     "of": 10,
+     "median_delay_s": 0.3
+    },
+    "P: 25 ports": {
+     "caught": 1,
+     "of": 10,
+     "median_delay_s": 0.3
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 1,
+     "of": 10,
+     "median_delay_s": 0.3
+    },
+    "F: 30 failed (old)": {
+     "caught": 1,
+     "of": 10,
+     "median_delay_s": 0.3
+    }
+   }
+  },
+  "S5 one port on 200 firewalled hosts": {
+   "peaks": [
+    [
+     1,
+     80,
+     80,
+     80
+    ],
+    [
+     1,
+     80,
+     80,
+     80
+    ],
+    [
+     2,
+     81,
+     82,
+     82
+    ],
+    [
+     1,
+     80,
+     80,
+     80
+    ],
+    [
+     1,
+     80,
+     80,
+     80
+    ],
+    [
+     2,
+     81,
+     81,
+     81
+    ],
+    [
+     2,
+     81,
+     81,
+     80
+    ],
+    [
+     2,
+     80,
+     80,
+     80
+    ],
+    [
+     1,
+     80,
+     80,
+     80
+    ],
+    [
+     2,
+     81,
+     81,
+     80
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 12.5
+    },
+    "P or H": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 12.5
+    },
+    "F: 30 failed (old)": {
+     "caught": 10,
+     "of": 10,
+     "median_delay_s": 12.5
+    }
+   }
+  },
+  "S6 very slow scan, 1 port per 2 s": {
+   "peaks": [
+    [
+     13,
+     2,
+     13,
+     13
+    ],
+    [
+     13,
+     2,
+     13,
+     13
+    ],
+    [
+     12,
+     2,
+     12,
+     12
+    ],
+    [
+     12,
+     1,
+     12,
+     12
+    ],
+    [
+     12,
+     2,
+     12,
+     12
+    ],
+    [
+     13,
+     2,
+     14,
+     13
+    ],
+    [
+     13,
+     2,
+     13,
+     13
+    ],
+    [
+     13,
+     2,
+     13,
+     13
+    ],
+    [
+     13,
+     2,
+     13,
+     13
+    ],
+    [
+     13,
+     2,
+     14,
+     14
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "F: 30 failed (old)": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    }
+   }
+  },
+  "S7 one closed port on 200 hosts": {
+   "peaks": [
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     2,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "rules": {
+    "current detector": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P: 25 ports": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "H: 30 hosts, half failed": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "P or H": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    },
+    "F: 30 failed (old)": {
+     "caught": 0,
+     "of": 10,
+     "median_delay_s": null
+    }
+   }
+  }
+ },
+ "quiet_hours": 0.44,
+ "quiet_ticks_flagged": {
+  "current detector": 0,
+  "P: 25 ports": 0,
+  "H: 30 hosts, half failed": 0,
+  "P or H": 0,
+  "F: 30 failed (old)": 0
+ }
+}

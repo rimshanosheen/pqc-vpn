@@ -1,0 +1,9 @@
+{"event": "S2 default scan, 100 dropped ports", "start": 1797515011.9767983, "end": 1797515033.23358, "rc": 0}
+{"event": "B4 benign: 60 web servers in 20 s", "start": 1797515120.9925563, "end": 1797515181.0682518, "rc": 0}
+{"event": "S6 very slow scan, 1 port per 2 s", "start": 1797515269.1715007, "end": 1797515391.4759142, "rc": 0}
+{"event": "S3 slow scan, 10 ports per 5 s", "start": 1797515480.7707028, "end": 1797515532.1186423, "rc": 0}
+{"event": "S5 one port on 200 firewalled hosts", "start": 1797515618.22559, "end": 1797515658.4791334, "rc": 0}
+{"event": "S4 fast scan, 1000 closed ports", "start": 1797515743.1787803, "end": 1797515743.8711407, "rc": 0}
+{"event": "S7 one closed port on 200 hosts", "start": 1797515833.4248488, "end": 1797515833.7087758, "rc": 0}
+{"event": "B5 benign: torrent-like, 60 peers, half dead", "start": 1797515923.6974614, "end": 1797515983.7592652, "rc": 0}
+{"event": "S1 fast scan, 100 dropped ports", "start": 1797516069.5571883, "end": 1797516080.6817348, "rc": 0}

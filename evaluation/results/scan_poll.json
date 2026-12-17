@@ -1,0 +1,290 @@
+{
+ "B4 benign: 60 web servers in 20 s": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 1.0,
+   "hosts": 60.3
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 1.0,
+   "hosts": 60.6
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 1.0,
+   "hosts": 61.0
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 1.0,
+   "hosts": 61.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 1.0,
+   "hosts": 61.0
+  }
+ },
+ "B5 benign: torrent-like, 60 peers, half dead": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 31.0,
+   "hosts": 60.5
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 31.0,
+   "hosts": 60.7
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 31.0,
+   "hosts": 61.0
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 31.0,
+   "hosts": 61.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 31.0,
+   "hosts": 61.0
+  }
+ },
+ "S1 fast scan, 100 dropped ports": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.2,
+   "ports": 20.3,
+   "hosts": 1.1
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 40.6,
+   "hosts": 1.2
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 100.6,
+   "hosts": 1.7
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  }
+ },
+ "S2 default scan, 100 dropped ports": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 40.2,
+   "hosts": 1.2
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 78.3,
+   "hosts": 1.3
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 100.9,
+   "hosts": 1.9
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  }
+ },
+ "S3 slow scan, 10 ports per 5 s": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 20.5,
+   "hosts": 1.5
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 40.7,
+   "hosts": 1.7
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 101.0,
+   "hosts": 2.0
+  }
+ },
+ "S4 fast scan, 1000 closed ports": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.2,
+   "ports": 16.3,
+   "hosts": 0.3
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 0.22,
+   "ports": 17.2,
+   "hosts": 0.3
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 0.55,
+   "ports": 44.8,
+   "hosts": 0.9
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 89.6,
+   "hosts": 1.6
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 179.1,
+   "hosts": 1.9
+  }
+ },
+ "S5 one port on 200 firewalled hosts": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 1.4,
+   "hosts": 80.4
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 1.5,
+   "hosts": 160.5
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 2.0,
+   "hosts": 201.0
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 2.0,
+   "hosts": 201.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 2.0,
+   "hosts": 201.0
+  }
+ },
+ "S6 very slow scan, 1 port per 2 s": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 13.6,
+   "hosts": 1.7
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 25.8,
+   "hosts": 1.8
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 32.0,
+   "hosts": 2.0
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 32.0,
+   "hosts": 2.0
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 1.0,
+   "ports": 32.0,
+   "hosts": 2.0
+  }
+ },
+ "S7 one closed port on 200 hosts": {
+  "5 s (today)": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 0.0,
+   "hosts": 0.0
+  },
+  "2.5 s": {
+   "runs": 10,
+   "caught": 0.0,
+   "ports": 0.1,
+   "hosts": 0.1
+  },
+  "1 s": {
+   "runs": 10,
+   "caught": 0.1,
+   "ports": 0.3,
+   "hosts": 6.2
+  },
+  "0.5 s": {
+   "runs": 10,
+   "caught": 0.2,
+   "ports": 0.6,
+   "hosts": 12.5
+  },
+  "0.25 s": {
+   "runs": 10,
+   "caught": 0.4,
+   "ports": 1.2,
+   "hosts": 25.0
+  }
+ }
+}
