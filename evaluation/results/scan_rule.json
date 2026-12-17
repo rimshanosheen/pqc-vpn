@@ -1,0 +1,825 @@
+{
+ "events": {
+  "B5 benign: torrent-like, 60 peers, half dead": [
+   {
+    "delay": 32.8,
+    "by_scan_rule": true,
+    "clears_after": 12.7,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 63,
+    "failed_60s": 30
+   },
+   {
+    "delay": 35.1,
+    "by_scan_rule": true,
+    "clears_after": 10.1,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 30
+   },
+   {
+    "delay": 31.5,
+    "by_scan_rule": true,
+    "clears_after": 11.5,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 68,
+    "failed_60s": 33
+   },
+   {
+    "delay": 35.5,
+    "by_scan_rule": true,
+    "clears_after": 1.0,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 66,
+    "failed_60s": 31
+   },
+   {
+    "delay": 32.0,
+    "by_scan_rule": true,
+    "clears_after": 11.3,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 62,
+    "new_60s": 68,
+    "failed_60s": 32
+   },
+   {
+    "delay": 32.1,
+    "by_scan_rule": true,
+    "clears_after": 12.1,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 30
+   },
+   {
+    "delay": 28.7,
+    "by_scan_rule": true,
+    "clears_after": 8.4,
+    "distinct_ports_60s": 33,
+    "distinct_hosts_60s": 62,
+    "new_60s": 69,
+    "failed_60s": 30
+   },
+   {
+    "delay": 33.7,
+    "by_scan_rule": true,
+    "clears_after": 8.6,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 31
+   },
+   {
+    "delay": 32.1,
+    "by_scan_rule": true,
+    "clears_after": 12.1,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 63,
+    "failed_60s": 30
+   },
+   {
+    "delay": 34.4,
+    "by_scan_rule": true,
+    "clears_after": 9.3,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 61,
+    "new_60s": 71,
+    "failed_60s": 32
+   }
+  ],
+  "S2 default scan, 100 dropped ports": [
+   {
+    "delay": 7.5,
+    "by_scan_rule": true,
+    "clears_after": 56.3,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 207,
+    "failed_60s": 201
+   },
+   {
+    "delay": 8.8,
+    "by_scan_rule": true,
+    "clears_after": 57.7,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 204,
+    "failed_60s": 200
+   },
+   {
+    "delay": 5.4,
+    "by_scan_rule": true,
+    "clears_after": 57.9,
+    "distinct_ports_60s": 103,
+    "distinct_hosts_60s": 3,
+    "new_60s": 207,
+    "failed_60s": 200
+   },
+   {
+    "delay": 8.1,
+    "by_scan_rule": true,
+    "clears_after": 57.0,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 200
+   },
+   {
+    "delay": 5.5,
+    "by_scan_rule": true,
+    "clears_after": 454.7,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 207,
+    "failed_60s": 200
+   },
+   {
+    "delay": 9.4,
+    "by_scan_rule": true,
+    "clears_after": 58.2,
+    "distinct_ports_60s": 102,
+    "distinct_hosts_60s": 3,
+    "new_60s": 210,
+    "failed_60s": 204
+   },
+   {
+    "delay": 10.0,
+    "by_scan_rule": true,
+    "clears_after": 58.8,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 200
+   },
+   {
+    "delay": 5.1,
+    "by_scan_rule": true,
+    "clears_after": 59.0,
+    "distinct_ports_60s": 102,
+    "distinct_hosts_60s": 3,
+    "new_60s": 205,
+    "failed_60s": 201
+   },
+   {
+    "delay": 8.6,
+    "by_scan_rule": true,
+    "clears_after": 57.5,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 201
+   },
+   {
+    "delay": 5.3,
+    "by_scan_rule": true,
+    "clears_after": 59.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 207,
+    "failed_60s": 201
+   }
+  ],
+  "S7 one closed port on 200 hosts": [
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 1,
+    "new_60s": 4,
+    "failed_60s": 1
+   },
+   {
+    "delay": 1.6,
+    "by_scan_rule": true,
+    "clears_after": 61.3,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 41,
+    "new_60s": 45,
+    "failed_60s": 42
+   },
+   {
+    "delay": 2.9,
+    "by_scan_rule": true,
+    "clears_after": 62.7,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 38,
+    "new_60s": 40,
+    "failed_60s": 37
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 1,
+    "new_60s": 6,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 1,
+    "new_60s": 6,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 1,
+    "new_60s": 4,
+    "failed_60s": 1
+   },
+   {
+    "delay": 1.3,
+    "by_scan_rule": true,
+    "clears_after": 61.0,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 72,
+    "new_60s": 78,
+    "failed_60s": 73
+   },
+   {
+    "delay": 1.1,
+    "by_scan_rule": true,
+    "clears_after": 60.8,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 55,
+    "new_60s": 60,
+    "failed_60s": 55
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 1,
+    "new_60s": 6,
+    "failed_60s": 3
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 2,
+    "new_60s": 8,
+    "failed_60s": 0
+   }
+  ],
+  "S1 fast scan, 100 dropped ports": [
+   {
+    "delay": 6.3,
+    "by_scan_rule": true,
+    "clears_after": 60.1,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 207,
+    "failed_60s": 202
+   },
+   {
+    "delay": 5.5,
+    "by_scan_rule": true,
+    "clears_after": 467.7,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 206,
+    "failed_60s": 201
+   },
+   {
+    "delay": 6.5,
+    "by_scan_rule": true,
+    "clears_after": 60.4,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 201
+   },
+   {
+    "delay": 5.1,
+    "by_scan_rule": true,
+    "clears_after": 58.9,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 206,
+    "failed_60s": 200
+   },
+   {
+    "delay": 3.6,
+    "by_scan_rule": true,
+    "clears_after": 62.4,
+    "distinct_ports_60s": 102,
+    "distinct_hosts_60s": 3,
+    "new_60s": 205,
+    "failed_60s": 201
+   },
+   {
+    "delay": 3.7,
+    "by_scan_rule": true,
+    "clears_after": 61.3,
+    "distinct_ports_60s": 103,
+    "distinct_hosts_60s": 3,
+    "new_60s": 204,
+    "failed_60s": 200
+   },
+   {
+    "delay": 6.4,
+    "by_scan_rule": true,
+    "clears_after": 60.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 200
+   },
+   {
+    "delay": 5.5,
+    "by_scan_rule": true,
+    "clears_after": 59.4,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 201
+   },
+   {
+    "delay": 3.3,
+    "by_scan_rule": true,
+    "clears_after": 62.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 208,
+    "failed_60s": 202
+   },
+   {
+    "delay": 6.7,
+    "by_scan_rule": true,
+    "clears_after": 60.6,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 205,
+    "failed_60s": 200
+   }
+  ],
+  "B4 benign: 60 web servers in 20 s": [
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 3
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 1
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 66,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 3
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 66,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 1
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 1,
+    "distinct_hosts_60s": 61,
+    "new_60s": 66,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 3,
+    "distinct_hosts_60s": 61,
+    "new_60s": 65,
+    "failed_60s": 2
+   },
+   {
+    "delay": null,
+    "by_scan_rule": false,
+    "clears_after": null,
+    "distinct_ports_60s": 3,
+    "distinct_hosts_60s": 62,
+    "new_60s": 70,
+    "failed_60s": 8
+   }
+  ],
+  "S4 fast scan, 1000 closed ports": [
+   {
+    "delay": 3.9,
+    "by_scan_rule": true,
+    "clears_after": 63.3,
+    "distinct_ports_60s": 82,
+    "distinct_hosts_60s": 2,
+    "new_60s": 86,
+    "failed_60s": 83
+   },
+   {
+    "delay": 3.2,
+    "by_scan_rule": true,
+    "clears_after": 62.5,
+    "distinct_ports_60s": 44,
+    "distinct_hosts_60s": 2,
+    "new_60s": 47,
+    "failed_60s": 44
+   },
+   {
+    "delay": 2.8,
+    "by_scan_rule": true,
+    "clears_after": 62.1,
+    "distinct_ports_60s": 87,
+    "distinct_hosts_60s": 2,
+    "new_60s": 93,
+    "failed_60s": 87
+   },
+   {
+    "delay": 4.0,
+    "by_scan_rule": true,
+    "clears_after": 63.2,
+    "distinct_ports_60s": 81,
+    "distinct_hosts_60s": 2,
+    "new_60s": 87,
+    "failed_60s": 80
+   },
+   {
+    "delay": 4.4,
+    "by_scan_rule": true,
+    "clears_after": 63.7,
+    "distinct_ports_60s": 92,
+    "distinct_hosts_60s": 2,
+    "new_60s": 97,
+    "failed_60s": 91
+   },
+   {
+    "delay": 0.5,
+    "by_scan_rule": true,
+    "clears_after": 474.0,
+    "distinct_ports_60s": 168,
+    "distinct_hosts_60s": 2,
+    "new_60s": 183,
+    "failed_60s": 176
+   },
+   {
+    "delay": 3.7,
+    "by_scan_rule": true,
+    "clears_after": 63.0,
+    "distinct_ports_60s": 78,
+    "distinct_hosts_60s": 2,
+    "new_60s": 82,
+    "failed_60s": 78
+   },
+   {
+    "delay": 4.1,
+    "by_scan_rule": true,
+    "clears_after": 63.8,
+    "distinct_ports_60s": 214,
+    "distinct_hosts_60s": 3,
+    "new_60s": 283,
+    "failed_60s": 280
+   },
+   {
+    "delay": 3.7,
+    "by_scan_rule": true,
+    "clears_after": 62.9,
+    "distinct_ports_60s": 114,
+    "distinct_hosts_60s": 2,
+    "new_60s": 119,
+    "failed_60s": 114
+   },
+   {
+    "delay": 0.5,
+    "by_scan_rule": true,
+    "clears_after": 469.9,
+    "distinct_ports_60s": 85,
+    "distinct_hosts_60s": 2,
+    "new_60s": 90,
+    "failed_60s": 84
+   }
+  ],
+  "S5 one port on 200 firewalled hosts": [
+   {
+    "delay": 8.5,
+    "by_scan_rule": true,
+    "clears_after": 58.2,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 407,
+    "failed_60s": 402
+   },
+   {
+    "delay": 5.1,
+    "by_scan_rule": true,
+    "clears_after": 57.8,
+    "distinct_ports_60s": 4,
+    "distinct_hosts_60s": 202,
+    "new_60s": 410,
+    "failed_60s": 402
+   },
+   {
+    "delay": 5.5,
+    "by_scan_rule": true,
+    "clears_after": 437.7,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 406,
+    "failed_60s": 400
+   },
+   {
+    "delay": 5.9,
+    "by_scan_rule": true,
+    "clears_after": 55.6,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 407,
+    "failed_60s": 402
+   },
+   {
+    "delay": 5.5,
+    "by_scan_rule": true,
+    "clears_after": 55.3,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 404,
+    "failed_60s": 400
+   },
+   {
+    "delay": 6.2,
+    "by_scan_rule": true,
+    "clears_after": 56.0,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 407,
+    "failed_60s": 402
+   },
+   {
+    "delay": 6.3,
+    "by_scan_rule": true,
+    "clears_after": 56.0,
+    "distinct_ports_60s": 3,
+    "distinct_hosts_60s": 202,
+    "new_60s": 406,
+    "failed_60s": 400
+   },
+   {
+    "delay": 8.3,
+    "by_scan_rule": true,
+    "clears_after": 58.2,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 407,
+    "failed_60s": 401
+   },
+   {
+    "delay": 6.5,
+    "by_scan_rule": true,
+    "clears_after": 56.2,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 405,
+    "failed_60s": 401
+   },
+   {
+    "delay": 6.1,
+    "by_scan_rule": true,
+    "clears_after": 55.9,
+    "distinct_ports_60s": 2,
+    "distinct_hosts_60s": 201,
+    "new_60s": 407,
+    "failed_60s": 401
+   }
+  ],
+  "S3 slow scan, 10 ports per 5 s": [
+   {
+    "delay": 16.0,
+    "by_scan_rule": true,
+    "clears_after": 49.6,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 104,
+    "failed_60s": 100
+   },
+   {
+    "delay": 16.6,
+    "by_scan_rule": true,
+    "clears_after": 50.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 106,
+    "failed_60s": 101
+   },
+   {
+    "delay": 15.5,
+    "by_scan_rule": true,
+    "clears_after": 49.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 111,
+    "failed_60s": 102
+   },
+   {
+    "delay": 13.9,
+    "by_scan_rule": true,
+    "clears_after": 47.5,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 105,
+    "failed_60s": 101
+   },
+   {
+    "delay": 13.1,
+    "by_scan_rule": true,
+    "clears_after": 51.8,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 107,
+    "failed_60s": 101
+   },
+   {
+    "delay": 14.7,
+    "by_scan_rule": true,
+    "clears_after": 48.4,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 106,
+    "failed_60s": 102
+   },
+   {
+    "delay": 15.5,
+    "by_scan_rule": true,
+    "clears_after": 422.4,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 108,
+    "failed_60s": 101
+   },
+   {
+    "delay": 15.5,
+    "by_scan_rule": true,
+    "clears_after": 421.3,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 107,
+    "failed_60s": 102
+   },
+   {
+    "delay": 15.6,
+    "by_scan_rule": true,
+    "clears_after": 49.2,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 104,
+    "failed_60s": 101
+   },
+   {
+    "delay": 15.8,
+    "by_scan_rule": true,
+    "clears_after": 49.5,
+    "distinct_ports_60s": 101,
+    "distinct_hosts_60s": 2,
+    "new_60s": 107,
+    "failed_60s": 101
+   }
+  ],
+  "S6 very slow scan, 1 port per 2 s": [
+   {
+    "delay": 51.7,
+    "by_scan_rule": true,
+    "clears_after": 14.3,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 3,
+    "new_60s": 39,
+    "failed_60s": 32
+   },
+   {
+    "delay": 51.7,
+    "by_scan_rule": true,
+    "clears_after": 14.3,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 2,
+    "new_60s": 35,
+    "failed_60s": 31
+   },
+   {
+    "delay": 51.2,
+    "by_scan_rule": true,
+    "clears_after": 13.8,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 2,
+    "new_60s": 35,
+    "failed_60s": 31
+   },
+   {
+    "delay": 51.4,
+    "by_scan_rule": true,
+    "clears_after": 14.0,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 2,
+    "new_60s": 36,
+    "failed_60s": 32
+   },
+   {
+    "delay": 51.3,
+    "by_scan_rule": true,
+    "clears_after": 14.0,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 2,
+    "new_60s": 36,
+    "failed_60s": 34
+   },
+   {
+    "delay": 50.8,
+    "by_scan_rule": true,
+    "clears_after": 13.4,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 2,
+    "new_60s": 35,
+    "failed_60s": 30
+   },
+   {
+    "delay": 52.3,
+    "by_scan_rule": true,
+    "clears_after": 15.0,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 2,
+    "new_60s": 36,
+    "failed_60s": 32
+   },
+   {
+    "delay": 49.6,
+    "by_scan_rule": true,
+    "clears_after": 12.3,
+    "distinct_ports_60s": 31,
+    "distinct_hosts_60s": 2,
+    "new_60s": 35,
+    "failed_60s": 31
+   },
+   {
+    "delay": 48.5,
+    "by_scan_rule": true,
+    "clears_after": 16.0,
+    "distinct_ports_60s": 32,
+    "distinct_hosts_60s": 2,
+    "new_60s": 36,
+    "failed_60s": 32
+   }
+  ]
+ },
+ "quiet_hours": 0.42,
+ "quiet_ticks_flagged": 0
+}

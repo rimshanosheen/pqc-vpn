@@ -14,7 +14,7 @@ set -euo pipefail
 BIN=${BIN:-/home/$(logname 2>/dev/null || echo "$SUDO_USER")/target-linux/release}
 LAB=${LAB:-}; S=qsrv$LAB; C=qcli$LAB
 D=${LAB_DIR:-/var/tmp/qrypt-lab$LAB}
-SRV_IP=168.144.73.113     # the client's built-in server address, faked locally
+SRV_IP=188.166.56.32      # the client's built-in server address, faked locally
 PING_IP=1.1.1.1           # the client's built-in ping/DNS address, faked locally
 
 up() {

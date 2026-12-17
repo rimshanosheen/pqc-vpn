@@ -8,7 +8,7 @@
 
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
-use vpn_core::anomaly::{AnomalyCombiner, CombinerInput};
+use vpn_core::anomaly::{AnomalyCombiner, CombinerInput, ScanWindow};
 
 #[derive(Arbitrary, Debug)]
 struct FuzzInput {
@@ -19,6 +19,7 @@ struct FuzzInput {
     distinct_ports: u32,
     connection_attempts: u32,
     failed_attempts: u32,
+    scan_window: [u32; 4],
     retransmit_rate: f64,
     tcp_segments_sent: Option<u64>,
     latency_ms: f64,
@@ -45,6 +46,12 @@ fuzz_target!(|input: FuzzInput| {
         distinct_ports: input.distinct_ports,
         connection_attempts: input.connection_attempts,
         failed_attempts: input.failed_attempts,
+        scan_window: ScanWindow {
+            distinct_ports: input.scan_window[0],
+            distinct_hosts: input.scan_window[1],
+            new_connections: input.scan_window[2],
+            failed: input.scan_window[3],
+        },
         retransmit_rate: input.retransmit_rate,
         tcp_segments_sent: input.tcp_segments_sent,
         latency_ms: input.latency_ms,

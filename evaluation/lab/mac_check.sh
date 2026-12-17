@@ -8,11 +8,16 @@
 # deleted at the end. Uses about 50 MB of the VPN server's traffic.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-SERVER=168.144.73.113
+# The server the running app uses: the one address the tunnel does not carry.
+SERVER=
+for a in 188.166.56.32 168.144.73.113; do
+  case "$(route -n get "$a" | awk '/interface:/{print $2}')" in utun*|"") ;; *) SERVER=$a; break;; esac
+done
+[ -n "$SERVER" ] || { echo "Can't tell which server the app uses. Is this a newer address?"; exit 1; }
 IF=$(route -n get "$SERVER" | awk '/interface:/{print $2}')
 TUN=$(route -n get 1.1.1.1 | awk '/interface:/{print $2}')
 case "$TUN" in utun*) ;; *) echo "The tunnel is not up (traffic uses $TUN). Connect the app first."; exit 1;; esac
-echo "network card $IF, tunnel $TUN"
+echo "network card $IF, tunnel $TUN, server $SERVER"
 grep -rq "let physical" desktop/src-tauri/src || echo "NOTE: this checkout still counts bytes more than once (about 2x; 3-7x through the relay)"
 cargo build -q -p desktop --example record_detector
 sudo -v

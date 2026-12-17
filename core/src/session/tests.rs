@@ -55,6 +55,7 @@ fn quiet_traffic() -> TrafficSample {
         distinct_dest_ports: 2,
         connection_attempts: 3,
         failed_attempts: 0,
+        scan_window: Default::default(),
         retransmit_rate: 0.0,
         // Week 11: a busy enough tick that its retransmit rate is a reading.
         tcp_segments_sent: Some(200),

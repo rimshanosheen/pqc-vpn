@@ -140,14 +140,58 @@ fn ratio_score(value: f64, threshold: f64, ceiling: f64) -> f64 {
 pub const PORT_SCAN_DISTINCT_PORTS: u32 = 15;
 pub const PORT_SCAN_FAILURE_RATIO: f64 = 0.7;
 
+// Week 13: limits for the last 60 s of connections. Provisional; see the
+// matching constants in client/rl_agent/anomaly_detector.py.
+pub const SCAN_WINDOW_PORTS: u32 = 25;
+pub const SCAN_WINDOW_HOSTS: u32 = 30;
+pub const SCAN_WINDOW_FAILURE_RATIO: f64 = 0.5;
+
+/// The outbound connections opened in the last 60 s, as counts. All zero
+/// where the platform can't read connections, which adds nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScanWindow {
+    pub distinct_ports: u32,
+    pub distinct_hosts: u32,
+    pub new_connections: u32,
+    /// Of those, never connected or not connected yet.
+    pub failed: u32,
+}
+
+impl ScanWindow {
+    /// 0 below the limits (normal use adds nothing to THREAT), 0.5 at a
+    /// limit, 1.0 at twice a limit.
+    pub fn score(&self) -> f64 {
+        let ports = if self.distinct_ports >= SCAN_WINDOW_PORTS {
+            ratio_score(self.distinct_ports as f64, SCAN_WINDOW_PORTS as f64, 2.0)
+        } else {
+            0.0
+        };
+        // Browsing reaches many hosts too, but it mostly connects.
+        let mostly_failed = self.new_connections > 0
+            && self.failed as f64 / self.new_connections as f64 >= SCAN_WINDOW_FAILURE_RATIO;
+        let hosts = if self.distinct_hosts >= SCAN_WINDOW_HOSTS && mostly_failed {
+            ratio_score(self.distinct_hosts as f64, SCAN_WINDOW_HOSTS as f64, 2.0)
+        } else {
+            0.0
+        };
+        ports.max(hosts)
+    }
+}
+
 /// Fanout + failure rate: many distinct destination ports touched in one
-/// tick, most of which never complete. Per-tick, no window: `ready` is
-/// always true.
+/// tick, most of which never complete, or a scan spread over the last 60 s
+/// ([`ScanWindow`]); the stronger answer counts. `ready` is always true.
 #[derive(Default)]
 pub struct PortScanSignature;
 
 impl PortScanSignature {
-    pub fn update(&self, distinct_ports: u32, connection_attempts: u32, failed_attempts: u32) -> LayerResult {
+    pub fn update(
+        &self,
+        distinct_ports: u32,
+        connection_attempts: u32,
+        failed_attempts: u32,
+        window: ScanWindow,
+    ) -> LayerResult {
         let failure_ratio = if connection_attempts > 0 {
             failed_attempts as f64 / connection_attempts as f64
         } else {
@@ -158,7 +202,12 @@ impl PortScanSignature {
         // needed 1.4, so a fully failed scan scored at most 0.714).
         let failure_score = ratio_score(failure_ratio, PORT_SCAN_FAILURE_RATIO, 1.0 / PORT_SCAN_FAILURE_RATIO);
         let anomalous = distinct_ports >= PORT_SCAN_DISTINCT_PORTS && failure_ratio >= PORT_SCAN_FAILURE_RATIO;
-        LayerResult { anomalous, threat_score: port_score.min(failure_score), ready: true }
+        let window_score = window.score();
+        LayerResult {
+            anomalous: anomalous || window_score > 0.0,
+            threat_score: port_score.min(failure_score).max(window_score),
+            ready: true,
+        }
     }
 }
 
@@ -488,6 +537,8 @@ pub struct CombinerInput<'a> {
     pub distinct_ports: u32,
     pub connection_attempts: u32,
     pub failed_attempts: u32,
+    /// The last 60 s of connections (Week 13).
+    pub scan_window: ScanWindow,
     pub retransmit_rate: f64,
     /// TCP segments sent this tick (the retransmit rate's denominator);
     /// `None` when the platform can't say (Week 11).
@@ -611,6 +662,7 @@ impl AnomalyCombiner {
                 input.distinct_ports,
                 input.connection_attempts,
                 input.failed_attempts,
+                input.scan_window,
             ));
             ran.retransmission = Some(self.retransmission.update(input.retransmit_rate, input.tcp_segments_sent));
             ran.mitm_latency = Some(self.mitm_latency.update(input.latency_ms));
@@ -682,6 +734,7 @@ mod tests {
                 let outbound = bool_vec(&input["outbound"]);
 
                 let r = combiner.update(CombinerInput {
+                    scan_window: ScanWindow::default(),
                     cpu_load: input["cpu_load"].as_f64().unwrap(),
                     latency: input["latency"].as_f64().unwrap(),
                     packet_rate: input["packet_rate"].as_f64().unwrap(),
@@ -727,6 +780,27 @@ mod tests {
         }
     }
 
+    /// The same cases the Python rule is tested on.
+    #[test]
+    fn the_scan_window_matches_the_python_rule() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../../tests/scan_window_cases.json")).unwrap();
+        for c in cases.as_array().unwrap() {
+            let n = |k: &str| c[k].as_u64().unwrap() as u32;
+            let window = ScanWindow {
+                distinct_ports: n("ports"),
+                distinct_hosts: n("hosts"),
+                new_connections: n("new"),
+                failed: n("failed"),
+            };
+            let r = PortScanSignature.update(1, 1, 0, window);
+            let want = c["score"].as_f64().unwrap();
+            assert!((window.score() - want).abs() < 1e-9, "{c}");
+            assert_eq!(r.anomalous, want >= ANOMALOUS_THREAT_THRESHOLD, "{c}");
+            assert!(r.threat_score >= want, "{c}");
+        }
+    }
+
     #[test]
     fn constants_match_the_contract() {
         let c = &vectors()["constants"];
@@ -764,6 +838,7 @@ mod proptests {
 
             for cpu_load in [0.9, 0.9, 0.9] {
                 let input_gated = CombinerInput {
+                    scan_window: ScanWindow::default(),
                     cpu_load, latency, packet_rate, packet_size,
                     distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
                     retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,
@@ -774,6 +849,7 @@ mod proptests {
                 let r_gated = gated.update(input_gated);
 
                 let input_open = CombinerInput {
+                    scan_window: ScanWindow::default(),
                     cpu_load: 0.0, latency, packet_rate, packet_size,
                     distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
                     retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,
@@ -802,6 +878,7 @@ mod proptests {
             let empty_times: [f64; 0] = [];
             let empty_outbound: [bool; 0] = [];
             let r = combiner.update(CombinerInput {
+                scan_window: ScanWindow::default(),
                 cpu_load, latency, packet_rate, packet_size,
                 distinct_ports: 0, connection_attempts: 0, failed_attempts: 0,
                 retransmit_rate: 0.0, tcp_segments_sent: None, latency_ms: latency,

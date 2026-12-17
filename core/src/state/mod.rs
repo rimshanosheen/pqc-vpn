@@ -122,6 +122,9 @@ pub struct TrafficSample {
     pub connection_attempts: u32,
     /// Of those, how many never got established.
     pub failed_attempts: u32,
+    /// The outbound connections of the last 60 s, not just this tick: a real
+    /// scan is spread over many ticks (Week 13). Zero if unreadable.
+    pub scan_window: crate::anomaly::ScanWindow,
     /// TCP segments retransmitted / segments sent this tick, in `[0, 1]`.
     pub retransmit_rate: f64,
     /// TCP segments sent this tick (the rate's denominator), `None` when the

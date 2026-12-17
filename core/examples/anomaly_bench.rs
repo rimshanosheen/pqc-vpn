@@ -62,6 +62,7 @@ fn main() {
             distinct_ports: 2,
             connection_attempts: 5,
             failed_attempts: 0,
+            scan_window: Default::default(),
             retransmit_rate: 0.0,
             tcp_segments_sent: None,
             latency_ms: 20.0,

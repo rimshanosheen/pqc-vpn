@@ -1,0 +1,12 @@
+[
+ {"why": "nothing readable (macOS)", "ports": 0, "hosts": 0, "new": 0, "failed": 0, "score": 0.0},
+ {"why": "busiest normal minute recorded so far", "ports": 13, "hosts": 66, "new": 66, "failed": 25, "score": 0.0},
+ {"why": "just under the port limit", "ports": 24, "hosts": 1, "new": 24, "failed": 24, "score": 0.0},
+ {"why": "at the port limit", "ports": 25, "hosts": 1, "new": 25, "failed": 0, "score": 0.5},
+ {"why": "very slow scan", "ports": 32, "hosts": 2, "new": 32, "failed": 31, "score": 0.64},
+ {"why": "100-port scan on Windows", "ports": 101, "hosts": 2, "new": 107, "failed": 101, "score": 1.0},
+ {"why": "60 web servers that answer", "ports": 1, "hosts": 61, "new": 62, "failed": 0, "score": 0.0},
+ {"why": "at the host limit, half failed", "ports": 1, "hosts": 30, "new": 60, "failed": 30, "score": 0.5},
+ {"why": "host limit, just under half failed", "ports": 1, "hosts": 30, "new": 61, "failed": 30, "score": 0.0},
+ {"why": "one port on 200 firewalled hosts", "ports": 1, "hosts": 200, "new": 200, "failed": 198, "score": 1.0}
+]

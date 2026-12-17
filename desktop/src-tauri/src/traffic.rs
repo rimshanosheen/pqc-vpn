@@ -30,6 +30,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use sysinfo::Networks;
+use vpn_core::anomaly::ScanWindow;
 use vpn_core::state::{TrafficSample, TrafficSignals};
 
 /// TCP connection state, reduced to what the port-scan check needs.
@@ -341,8 +342,8 @@ impl SystemTrafficSignals {
 }
 
 impl SystemTrafficSignals {
-    /// The counts for the last 60 seconds, up to now. Not part of
-    /// `TrafficSample`: no detector rule reads them yet.
+    /// The counts for the last 60 seconds, up to now. `sample` passes them to
+    /// the scan rule (`anomaly::ScanWindow`).
     pub fn window_counts(&self) -> WindowCounts {
         self.window.lock().expect("window mutex poisoned").counts(Instant::now())
     }
@@ -378,6 +379,7 @@ impl TrafficSignals for SystemTrafficSignals {
         let (retransmit, segments_sent) = retransmit_reading(inner.tcp_counters, counters);
         inner.tcp_counters = counters;
 
+        let window = self.window_counts();
         TrafficSample {
             packet_rate: pkts as f64 / elapsed,
             mean_packet_size: if pkts > 0 { (bytes_up + bytes_down) as f64 / pkts as f64 } else { 0.0 },
@@ -386,6 +388,12 @@ impl TrafficSignals for SystemTrafficSignals {
             distinct_dest_ports: conn.distinct_ports,
             connection_attempts: conn.attempts,
             failed_attempts: conn.failed,
+            scan_window: ScanWindow {
+                distinct_ports: window.distinct_ports,
+                distinct_hosts: window.distinct_hosts,
+                new_connections: window.new_connections,
+                failed: window.failed,
+            },
             retransmit_rate: retransmit,
             tcp_segments_sent: segments_sent,
             dns_server: os::dns_server(),

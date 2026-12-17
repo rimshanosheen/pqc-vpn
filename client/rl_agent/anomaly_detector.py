@@ -137,15 +137,41 @@ PORT_SCAN_FAILURE_RATIO = 0.7
 # while tolerating transient real-world failure noise.
 
 
+# Week 13: the same question over the last 60 s of connections. A real nmap
+# opens about 10 at a time, so the per-tick rule above missed 49 of 50 scans
+# (evaluation/SCAN_COUNT_RESULTS.md). Limits set from normal use before the lab
+# run (evaluation/SCAN_LIMITS_PRESET.md); provisional until checked on
+# recordings made with the 0.5 s connection reader.
+SCAN_WINDOW_PORTS = 25
+SCAN_WINDOW_HOSTS = 30
+SCAN_WINDOW_FAILURE_RATIO = 0.5   # for hosts only: browsing reaches many hosts too
+
+
+def scan_window_score(ports: int, hosts: int, new: int, failed: int) -> float:
+    """0 below the limits (normal use adds nothing to THREAT), 0.5 at a limit,
+    1.0 at twice a limit."""
+    score = 0.0
+    if ports >= SCAN_WINDOW_PORTS:
+        score = _ratio_score(ports, SCAN_WINDOW_PORTS)
+    if hosts >= SCAN_WINDOW_HOSTS and new and failed / new >= SCAN_WINDOW_FAILURE_RATIO:
+        score = max(score, _ratio_score(hosts, SCAN_WINDOW_HOSTS))
+    return score
+
+
 class PortScanSignature:
     """Fanout + failure rate: many distinct destination ports touched in one
     tick, most of which never complete — the signature of a SYN scan rather
     than normal multi-service traffic. No rolling window: the fanout is
     already visible within a single 5-second tick, so this is a per-tick
-    rule, not a multi-tick statistic (`ready` is always True)."""
+    rule, not a multi-tick statistic (`ready` is always True).
+
+    Week 13: the caller may also pass the counts for the last 60 s
+    (`scan_window_score`); the stronger of the two answers counts."""
 
     def update(self, distinct_ports: int, connection_attempts: int,
-               failed_attempts: int) -> dict:
+               failed_attempts: int, ports_60s: int = 0, hosts_60s: int = 0,
+               new_60s: int = 0, failed_60s: int = 0) -> dict:
+        window_score = scan_window_score(ports_60s, hosts_60s, new_60s, failed_60s)
         failure_ratio = failed_attempts / connection_attempts if connection_attempts else 0.0
         port_score = _ratio_score(distinct_ports, PORT_SCAN_DISTINCT_PORTS)
         # Week 11: saturates at a 100% failure ratio. With the usual 2x
@@ -159,10 +185,11 @@ class PortScanSignature:
         anomalous = (distinct_ports >= PORT_SCAN_DISTINCT_PORTS
                      and failure_ratio >= PORT_SCAN_FAILURE_RATIO)
         return {
-            "anomalous": anomalous,
-            "threat_score": min(port_score, failure_score),
+            "anomalous": anomalous or window_score > 0,
+            "threat_score": max(min(port_score, failure_score), window_score),
             "ready": True,
-            "detail": {"distinct_ports": distinct_ports, "failure_ratio": failure_ratio},
+            "detail": {"distinct_ports": distinct_ports, "failure_ratio": failure_ratio,
+                       "window_score": window_score},
         }
 
 
@@ -594,6 +621,10 @@ class AnomalyCombiner:
         packet_sizes=(),
         arrival_times=(),
         outbound=(),
+        ports_60s: int = 0,
+        hosts_60s: int = 0,
+        new_60s: int = 0,
+        failed_60s: int = 0,
     ) -> dict:
         """One tick. `cpu_load` is normalized [0,1] (StateObserver.cpu_load()).
         Layer 1 always runs. The five Layer 2 signatures run only when
@@ -630,6 +661,8 @@ class AnomalyCombiner:
                 distinct_ports=distinct_ports,
                 connection_attempts=connection_attempts,
                 failed_attempts=failed_attempts,
+                ports_60s=ports_60s, hosts_60s=hosts_60s,
+                new_60s=new_60s, failed_60s=failed_60s,
             )
             layer_results["retransmission"] = self.retransmission.update(
                 retransmit_rate=retransmit_rate,
