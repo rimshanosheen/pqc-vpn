@@ -1,0 +1,13 @@
+{"event": "S4 fast scan, 1000 closed ports", "start": 1797507774.4650297, "end": 1797507775.1429029}
+{"event": "S3 slow scan, 10 ports per 5 s", "start": 1797507814.91881, "end": 1797507866.0484548}
+{"event": "S1 fast scan, 100 dropped ports", "start": 1797507914.4400406, "end": 1797507925.5428433}
+{"event": "B1 benign: cloud backup 3 MB/s", "start": 1797507963.2219834, "end": 1797508023.4951086}
+{"event": "S5 one port on 200 hosts", "start": 1797508068.157939, "end": 1797508108.342686}
+{"event": "P2 relay, steady +200 ms", "start": 1797508154.7857454, "end": 1797508274.7936292}
+{"event": "B2 benign: video call 400/400 KB/s", "start": 1797508312.4299922, "end": 1797508372.6916547}
+{"event": "S2 default scan, 100 dropped ports", "start": 1797508414.637848, "end": 1797508435.7468848}
+{"event": "P1 relay, +300 ms varying by 200", "start": 1797508477.423404, "end": 1797508597.4301188}
+{"event": "U2 upload 200 KB/s", "start": 1797508643.811174, "end": 1797508764.0963607}
+{"event": "U3 upload 2 MB/s hidden by 1 MB/s download", "start": 1797508808.1052983, "end": 1797508877.927928}
+{"event": "B3 benign: large download 3 MB/s", "start": 1797508925.385705, "end": 1797508985.653234}
+{"event": "U1 upload 1 MB/s", "start": 1797509030.067421, "end": 1797509090.3315568}

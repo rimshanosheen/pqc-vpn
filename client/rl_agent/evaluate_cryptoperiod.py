@@ -92,9 +92,9 @@ def per_network_interval(minutes: dict) -> W.RulePolicy:
     return W.RulePolicy(f"per-network fixed {label} min", due)
 
 
-def tune(train):
+def tune(train, accounting="corrected"):
     def cost(policy):
-        return W.evaluate(policy, train, TUNE_EPISODES, EPISODE_LEN, TUNE_SEED)["cost_per_h"]
+        return W.evaluate(policy, train, TUNE_EPISODES, EPISODE_LEN, TUNE_SEED, accounting=accounting)["cost_per_h"]
 
     fixed = {m: cost(W.fixed_interval(60 * m)) for m in FIXED_GRID_MIN}
     best_fixed = min(fixed, key=fixed.get)
@@ -190,6 +190,8 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--json")
     ap.add_argument("--skip-baselines", action="store_true")
+    ap.add_argument("--accounting", choices=W.ACCOUNTINGS, default="corrected",
+                    help="week12 reproduces evaluation/CRYPTOPERIOD_RESULTS.md")
     args = ap.parse_args()
 
     agent = load_agent(args.model)
@@ -198,7 +200,7 @@ def main():
 
     report = {}
     if not args.skip_baselines:
-        tuned = tune(train)
+        tuned = tune(train, args.accounting)
         report["tuning_on_training_library"] = tuned
         print(f"tuned on training traces: best fixed = {tuned['best_fixed_min']} min, "
               f"best square-root multiplier = {tuned['best_sqrt_mult']}")
@@ -216,10 +218,12 @@ def main():
         policies = [agent]
     test = {}
     for p in policies:
-        test[p.name if p is not agent else "RL agent"] = W.evaluate(p, held, TEST_EPISODES, EPISODE_LEN, TEST_SEED)
+        test[p.name if p is not agent else "RL agent"] = W.evaluate(p, held, TEST_EPISODES, EPISODE_LEN, TEST_SEED,
+                                                                       accounting=args.accounting)
         print(f"  evaluated {p.name}", flush=True)
     if not args.skip_baselines:
-        test["clairvoyant"] = W.evaluate("clairvoyant", held, TEST_EPISODES, EPISODE_LEN, TEST_SEED)
+        test["clairvoyant"] = W.evaluate("clairvoyant", held, TEST_EPISODES, EPISODE_LEN, TEST_SEED,
+                                             accounting=args.accounting)
     report["heldout"] = test
 
     print(f"\nheld-out: {TEST_EPISODES} episodes x {EPISODE_LEN * W.TICK_S / 3600:.0f} h")

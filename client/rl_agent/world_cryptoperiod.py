@@ -64,8 +64,15 @@ network prior (wired 1 : Wi-Fi 2 : cellular 3) and the relay multiplier (x10,
 i.e. a 10% baseline chance that traffic is being recorded, ~100% with a
 relay on the path).
 
-Not modelled: download volume (the state only carries UPLOAD), and a forced
-WireGuard handshake after `rotate_psk` (STEP0B phase E; not in the product).
+Not modelled: a forced WireGuard handshake after `rotate_psk` (STEP0B phase
+E; not in the product).
+
+Two accountings (2026-12-17, evaluation/HEADROOM_VOLUME_RESULTS.md):
+- "corrected" (default): a key is charged only for traffic it protected, and
+  for both directions (a recovered key opens downloads too).
+- "week12": what the shipped agent was trained and judged on. It charged a new
+  key for traffic sent before WireGuard adopted it, which the old key had
+  protected, and counted uploads only. Kept to reproduce the Week 12 numbers.
 """
 from __future__ import annotations
 
@@ -122,6 +129,7 @@ LEVEL_HAZARD = {MLKEM_512: 2.0, MLKEM_768: 1.4, MLKEM_1024: 1.0}
 # state; what it really spends is the server's handshake budget.
 HANDSHAKE_COST = 1.0
 # T*(wired, no relay, idle link) = AGE_CAP_S
+ACCOUNTINGS = ("corrected", "week12")
 LAMBDA = 2.0 * HANDSHAKE_COST / ((1.0 + IDLE_UPLOAD / V_REF) * AGE_CAP_S ** 2)
 
 
@@ -133,9 +141,9 @@ def hazard(conn, relay, level=MLKEM_1024):
     return (1.0 + 2.0 * conn) * (1.0 + (RELAY_HAZARD - 1.0) * relay) * LEVEL_HAZARD[level]
 
 
-def accrual(upload_bps):
+def accrual(bps):
     """Exposure added in one tick: seconds of use, weighted by volume."""
-    return (1.0 + upload_bps / V_REF) * TICK_S
+    return (1.0 + bps / V_REF) * TICK_S
 
 
 def analytic_period_s(obs) -> float:
@@ -174,6 +182,11 @@ class Segment:
     up_bps: np.ndarray
     threat: np.ndarray     # live THREAT, replayed through the current detector
     relay: np.ndarray      # ground truth: 1.0 while an injected relay is on the path
+    down_bps: np.ndarray | None = None     # as recorded, never scaled; None = no download
+
+    def __post_init__(self):
+        if self.down_bps is None:
+            self.down_bps = np.zeros(len(self.cpu))
 
     def __len__(self):
         return len(self.cpu)
@@ -253,6 +266,7 @@ def build_segments(traces, n_variants: int, seed: int, relay_share: float = 0.5,
                 up_bps=np.array([float(t["upload_bytes_per_sec"]) for t in tk]),
                 threat=threat,
                 relay=relay,
+                down_bps=np.array([float(t.get("download_bytes_per_sec") or 0.0) for t in tk]),
             ))
     return out
 
@@ -322,8 +336,9 @@ class CryptoperiodEnv(gym.Env):
 
     def __init__(self, segments, episode_len: int = 1440, seed: int | None = None, *,
                  start_levels=(0.2, 0.2, 0.6), mid_session_share: float = 0.5,
-                 ram: float | None = None, conn: float | None = None, privileged: bool = False):
-        """`privileged=True` (training only) appends PRIVILEGED_DIM facts the
+                 ram: float | None = None, conn: float | None = None, privileged: bool = False,
+                 accounting: str = "corrected"):
+        """`accounting`: see the module docstring. `privileged=True` (training only) appends PRIVILEGED_DIM facts the
         client cannot observe to the observation: the level in force, the
         exposure so far, the cooldown, WireGuard's phase. Only the critic
         reads them (asymmetric actor-critic); the actor, the part that
@@ -332,6 +347,9 @@ class CryptoperiodEnv(gym.Env):
         Training actions are TRAIN_KEEP and TRAIN_ROTATE (see the module
         section "Why the agent learns keep-or-rotate")."""
         super().__init__()
+        if accounting not in ACCOUNTINGS:
+            raise ValueError(f"accounting must be one of {ACCOUNTINGS}")
+        self.accounting = accounting
         self.segments = segments
         self.episode_len = episode_len
         self.start_levels = start_levels
@@ -349,7 +367,7 @@ class CryptoperiodEnv(gym.Env):
         """Recorded traces back to back from a random offset. The network
         type is the user's, so it persists across traces and changes at a
         boundary with probability NETWORK_CHANGE_P (or is fixed by `conn`)."""
-        cols = {k: [] for k in ("cpu", "lat_ms", "up_bps", "threat", "relay", "conn")}
+        cols = {k: [] for k in ("cpu", "lat_ms", "up_bps", "down_bps", "threat", "relay", "conn")}
         have, first = 0, True
         conn = self.fixed_conn if self.fixed_conn is not None else self._rng.choice(CONN_CHOICES, p=CONN_P)
         while have < n:
@@ -359,7 +377,7 @@ class CryptoperiodEnv(gym.Env):
                 conn = self._rng.choice(CONN_CHOICES, p=CONN_P)
             first = False
             sl = slice(start, len(seg))
-            for k in ("cpu", "lat_ms", "up_bps", "threat", "relay"):
+            for k in ("cpu", "lat_ms", "up_bps", "down_bps", "threat", "relay"):
                 cols[k].append(getattr(seg, k)[sl])
             cols["conn"].append(np.full(len(seg) - start, conn))
             have += len(seg) - start
@@ -373,6 +391,9 @@ class CryptoperiodEnv(gym.Env):
         x = self._chain(n)
         self.cpu, self.up, self.threat, self.conn = x["cpu"], x["up_bps"], x["threat"], x["conn"]
         self.relay = x["relay"]
+        self.down = x["down_bps"]
+        # bytes/s the key is charged for
+        self.volume = self.up if self.accounting == "week12" else self.up + self.down
         self.unreachable = np.isnan(x["lat_ms"])
         self.lat = np.where(self.unreachable, 1.0, np.minimum(np.nan_to_num(x["lat_ms"]) / LATENCY_CAP_MS, 1.0))
         if self.fixed_ram is not None:
@@ -391,7 +412,7 @@ class CryptoperiodEnv(gym.Env):
         if self._rng.random() < self.mid_session_share:
             # joined mid-session: an old key, with exposure to match
             self.age_ticks = int(self._rng.integers(0, int(AGE_CAP_S / TICK_S) + 1))
-            self.x_prot = self.age_ticks * accrual(float(np.mean(self.up)))
+            self.x_prot = self.age_ticks * accrual(float(np.mean(self.volume)))
         self.x_since = self.x_prot
         self.pending = False
         self.cooldown = 0
@@ -450,7 +471,7 @@ class CryptoperiodEnv(gym.Env):
         """Let the tick's traffic flow under the protecting key, charge the
         holding cost, and adopt a pending key at WireGuard's handshake."""
         t = self.t
-        a = accrual(self.up[t])
+        a = accrual(self.volume[t])
         self.x_prot += a
         self.x_since += a
         hold = LAMBDA * hazard(self.conn[t], self.relay[t], self.level_prot) * self.x_prot * TICK_S
@@ -463,7 +484,9 @@ class CryptoperiodEnv(gym.Env):
             self.stats["adopted_lifetimes"].append((t - self._last_adopt) * TICK_S)
             self._last_adopt = t
             self.level_prot = self.level_cfg
-            self.x_prot = self.x_since
+            # This tick's traffic, and all of it since the rekey, went out
+            # under the old key: the new one starts with nothing exposed.
+            self.x_prot = self.x_since if self.accounting == "week12" else 0.0
             self.pending = False
         self.t += 1
         self.age_ticks += 1
@@ -562,7 +585,7 @@ def clairvoyant_cost(env: CryptoperiodEnv) -> float:
     policy (nothing real knows the future)."""
     n = env.episode_len
     H = hazard(env.conn[:n], env.relay[:n])
-    a = accrual(env.up[:n])
+    a = accrual(env.volume[:n])
     A = np.cumsum(a)                            # A[t]: accrual through tick t
     P0 = np.concatenate([[0.0], np.cumsum(H)])
     P1 = np.concatenate([[0.0], np.cumsum(H * A)])
@@ -586,7 +609,8 @@ def clairvoyant_cost(env: CryptoperiodEnv) -> float:
                 cands.append((w, r))
                 break
     # node 0: the connect key (exposure from tick 0, base 0, protecting from tick 0)
-    nodes = [(-1, 0, 0.0)] + [(w, r, A[r - 1] if r > 0 else 0.0) for w, r in cands]
+    week12 = env.accounting == "week12"
+    nodes = [(-1, 0, 0.0)] + [(w, r, (A[r - 1] if r > 0 else 0.0) if week12 else A[w]) for w, r in cands]
     best = np.full(len(nodes), np.inf)
     best[0] = k[0]                              # the connect handshake
     for j in range(1, len(nodes)):
@@ -602,13 +626,14 @@ def clairvoyant_cost(env: CryptoperiodEnv) -> float:
     return float(total)
 
 
-def evaluate(policy, segments, n_episodes: int, episode_len: int, seed: int, ram=None) -> dict:
+def evaluate(policy, segments, n_episodes: int, episode_len: int, seed: int, ram=None,
+             accounting: str = "corrected") -> dict:
     """Mean per-hour figures over `n_episodes` reproducible episodes. Every
     policy sees the identical episodes (same seeds)."""
     rows = []
     for e in range(n_episodes):
         env = CryptoperiodEnv(segments, episode_len=episode_len, start_levels=(0, 0, 1),
-                              mid_session_share=0.0, ram=ram)
+                              mid_session_share=0.0, ram=ram, accounting=accounting)
         env.reset(seed=seed + e)
         env.stats["handshake"] += HANDSHAKE_COST        # the connect handshake
         env.stats["cost"] += HANDSHAKE_COST
