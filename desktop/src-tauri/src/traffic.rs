@@ -188,8 +188,9 @@ impl TrafficSignals for SystemTrafficSignals {
         inner.last = Instant::now();
 
         let (mut bytes_up, mut bytes_down, mut pkts) = (0u64, 0u64, 0u64);
+        let counted = crate::device_state::counted_interfaces(inner.networks.keys().map(String::as_str));
         for (name, data) in inner.networks.iter() {
-            if is_loopback(name) {
+            if !counted.contains(name) {
                 continue;
             }
             bytes_up += data.transmitted();
@@ -216,11 +217,6 @@ impl TrafficSignals for SystemTrafficSignals {
             packets: Vec::new(),
         }
     }
-}
-
-fn is_loopback(name: &str) -> bool {
-    let n = name.to_lowercase();
-    n == "lo" || n.contains("loopback")
 }
 
 // ---------------------------------------------------------------- parsers

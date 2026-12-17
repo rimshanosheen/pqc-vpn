@@ -20,7 +20,7 @@ export function About() {
           <Kv k="Server identity" v="ML-DSA-65 signature, pinned key" />
           <Kv k="Tunnel" v="WireGuard with a post-quantum preshared key" />
           <Kv k="Key changes" v="RL agent, or a fixed timer" />
-          <Kv k="Threat detection" v="Three detectors, on this device" />
+          <Kv k="Threat detection" v="Two detectors, on this device" />
         </dl>
       </Card>
     </Page>

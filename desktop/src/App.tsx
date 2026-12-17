@@ -28,11 +28,12 @@ const TABS = [
 ] as const satisfies readonly (readonly [IconName, string])[];
 type Tab = (typeof TABS)[number][0];
 
-const STATUS = { disconnected: "Not connected", connecting: "Connecting…", connected: "Connected" };
+const STATUS = { disconnected: "Not connected", connecting: "Connecting…", connected: "Connected", blocked: "Internet blocked" };
 
 function App() {
   const vpn = useVpn();
   const now = useNow(500);
+  const statusText = vpn.tunnelDown ? "Tunnel down" : STATUS[vpn.status];
   const [tab, setTab] = useState<Tab>("home");
   const [collapsed, setCollapsed] = useState(false);
   const content = useRef<HTMLElement>(null);
@@ -70,9 +71,9 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className={`sidebar__status sidebar__status--${vpn.status}`} title={STATUS[vpn.status]}>
+        <div className={`sidebar__status sidebar__status--${vpn.tunnelDown ? "blocked" : vpn.status}`} title={statusText}>
           <i />
-          <span className="sidebar__label">{STATUS[vpn.status]}</span>
+          <span className="sidebar__label">{statusText}</span>
         </div>
       </aside>
 

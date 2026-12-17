@@ -8,5 +8,8 @@ fn main() {
     if let Some(code) = desktop_lib::macos_helper::run_if_requested() {
         std::process::exit(code);
     }
+    if let Some(code) = desktop_lib::restore_if_requested() {
+        std::process::exit(code);
+    }
     desktop_lib::run()
 }

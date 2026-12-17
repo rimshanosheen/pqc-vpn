@@ -50,7 +50,14 @@ function TunnelCard({ vpn, now }: { vpn: Vpn; now: number }) {
           v={dryRun ? "dry run (no local interface)" : tick.tunnel_up ? "up" : "down"}
           tone={dryRun ? undefined : tick.tunnel_up ? "ok" : "bad"}
         />
-        {!dryRun && <Kv k="Traffic in the tunnel" v="all IPv4" />}
+        {!dryRun && <Kv k="Traffic in the tunnel" v={info.kill_switch ? "all internet traffic" : "IPv4 internet traffic"} />}
+        {!dryRun && (
+          <Kv
+            k="Traffic outside it"
+            v={info.kill_switch ? (info.allow_lan ? "blocked, except local devices" : "blocked") : "not blocked"}
+            tone={info.kill_switch ? "ok" : "warn"}
+          />
+        )}
         <Kv
           k="Last WireGuard handshake"
           v={wgAge === null ? "n/a" : `${fmtDuration(wgAge)} ago${wgAge >= WG_DEAD_S ? ", re-keying" : ""}`}

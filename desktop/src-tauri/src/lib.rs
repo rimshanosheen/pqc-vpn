@@ -13,6 +13,7 @@
 //! WireGuard-over-TCP relay in-process.
 
 pub mod device_state;
+pub mod killswitch;
 pub mod macos_helper;
 pub mod relay_client;
 pub mod traffic;
@@ -38,6 +39,18 @@ enum ConnectionStatus {
     Disconnected,
     Connecting,
     Connected,
+    /// No session, and the kill switch is still blocking the internet: the
+    /// app or its session ended without the user disconnecting.
+    Blocked,
+}
+
+/// The status when no session is running.
+fn resting_status() -> ConnectionStatus {
+    if killswitch::engaged() {
+        ConnectionStatus::Blocked
+    } else {
+        ConnectionStatus::Disconnected
+    }
 }
 
 /// App-wide state, managed by Tauri and shared across command invocations.
@@ -113,8 +126,11 @@ fn default_config() -> ClientConfig {
 fn connect(
     app: AppHandle,
     state: State<AppState>,
-    config: ClientConfig,
+    mut config: ClientConfig,
 ) -> Result<ConnectionStatus, String> {
+    // The server's key ships with the app; nothing the webview sends can
+    // replace it.
+    config.verifying_key_hex = ClientConfig::default().verifying_key_hex;
     let mut slot = state.session.lock().expect("session mutex poisoned");
     // A session whose thread has ended (a failed handshake, an error, or the
     // loop stopping by itself) is not "connected": clear it, or Connect
@@ -135,26 +151,67 @@ fn connect(
 
     // The client's WireGuard identity and (while up) its tunnel config live
     // in the per-user app data directory.
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .unwrap_or_else(|_| wg_identity::default_data_dir());
+    let data_dir = data_dir(&app);
 
+    // Set before the session starts: one that fails at once reports its own
+    // status, which must not be overwritten.
+    set_status(&app, ConnectionStatus::Connecting);
     let events = app.clone();
     let running = vpn::start(config, data_dir, move |event| {
         match &event {
             SessionEvent::Connected { .. } => set_status(&events, ConnectionStatus::Connected),
             SessionEvent::Error { .. } | SessionEvent::Stopped => {
-                set_status(&events, ConnectionStatus::Disconnected);
+                set_status(&events, resting_status());
             }
             SessionEvent::Tick(_) => {}
         }
         let _ = events.emit("vpn-event", event);
-    })?;
+    })
+    .inspect_err(|_| set_status(&app, resting_status()))?;
 
     *slot = Some(running);
-    set_status(&app, ConnectionStatus::Connecting);
-    Ok(ConnectionStatus::Connecting)
+    Ok(*state.status.lock().expect("status mutex poisoned"))
+}
+
+fn data_dir(app: &AppHandle) -> std::path::PathBuf {
+    app.path().app_local_data_dir().unwrap_or_else(|_| wg_identity::default_data_dir())
+}
+
+/// Ends the block a session left behind when it ended without the user
+/// disconnecting, and removes its tunnel.
+#[tauri::command(async)]
+fn restore_internet(app: AppHandle, state: State<AppState>) -> Result<ConnectionStatus, String> {
+    let mut slot = state.session.lock().expect("session mutex poisoned");
+    if slot.as_ref().is_some_and(|r| !r.is_finished()) {
+        return Err("a session is running; disconnect instead".into());
+    }
+    drop(slot.take());
+    vpn::restore_internet(&data_dir(&app))?;
+    let status = resting_status();
+    set_status(&app, status);
+    Ok(status)
+}
+
+/// `argv[1]` that only does what "Restore internet" does, for the
+/// uninstaller and for a computer where the app's window won't open.
+pub const RESTORE_FLAG: &str = "--restore-internet";
+
+/// Runs [`RESTORE_FLAG`] if this process was started with it.
+pub fn restore_if_requested() -> Option<i32> {
+    if std::env::args().nth(1).as_deref() != Some(RESTORE_FLAG) {
+        return None;
+    }
+    // Tauri's app_local_data_dir for our identifier, without starting Tauri.
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .map(|d| std::path::PathBuf::from(d).join("com.pqcvpn.desktop"))
+        .unwrap_or_else(wg_identity::default_data_dir);
+    Some(match vpn::restore_internet(&dir) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    })
 }
 
 /// Stops the session loop and tears the tunnel down. The loop finishes its
@@ -195,7 +252,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
-            status: Mutex::new(ConnectionStatus::Disconnected),
+            status: Mutex::new(resting_status()),
             device: SysinfoDeviceState::new(),
             session: Mutex::new(None),
             stopping: Mutex::new(None),
@@ -241,7 +298,8 @@ pub fn run() {
             connection_status,
             device_snapshot,
             default_config,
-            set_key_rotation
+            set_key_rotation,
+            restore_internet
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

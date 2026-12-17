@@ -110,7 +110,12 @@ impl DeviceState for SysinfoDeviceState {
         let elapsed = last_sample.elapsed().as_secs_f64().max(1e-6);
         *last_sample = Instant::now();
 
-        let bytes_sent: u64 = networks.values().map(|data| data.transmitted()).sum();
+        let counted = counted_interfaces(networks.keys().map(String::as_str));
+        let bytes_sent: u64 = networks
+            .iter()
+            .filter(|(name, _)| counted.contains(*name))
+            .map(|(_, data)| data.transmitted())
+            .sum();
 
         bytes_sent as f64 / elapsed
     }
@@ -229,6 +234,38 @@ fn classify_connection_type(interfaces: &[Iface]) -> ConnectionType {
         .filter_map(|i| kind_of(i).map(|kind| (kind, i.bytes)))
         .max_by_key(|&(kind, bytes)| (bytes, tie_priority(kind)))
         .map_or(ConnectionType::WifiOrUnknown, |(kind, _)| kind)
+}
+
+/// The interfaces whose byte counters add up to what this machine really
+/// sent and received: the physical ones. With the tunnel up, one byte also
+/// crosses the WireGuard adapter and, through the relay, loopback. Windows
+/// was already right: `sysinfo` skips adapters with no hardware address
+/// there (measured on a full tunnel, Week 13). macOS and Linux list both.
+///
+/// If nothing looks physical (an unusual VM), every interface except
+/// loopback and the tunnel counts, rather than reading zero.
+pub(crate) fn counted_interfaces<'a>(names: impl Iterator<Item = &'a str>) -> std::collections::HashSet<String> {
+    let mut os = adapter_info();
+    let all: Vec<Iface> =
+        names.map(|n| Iface { name: n.to_string(), bytes: 0, os: os.remove(n) }).collect();
+    pick_counted(&all)
+}
+
+fn pick_counted(all: &[Iface]) -> std::collections::HashSet<String> {
+    let physical: std::collections::HashSet<String> =
+        all.iter().filter(|i| !is_virtual(i)).map(|i| i.name.clone()).collect();
+    if !physical.is_empty() {
+        return physical;
+    }
+    all.iter()
+        .filter(|i| {
+            let n = i.name.to_lowercase();
+            let loopback = n == "lo" || n == "lo0" || n.contains("loopback");
+            let tunnel = n == crate::wg_tunnel::TUNNEL_NAME || n.starts_with("utun") || n.starts_with("wg");
+            !loopback && !tunnel
+        })
+        .map(|i| i.name.clone())
+        .collect()
 }
 
 fn is_virtual(i: &Iface) -> bool {
@@ -433,7 +470,7 @@ fn is_virtual_interface(name: &str) -> bool {
         "virbr", "loopback", "bluetooth", "tailscale", "zerotier", "wireguard", "qrypt",
         "kernel debug", "miniport", "teredo", "isatap", "6to4", "pseudo",
     ];
-    const STARTS: &[&str] = &["veth", "br-", "tun", "tap", "utun", "local area connection*"];
+    const STARTS: &[&str] = &["veth", "br-", "bridge", "vmenet", "tun", "tap", "utun", "local area connection*"];
 
     let n = name.to_lowercase();
     // `lo`, `lo0`, ... (Linux/macOS loopback), but not e.g. `local ...`
@@ -457,6 +494,31 @@ mod tests {
         list.iter()
             .map(|(name, bytes)| Iface { name: (*name).into(), bytes: *bytes, os: None })
             .collect()
+    }
+
+    fn counted(list: &[Iface]) -> Vec<String> {
+        let mut v: Vec<String> = super::pick_counted(list).into_iter().collect();
+        v.sort();
+        v
+    }
+
+    /// A byte sent through the tunnel crosses three interfaces; only the
+    /// physical one may be counted.
+    #[test]
+    fn the_tunnel_and_loopback_are_not_counted_as_traffic() {
+        assert_eq!(counted(&idle(&["lo", "eth0", "qrypt0"])), ["eth0"]);
+        assert_eq!(counted(&idle(&["lo0", "en0", "utun4", "bridge100", "vmenet0"])), ["en0"]);
+        let windows = [
+            win("Wi-Fi", 0, "Intel(R) Wi-Fi 6 AX201 160MHz", IF_TYPE_IEEE80211, true),
+            win("qrypt0", 0, "WireGuard Tunnel", 53, true),
+            win("Ethernet 3", 0, "VirtualBox Host-Only Ethernet Adapter", IF_TYPE_ETHERNET, true),
+        ];
+        assert_eq!(counted(&windows), ["Wi-Fi"]);
+    }
+
+    #[test]
+    fn with_no_physical_interface_the_tunnel_is_still_left_out() {
+        assert_eq!(counted(&idle(&["lo", "vethabc", "qrypt0"])), ["vethabc"]);
     }
 
     /// Names only, no traffic: the tie-break order decides.

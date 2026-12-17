@@ -2,7 +2,7 @@
 // (src-tauri/src/lib.rs and src-tauri/src/vpn.rs). Keep in step with them.
 
 /** `ConnectionStatus` in lib.rs. */
-export type ConnectionStatus = "disconnected" | "connecting" | "connected";
+export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "blocked";
 
 /** `vpn::TunnelMode`. */
 export type TunnelMode = "wireguard" | "dry_run";
@@ -21,6 +21,8 @@ export type ClientConfig = {
   rl_agent: boolean;
   /** That timer, in minutes: one of settings.ts's REKEY_INTERVALS_MIN. */
   rekey_interval_min: number;
+  /** Lets printers and other local devices be reached outside the tunnel. */
+  allow_lan: boolean;
 };
 
 /** `vpn::TickView`: one 5-second control-loop tick. */
@@ -72,6 +74,9 @@ export type ConnectedInfo = {
   routing: RouteMode;
   relay: string | null;
   client_pubkey: string;
+  /** Whether traffic outside the tunnel is blocked (Windows only so far). */
+  kill_switch: boolean;
+  allow_lan: boolean;
 };
 
 /** `vpn::SessionEvent` (serde tag = "kind"). */

@@ -109,7 +109,7 @@ export function useVpn() {
     setPending(true);
     setError(null);
     try {
-      if (status === "disconnected") {
+      if (status === "disconnected" || status === "blocked") {
         setTick(null);
         setHistory([]);
         setLastRotation(null);
@@ -117,6 +117,20 @@ export function useVpn() {
       } else {
         setStatus(await invoke<ConnectionStatus>("disconnect"));
       }
+    } catch (err) {
+      fail(`${err}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Lifts the block a session left behind when it ended unexpectedly. */
+  async function restoreInternet() {
+    setPending(true);
+    setError(null);
+    try {
+      setStatus(await invoke<ConnectionStatus>("restore_internet"));
+      addLog("normal internet access restored");
     } catch (err) {
       fail(`${err}`);
     } finally {
@@ -141,6 +155,8 @@ export function useVpn() {
 
   return {
     status,
+    /** Connected, but the tunnel is down and the core is bringing it back. */
+    tunnelDown: status === "connected" && info?.tunnel === "wireguard" && tick !== null && !tick.tunnel_up,
     pending,
     defaults,
     config,
@@ -155,6 +171,7 @@ export function useVpn() {
     error,
     dismissError: () => setError(null),
     toggleConnection,
+    restoreInternet,
     setKeyRotation,
   };
 }

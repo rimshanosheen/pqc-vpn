@@ -4,7 +4,7 @@ import { Card, Kv, Page, Waiting } from "../ui";
 
 /** `core::anomaly::ANOMALOUS_THREAT_THRESHOLD`: the badge and the dashed line. */
 const THREAT_ELEVATED = 0.5;
-const INTRO = "Three detectors score this device's traffic from 0 to 1 every 5 seconds.";
+const INTRO = "Two detectors score this device's traffic from 0 to 1 every 5 seconds.";
 
 export function Threats({ vpn }: { vpn: Vpn }) {
   const { tick, history } = vpn;
@@ -38,11 +38,8 @@ export function Threats({ vpn }: { vpn: Vpn }) {
             on={tick.layer2_active}
             note={tick.layer2_active ? "running" : "paused, CPU at 70% or more"}
           />
-          <Layer
-            name="Isolation Forest"
-            on={tick.layer3_active}
-            note={tick.layer3_active ? "running" : "paused, CPU at 40% or more, or no packets"}
-          />
+          {/* It needs captured packets, which the app does not collect (traffic.rs). */}
+          <Layer name="Isolation Forest" on={false} note="not available" />
         </Card>
         <Card title="Traffic signals">
           <dl className="kv">

@@ -59,5 +59,10 @@ windows-sys = { version = "0.59", features = [
     # for device_state's connection-type check.
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
+    # Week 13: the kill switch (killswitch.rs). The last two are only what
+    # FwpmEngineOpen0 and the filter types are gated on.
+    "Win32_NetworkManagement_WindowsFilteringPlatform",
+    "Win32_Security",
+    "Win32_System_Rpc",
 ] }
 

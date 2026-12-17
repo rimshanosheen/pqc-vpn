@@ -56,8 +56,8 @@ DMG on every push (`macOS - desktop tests and DMG` job, artifact
   macOS library for the pinned `ort` version.
 - **Not notarized.** `spctl -a -vv QryptVPN.app` says `rejected` on every
   copy. Passing it needs an Apple Developer ID ($99/year) and notarization.
-- **IPv6 is not tunnelled** (same as Windows: the server's tunnel is
-  IPv4-only). On an IPv6-capable network, IPv6 traffic bypasses a full tunnel.
+- **IPv6 is not tunnelled** (the server's tunnel is IPv4-only), and macOS
+  has no kill switch yet. On an IPv6-capable network, IPv6 traffic bypasses a full tunnel.
 - **Network changes.** Switching Wi-Fi networks while connected doesn't
   re-apply DNS to a newly enabled network service (`wg-quick`'s macOS monitor
   does this; ours doesn't yet). Disconnect and reconnect after a change.

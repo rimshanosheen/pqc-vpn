@@ -35,6 +35,20 @@ It runs on 64-bit Windows 10 and 11 and installs WireGuard and WebView2 if
 the PC lacks them. It isn't code-signed, so SmartScreen warns on first run:
 **More info → Run anyway**.
 
+## Kill switch (Windows)
+
+While connected, everything outside the tunnel is blocked
+(`src-tauri/src/killswitch.rs`). **Settings → Allow local devices** exempts
+printers and file shares. The block stays if the app stops without a
+Disconnect. To get back online, any of these works:
+
+- open the app and choose **Reconnect** or **Restore internet without the VPN**
+- in an admin terminal: `& "C:\Program Files\QryptVPN\desktop.exe" --restore-internet`
+- restart the computer
+
+Uninstalling the app also removes the block. macOS has no kill switch yet,
+and the app says so there.
+
 ## Where things are
 
 | Path | What |

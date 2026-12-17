@@ -33,8 +33,9 @@
 //! the PQC handshake (TCP 51821), and the tunnel would then be carried
 //! inside itself; a dead tunnel could never be re-keyed. So `AllowedIPs` is
 //! the complement of those addresses: about 32 prefixes, none of them `/0`.
-//! That also keeps WireGuard for Windows' kill-switch off. It only engages
-//! for an exact `/0`, and it would block the relay's connection too.
+//! That also keeps WireGuard for Windows' own kill-switch off. It only
+//! engages for an exact `/0`, and it would block the relay's connection too.
+//! Ours (`killswitch`) takes its place: [`WgTunnel::with_firewall`].
 //! IPv6 is not tunnelled: the server's tunnel is IPv4-only.
 //!
 //! The command runner is a trait so the tests can check the exact commands
@@ -44,7 +45,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::engine::general_purpose::STANDARD as B64;
@@ -52,6 +53,7 @@ use base64::Engine;
 use vpn_core::state::{SessionPsk, TunnelConfig, TunnelError, TunnelHandle, TunnelStatus};
 use zeroize::Zeroizing;
 
+use crate::killswitch::{Allowed, Firewall, Proto, Rules};
 use crate::wg_identity::{shred, write_private};
 
 /// Interface (and Windows tunnel-service) name.
@@ -207,6 +209,7 @@ pub struct WgTunnel {
     runner: Box<dyn Runner>,
     state: Mutex<Option<UpState>>,
     rotations: AtomicU32,
+    firewall: Option<(Arc<dyn Firewall>, Rules)>,
 }
 
 impl WgTunnel {
@@ -229,7 +232,29 @@ impl WgTunnel {
             runner,
             state: Mutex::new(None),
             rotations: AtomicU32::new(0),
+            firewall: None,
         }
+    }
+
+    /// Blocks everything outside the tunnel, before it comes up, while it is
+    /// up and while it is being replaced. `rules` lists what the session
+    /// itself needs; the tunnel interface is added here. Nothing in this
+    /// type ever lifts the block: that is the session's decision.
+    pub fn with_firewall(mut self, firewall: Arc<dyn Firewall>, rules: Rules) -> Self {
+        self.firewall = Some((firewall, rules));
+        self
+    }
+
+    /// Puts the kill switch in force, with or without the tunnel interface.
+    fn guard(&self, s: &UpState, interface_up: bool) -> Result<(), TunnelError> {
+        let Some((firewall, base)) = &self.firewall else { return Ok(()) };
+        let mut rules = base.clone();
+        // Without the relay, WireGuard's UDP goes straight to the server.
+        if let (None, SocketAddr::V4(a)) = (self.endpoint_override, s.server_endpoint) {
+            rules.servers.push(Allowed { ip: *a.ip(), proto: Proto::Udp, port: a.port() });
+        }
+        rules.tunnel = interface_up.then(|| self.name.clone());
+        firewall.apply(&rules).map_err(TunnelError::Backend)
     }
 
     /// Sets which traffic the tunnel carries (default: [`Routing::Split`]).
@@ -317,15 +342,28 @@ impl WgTunnel {
         ))))
     }
 
-    fn interface_up(&self) -> Result<(), TunnelError> {
+    /// Whether a tunnel that just appeared is still there 1.5 s later.
+    /// Live finding (Week 13): the first service installed after one was
+    /// killed can appear and then stop, and was reported as recovered.
+    fn stays_up(&self, wg: &Path) -> bool {
+        (0..6).all(|_| {
+            std::thread::sleep(Duration::from_millis(250));
+            self.runner.run(wg, &["show".into(), self.name.clone()]).is_ok_and(|o| o.success)
+        })
+    }
+
+    /// `replacing`: a tunnel of ours was there just before.
+    fn interface_up(&self, replacing: bool) -> Result<(), TunnelError> {
         let conf = Self::arg(&self.conf_path());
         match &self.tools {
             Tools::Windows { wireguard, wg } => {
                 // A tunnel service left over from a crash, or from the
                 // session we're replacing, would block the install.
-                if self.service_exists() {
+                let leftover = self.service_exists();
+                if leftover {
                     let _ = self.uninstall_and_wait(wireguard);
                 }
+                let mut unproven = replacing || leftover;
                 let install = || self.run(wireguard, &["/installtunnelservice".into(), conf.clone()]);
                 if let Err(e) = install() {
                     // Still racing a service that is on its way out: wait
@@ -341,7 +379,21 @@ impl WgTunnel {
                 let mut last = String::new();
                 for _ in 0..80 {
                     match self.runner.run(wg, &["show".into(), self.name.clone()]) {
-                        Ok(o) if o.success => return Ok(()),
+                        Ok(o) if o.success => {
+                            if std::mem::take(&mut unproven) && !self.stays_up(wg) {
+                                last = "the interface appeared, then went away".into();
+                                let _ = self.uninstall_and_wait(wireguard);
+                                install()?;
+                                continue;
+                            }
+                            // WireGuard installs the service to start with
+                            // Windows. Without the app there is no relay for
+                            // it, so after a restart it would only cut the
+                            // computer off.
+                            let args = ["config".into(), self.service_name(), "start=".into(), "demand".into()];
+                            let _ = self.runner.run(Path::new("sc.exe"), &args);
+                            return Ok(());
+                        }
                         Ok(o) => last = format!("{} {}", o.stderr.trim(), o.stdout.trim()).trim().to_string(),
                         Err(e) => last = e.to_string(),
                     }
@@ -365,6 +417,26 @@ impl WgTunnel {
         }
     }
 
+    /// Removes a tunnel (and its key files) that an earlier run left in
+    /// `dir`. Best effort: there is usually nothing to remove.
+    pub fn remove_leftover(dir: &Path, tools: &Tools, runner: &dyn Runner) {
+        if let Tools::Windows { wireguard, .. } = tools {
+            let service: String = format!("WireGuardTunnel${TUNNEL_NAME}");
+            let exists = || runner.run(Path::new("sc.exe"), &["query".into(), service.clone()]).is_ok_and(|o| o.success);
+            if exists() {
+                let _ = runner.run(wireguard, &["/uninstalltunnelservice".into(), TUNNEL_NAME.into()]);
+                for _ in 0..60 {
+                    if !exists() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+            }
+        }
+        shred(&dir.join(format!("{TUNNEL_NAME}.conf")));
+        shred(&dir.join(format!("{TUNNEL_NAME}.psk")));
+    }
+
     fn interface_down(&self) -> Result<(), TunnelError> {
         match &self.tools {
             // Wait for the service to be gone, so a reconnect right after
@@ -381,10 +453,6 @@ impl WgTunnel {
 impl TunnelHandle for WgTunnel {
     fn bring_up(&self, config: &TunnelConfig) -> Result<(), TunnelError> {
         let mut state = self.state.lock().unwrap();
-        // Reconfiguring (a recovery, or a new address): start clean.
-        if state.take().is_some() {
-            let _ = self.interface_down();
-        }
         let up = UpState {
             server_pub_b64: B64.encode(config.server_wg_pubkey),
             assigned_ip: config.assigned_ip,
@@ -392,8 +460,20 @@ impl TunnelHandle for WgTunnel {
             server_endpoint: config.server_endpoint,
             since: Instant::now(),
         };
+        // Before the old interface goes, so replacing it opens no gap.
+        self.guard(&up, false)?;
+        // Reconfiguring (a recovery, or a new address): start clean.
+        let replacing = state.take().is_some();
+        if replacing {
+            let _ = self.interface_down();
+        }
         self.write_conf(&up, &config.psk)?;
-        if let Err(e) = self.interface_up() {
+        if let Err(e) = self.interface_up(replacing) {
+            shred(&self.conf_path());
+            return Err(e);
+        }
+        if let Err(e) = self.guard(&up, true) {
+            let _ = self.interface_down();
             shred(&self.conf_path());
             return Err(e);
         }
@@ -441,7 +521,17 @@ impl TunnelHandle for WgTunnel {
         let Some(s) = state.as_ref() else {
             return Ok(TunnelStatus { up: false, assigned_ip: None, last_handshake_age: None });
         };
-        let out = self.run(self.tools.wg(), &["show".into(), self.name.clone(), "latest-handshakes".into()])?;
+        let out = match self.run(self.tools.wg(), &["show".into(), self.name.clone(), "latest-handshakes".into()]) {
+            Ok(out) => out,
+            // The interface we brought up is gone (its service stopped or
+            // died). That is a tunnel that is down, not an unknown one: the
+            // session brings it back only if it is told so. Not on macOS
+            // yet, where it would mean a new password prompt.
+            Err(TunnelError::InterfaceUnavailable(_)) if !matches!(self.tools, Tools::Mac { .. }) => {
+                return Ok(TunnelStatus { up: false, assigned_ip: Some(s.assigned_ip), last_handshake_age: None });
+            }
+            Err(e) => return Err(e),
+        };
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         let age = match latest_handshake(&out.stdout, &s.server_pub_b64) {
             Some(at) => now.saturating_sub(at),
@@ -786,10 +876,11 @@ mod tests {
         assert_eq!(calls[0], "sc.exe query WireGuardTunnel$qrypt0", "nothing left over, so no uninstall");
         assert_eq!(calls[1], format!("wireguard.exe /installtunnelservice {conf_s}"));
         assert_eq!(calls[2], "wg.exe show qrypt0");
-        assert!(calls[3].starts_with(&format!("wg.exe set qrypt0 peer {server} preshared-key ")));
-        assert_eq!(calls[4], "wireguard.exe /uninstalltunnelservice qrypt0");
-        assert_eq!(calls[5], "sc.exe query WireGuardTunnel$qrypt0", "teardown waits for the service to go");
-        assert_eq!(calls.len(), 6);
+        assert_eq!(calls[3], "sc.exe config WireGuardTunnel$qrypt0 start= demand", "not after a restart");
+        assert!(calls[4].starts_with(&format!("wg.exe set qrypt0 peer {server} preshared-key ")));
+        assert_eq!(calls[5], "wireguard.exe /uninstalltunnelservice qrypt0");
+        assert_eq!(calls[6], "sc.exe query WireGuardTunnel$qrypt0", "teardown waits for the service to go");
+        assert_eq!(calls.len(), 7);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -949,6 +1040,111 @@ mod tests {
         // Never handshaked: the age counts from bring-up.
         *runner.handshake_line.lock().unwrap() = format!("{server}\t0\n");
         assert!(t.status().unwrap().last_handshake_age.unwrap() < Duration::from_secs(5));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The block is in force before the old interface is touched, and the
+    /// tunnel is allowed only once it exists. Tear-down never lifts it.
+    #[test]
+    fn the_kill_switch_brackets_every_interface_change() {
+        struct Shared(Arc<Mutex<Vec<String>>>);
+        impl Firewall for Shared {
+            fn apply(&self, r: &Rules) -> Result<(), String> {
+                self.0.lock().unwrap().push(format!("block tunnel={:?} servers={}", r.tunnel, r.servers.len()));
+                Ok(())
+            }
+            fn release(&self) -> Result<(), String> {
+                self.0.lock().unwrap().push("release".into());
+                Ok(())
+            }
+            fn engaged(&self) -> Result<bool, String> {
+                Ok(true)
+            }
+        }
+        struct Logged(FakeRunner, Arc<Mutex<Vec<String>>>);
+        impl Runner for Logged {
+            fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput> {
+                if args[0].starts_with('/') {
+                    self.1.lock().unwrap().push(args[0].clone());
+                }
+                self.0.run(program, args)
+            }
+        }
+        let dir = temp_dir("guard");
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let runner = Box::new(Logged(FakeRunner::default(), log.clone()));
+        let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), runner)
+            .with_firewall(Arc::new(Shared(log.clone())), Rules::default());
+        t.bring_up(&config(1)).unwrap();
+        t.bring_up(&config(2)).unwrap();
+        t.tear_down().unwrap();
+        let (off, on) = ("block tunnel=None servers=1", "block tunnel=Some(\"qrypt0\") servers=1");
+        assert_eq!(
+            *log.lock().unwrap(),
+            [
+                off, "/installtunnelservice", on,
+                off, "/uninstalltunnelservice", "/installtunnelservice", on,
+                "/uninstalltunnelservice",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The tunnel service died under us: the session must see a tunnel that
+    /// is down, or it never recovers.
+    #[test]
+    fn a_vanished_interface_reads_as_down() {
+        #[derive(Clone, Default)]
+        struct Vanishing(FakeRunner, Arc<Mutex<bool>>);
+        impl Runner for Vanishing {
+            fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput> {
+                if *self.1.lock().unwrap() && args[0] == "show" {
+                    let stderr = "Unable to access interface: No such file or directory".into();
+                    return Ok(CmdOutput { success: false, stdout: String::new(), stderr });
+                }
+                self.0.run(program, args)
+            }
+        }
+        let dir = temp_dir("vanish");
+        let runner = Vanishing::default();
+        let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), Box::new(runner.clone()));
+        t.bring_up(&config(1)).unwrap();
+        assert!(t.status().unwrap().up);
+        *runner.1.lock().unwrap() = true;
+        assert!(!t.status().unwrap().up);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A replacement that appears and then stops is installed again, rather
+    /// than reported as a working tunnel.
+    #[test]
+    fn a_replacement_that_dies_at_once_is_installed_again() {
+        #[derive(Clone, Default)]
+        struct Flaky(FakeRunner, Arc<Mutex<(u32, u32)>>);
+        impl Runner for Flaky {
+            fn run(&self, program: &Path, args: &[String]) -> io::Result<CmdOutput> {
+                let mut n = self.1.lock().unwrap();
+                match args[0].as_str() {
+                    "/installtunnelservice" => *n = (n.0 + 1, 0),
+                    "show" => n.1 += 1,
+                    _ => {}
+                }
+                // The second install answers twice, then is gone.
+                if args[0] == "show" && n.0 == 2 && n.1 > 2 {
+                    let stderr = "Unable to access interface: No such file or directory".into();
+                    return Ok(CmdOutput { success: false, stdout: String::new(), stderr });
+                }
+                drop(n);
+                self.0.run(program, args)
+            }
+        }
+        let dir = temp_dir("flaky");
+        let runner = Flaky::default();
+        let t = WgTunnel::new(dir.clone(), Zeroizing::new("K".into()), None, windows_tools(), Box::new(runner.clone()));
+        t.bring_up(&config(1)).unwrap();
+        t.bring_up(&config(2)).unwrap();
+        assert_eq!(runner.1.lock().unwrap().0, 3);
+        assert!(t.status().unwrap().up);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
